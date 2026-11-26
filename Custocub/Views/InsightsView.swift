@@ -218,7 +218,7 @@ struct InsightsView: View {
                     ForEach(Array(oldestApps.enumerated()), id: \.element.id) { index, app in
                         HStack(spacing: 9) {
                             AppIconView(app: app, size: 28)
-                            Text(app.name)
+                            Text(app.displayName)
                                 .font(.callout)
                                 .lineLimit(1)
                             Spacer()
@@ -354,7 +354,7 @@ struct InsightsView: View {
     private var largestApps: [SizeItem] {
         store.apps.compactMap { app in
             guard let size = app.sizeInBytes else { return nil }
-            return SizeItem(id: app.id, name: app.name, bytes: size)
+            return SizeItem(id: app.id, name: app.displayName, bytes: size)
         }
         .sorted { $0.bytes > $1.bytes }
         .prefix(8)

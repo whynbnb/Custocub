@@ -216,7 +216,7 @@ private struct PresentationCard: View {
         VStack(spacing: 9) {
             AppIconView(app: item.app, size: 92, cornerRadius: 20)
 
-            Text(item.app.name)
+            Text(item.app.displayName)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)

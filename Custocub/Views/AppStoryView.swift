@@ -46,7 +46,7 @@ struct AppStorySheet: View {
             AppIconView(app: app, size: 54, cornerRadius: 13)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(app.name)
+                Text(app.displayName)
                     .font(.title2.weight(.semibold))
                 Text(app.displayBundleIdentifier)
                     .font(.callout.monospaced())

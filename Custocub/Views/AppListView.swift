@@ -644,7 +644,7 @@ private struct AppTable: View {
     let emptyMessage: String
 
     @State private var sortOrder: [KeyPathComparator<AppRecord>] = [
-        KeyPathComparator(\AppRecord.name, order: .forward)
+        KeyPathComparator(\AppRecord.nameSortValue, order: .forward)
     ]
     @State private var selection: String?
     @State private var storyApp: AppRecord?
@@ -655,12 +655,12 @@ private struct AppTable: View {
 
     var body: some View {
         Table(filtered, selection: $selection, sortOrder: $sortOrder) {
-            TableColumn("应用", value: \.name) { app in
+            TableColumn("应用", value: \.nameSortValue) { app in
                 HStack(spacing: 9) {
                     AppIconView(app: app, size: 30)
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
-                            Text(app.name)
+                            Text(app.displayName)
                                 .lineLimit(1)
                             if store.isManagerNode(app) {
                                 ManagerBadge()

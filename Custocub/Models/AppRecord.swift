@@ -41,6 +41,35 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
         }
     }
 
+    /// 用于界面展示的名称。
+    ///
+    /// 少数系统应用（例如 MediaRemoteUI）把 `CFBundleDisplayName` 设成
+    /// 单个不可见格式字符（U+200E），存储的名称在界面上等于空白。
+    /// 这类记录回退到应用文件名，再回退到 Bundle ID。
+    var displayName: String {
+        if Self.hasVisibleText(name) { return name }
+
+        let fileName = (path as NSString).lastPathComponent
+        if fileName.lowercased().hasSuffix(".app") {
+            let stem = String(fileName.dropLast(4))
+            if Self.hasVisibleText(stem) { return stem }
+        }
+        if let bundleIdentifier, !bundleIdentifier.isEmpty { return bundleIdentifier }
+        return name
+    }
+
+    /// 名称里是否至少有一个可见字符（排除控制符、格式符和空白）。
+    static func hasVisibleText(_ string: String) -> Bool {
+        string.unicodeScalars.contains { scalar in
+            switch scalar.properties.generalCategory {
+            case .control, .format, .lineSeparator, .paragraphSeparator, .spaceSeparator:
+                return false
+            default:
+                return true
+            }
+        }
+    }
+
     var displayVersion: String {
         guard let version, !version.isEmpty else { return L.t("未知") }
         return version
@@ -118,6 +147,7 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
     }
 
     // 供 Table 排序使用的非可选键。
+    var nameSortValue: String { displayName }
     var versionSortValue: String { displayVersion }
     var sizeSortValue: Int64 { sizeInBytes ?? -1 }
     var updatedSortValue: Date { updatedAt ?? .distantPast }

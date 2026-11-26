@@ -341,7 +341,7 @@ struct ComparisonView: View {
             let matchesSource = sourceFilter == nil
                 || (change.app.source == sourceFilter && !(sourceFilter == .manual && change.app.isOwn))
             let searchable = [
-                change.app.name,
+                change.app.displayName,
                 change.app.bundleIdentifier ?? "",
                 change.app.path,
                 change.app.source.title,
@@ -463,7 +463,7 @@ private struct ChangeRow: View {
                 AppIconView(app: change.app, size: 36)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(change.app.name)
+                    Text(change.app.displayName)
                         .fontWeight(.medium)
                     Text(change.summary)
                         .font(.caption)
@@ -562,7 +562,7 @@ private struct VisualChangeCard: View {
             }
             .frame(height: 46)
 
-            Text(change.app.name)
+            Text(change.app.displayName)
                 .font(.caption.weight(.medium))
                 .lineLimit(1)
 

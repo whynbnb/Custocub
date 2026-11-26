@@ -61,7 +61,7 @@ struct AppShareCard: View {
                         }
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(app.name)
+                        Text(app.displayName)
                             .font(.system(size: 48, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(2)

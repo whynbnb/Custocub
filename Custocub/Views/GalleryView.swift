@@ -545,7 +545,7 @@ private struct GalleryCard: View {
             }
 
             VStack(spacing: 3) {
-                Text(app.name)
+                Text(app.displayName)
                     .font(.callout.weight(.semibold))
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -594,7 +594,7 @@ private struct GalleryCard: View {
         }
         .contentShape(RoundedRectangle(cornerRadius: 14))
         .opacity(item.status == .uninstalled ? 0.92 : 1)
-        .help("\(app.name)\n\(app.path)")
+        .help("\(app.displayName)\n\(app.path)")
     }
 }
 

@@ -39,7 +39,7 @@ struct AppScanner: Sendable {
             }
         }
 
-        records.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        records.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
         #if DEBUG
         print("[Custocub] 扫描 \(records.count) 个应用，用时 \(String(format: "%.2f", Date().timeIntervalSince(started))) 秒")
         #endif
@@ -121,8 +121,9 @@ struct AppScanner: Sendable {
         let resolvedPath = resolvedURL.standardizedFileURL.path
         let originalPath = appURL.path
 
-        let displayName = stringValue(info["CFBundleDisplayName"])
-            ?? stringValue(info["CFBundleName"])
+        let displayName = [stringValue(info["CFBundleDisplayName"]), stringValue(info["CFBundleName"])]
+            .compactMap { $0 }
+            .first(where: AppRecord.hasVisibleText)
             ?? appURL.deletingPathExtension().lastPathComponent
 
         let bundleIdentifier = stringValue(info["CFBundleIdentifier"])

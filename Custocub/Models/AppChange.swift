@@ -72,7 +72,7 @@ struct AppChange: Identifiable, Hashable, Sendable {
             }
         }
 
-        append(.name, before.name, after.name)
+        append(.name, before.displayName, after.displayName)
         append(.version, before.displayVersion, after.displayVersion)
         append(.build, before.build, after.build)
         append(.bundleIdentifier, before.bundleIdentifier, after.bundleIdentifier)
@@ -210,7 +210,7 @@ struct AppChange: Identifiable, Hashable, Sendable {
         })
 
         return changes.sorted {
-            $0.app.name.localizedStandardCompare($1.app.name) == .orderedAscending
+            $0.app.displayName.localizedStandardCompare($1.app.displayName) == .orderedAscending
         }
     }
 }
@@ -324,7 +324,7 @@ enum ComparisonReport {
             lines.append("")
 
             for change in matches {
-                lines.append("### \(change.app.name)")
+                lines.append("### \(change.app.displayName)")
                 lines.append("")
                 lines.append(L.t("- Bundle ID：%@", change.app.bundleIdentifier ?? L.t("未知")))
                 if let steamAppID = change.app.steamAppID {

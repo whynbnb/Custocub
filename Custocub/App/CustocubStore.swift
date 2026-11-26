@@ -379,7 +379,7 @@ final class CustocubStore: ObservableObject {
             if $0.status != $1.status {
                 return $0.status == .installed
             }
-            return $0.app.name.localizedStandardCompare($1.app.name) == .orderedAscending
+            return $0.app.displayName.localizedStandardCompare($1.app.displayName) == .orderedAscending
         }
     }
 
@@ -407,7 +407,7 @@ final class CustocubStore: ObservableObject {
             if $0.status != $1.status {
                 return $0.status == .installed
             }
-            return $0.app.name.localizedStandardCompare($1.app.name) == .orderedAscending
+            return $0.app.displayName.localizedStandardCompare($1.app.displayName) == .orderedAscending
         }
     }
 
@@ -911,7 +911,7 @@ final class CustocubStore: ObservableObject {
             let matchesType = typeFilter.matches(app)
             let matchesOwn = activeSelection != .own || app.isOwn
             let matchesSearch = query.isEmpty
-                || app.name.localizedCaseInsensitiveContains(query)
+                || app.displayName.localizedCaseInsensitiveContains(query)
                 || app.bundleIdentifier?.localizedCaseInsensitiveContains(query) == true
                 || app.path.localizedCaseInsensitiveContains(query)
                 || app.source.title.localizedCaseInsensitiveContains(query)
@@ -936,7 +936,7 @@ final class CustocubStore: ObservableObject {
             let matchesType = galleryTypeFilters.isEmpty
                 || galleryTypeFilters.contains { $0.matches(item.app) }
             let matchesSearch = query.isEmpty
-                || item.app.name.localizedCaseInsensitiveContains(query)
+                || item.app.displayName.localizedCaseInsensitiveContains(query)
                 || item.app.bundleIdentifier?.localizedCaseInsensitiveContains(query) == true
                 || item.app.path.localizedCaseInsensitiveContains(query)
                 || (item.snapshotName?.localizedCaseInsensitiveContains(query) == true)

@@ -101,24 +101,8 @@ enum InventoryReport {
 
     private static func sortedApps(_ apps: [AppRecord]) -> [AppRecord] {
         apps.sorted {
-            displayName(for: $0).localizedStandardCompare(displayName(for: $1)) == .orderedAscending
+            $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending
         }
-    }
-
-    /// 少数系统应用的名称只有不可见格式字符（如 U+200E），回退到 Bundle ID。
-    private static func displayName(for app: AppRecord) -> String {
-        let meaningful = app.name.unicodeScalars.contains { scalar in
-            switch scalar.properties.generalCategory {
-            case .control, .format, .lineSeparator, .paragraphSeparator, .spaceSeparator:
-                return false
-            default:
-                return true
-            }
-        }
-        guard meaningful else {
-            return app.bundleIdentifier.flatMap { $0.isEmpty ? nil : $0 } ?? app.name
-        }
-        return app.name
     }
 
     private static func summarize(_ apps: [AppRecord]) -> Summary {
@@ -194,7 +178,7 @@ enum InventoryReport {
 
             return """
             <tr>
-              <td><div class="name">\(escape(displayName(for: app)))</div>\(subtitle)</td>
+              <td><div class="name">\(escape(app.displayName))</div>\(subtitle)</td>
               <td>\(escape(app.displayVersion))</td>
               <td>\(escape(app.source.title))</td>
               <td>\(escape(app.platform.shortTitle))</td>
@@ -338,7 +322,7 @@ enum InventoryReport {
         var lines = [header.map(csvField).joined(separator: ",")]
         for app in apps {
             let row = [
-                displayName(for: app),
+                app.displayName,
                 app.bundleIdentifier ?? "",
                 app.version ?? "",
                 app.build ?? "",
@@ -682,7 +666,7 @@ enum InventoryReport {
             let sizeText = app.sizeInBytes?.formatted(.byteCount(style: .file)) ?? "—"
             let updatedText = app.updatedAt?.formatted(date: .numeric, time: .omitted) ?? "—"
             let values = [
-                displayName(for: app),
+                app.displayName,
                 app.displayVersion,
                 app.source.shortTitle,
                 app.platform.shortTitle,

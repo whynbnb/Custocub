@@ -83,7 +83,7 @@ enum FileActions {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
         panel.nameFieldStringValue = safeFileName(
-            "Custocub-\(app.name)-\(dateStamp())"
+            "Custocub-\(app.displayName)-\(dateStamp())"
         ) + ".png"
         panel.message = L.t("导出应用分享卡片")
         panel.prompt = L.t("导出")
