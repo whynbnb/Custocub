@@ -56,7 +56,9 @@ struct BrewPackageDetailView: View {
                         DetailRow(label: "分发格式", value: distributionFormat.title)
                     }
                     DetailRow(label: "已安装版本", value: package.installedVersionText)
-                    DetailRow(label: "最新版本", value: package.latestVersionText)
+                    if package.hasVersionDifference {
+                        DetailRow(label: "最新版本", value: package.latestVersionText)
+                    }
                     DetailRow(label: "Tap", value: package.tap ?? L.t("未知"), monospaced: true)
                     DetailRow(label: "安装时间", value: package.installedAtText)
                 }

@@ -182,6 +182,7 @@ enum BrewCatalogService {
         let deprecated: Bool?
         let disabled: Bool?
         let kegOnly: Bool?
+        let revision: Int?
         let service: EmptyObject?
         let versions: Versions?
 
@@ -190,7 +191,8 @@ enum BrewCatalogService {
         }
 
         enum CodingKeys: String, CodingKey {
-            case name, tap, desc, homepage, license, aliases, oldnames, deprecated, disabled, service, versions
+            case name, tap, desc, homepage, license, aliases, oldnames, deprecated, disabled,
+                 revision, service, versions
             case fullName = "full_name"
             case kegOnly = "keg_only"
         }
@@ -281,7 +283,10 @@ enum BrewCatalogService {
                 homepage: item.homepage,
                 license: item.license,
                 tap: item.tap,
-                latestVersion: item.versions?.stable,
+                latestVersion: BrewPackage.formulaVersion(
+                    stable: item.versions?.stable,
+                    revision: item.revision ?? 0
+                ),
                 aliases: (item.aliases ?? []) + (item.oldnames ?? []),
                 isDeprecated: item.deprecated ?? false,
                 isDisabled: item.disabled ?? false,

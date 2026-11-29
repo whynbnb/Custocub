@@ -630,21 +630,25 @@ private struct BrewPackageTable: View {
             }
             .width(min: 70, ideal: 82, max: 110)
 
-            TableColumn("已安装") { package in
-                Text(package.installedVersionText)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .foregroundStyle(package.isOutdated ? .primary : .secondary)
-            }
-            .width(min: 80, ideal: 100, max: 150)
+            TableColumn("版本") { package in
+                HStack(spacing: 5) {
+                    Text(package.installedVersionText)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
 
-            TableColumn("最新") { package in
-                Text(package.latestVersionText)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .foregroundStyle(.secondary)
+                    if package.hasVersionDifference {
+                        Image(systemName: "arrow.right")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+
+                        Text(package.latestVersionText)
+                            .monospacedDigit()
+                            .foregroundStyle(package.isOutdated ? .red : .orange)
+                    }
+                }
+                .lineLimit(1)
             }
-            .width(min: 80, ideal: 100, max: 150)
+            .width(min: 90, ideal: 130, max: 220)
 
             TableColumn("Tap") { package in
                 Text(package.tap ?? "—")

@@ -79,13 +79,17 @@ struct BrewCatalogDetailView: View {
                     if let distributionFormat = entry.distributionFormat {
                         DetailRow(label: "分发格式", value: distributionFormat.title)
                     }
-                    DetailRow(label: "最新版本", value: entry.latestVersion ?? L.t("未知"))
+                    if let installed = brew.installedVersion(for: entry) {
+                        DetailRow(label: "已安装版本", value: installed)
+                        if installed != entry.latestVersion {
+                            DetailRow(label: "最新版本", value: entry.latestVersion ?? L.t("未知"))
+                        }
+                    } else {
+                        DetailRow(label: "最新版本", value: entry.latestVersion ?? L.t("未知"))
+                    }
                     DetailRow(label: "Tap", value: entry.tapText, monospaced: true)
                     if let license = entry.license, !license.isEmpty {
                         DetailRow(label: "许可证", value: license)
-                    }
-                    if let installed = brew.installedVersion(for: entry) {
-                        DetailRow(label: "已安装版本", value: installed)
                     }
                 }
 

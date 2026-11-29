@@ -365,7 +365,10 @@ enum BrewService {
                 homepage: item["homepage"] as? String,
                 tap: item["tap"] as? String,
                 installedVersion: installed?["version"] as? String,
-                latestVersion: versions?["stable"] as? String,
+                latestVersion: BrewPackage.formulaVersion(
+                    stable: versions?["stable"] as? String,
+                    revision: item["revision"] as? Int ?? 0
+                ),
                 isOutdated: item["outdated"] as? Bool ?? false,
                 isPinned: item["pinned"] as? Bool ?? false,
                 isInstalledOnRequest: installed?["installed_on_request"] as? Bool ?? true,

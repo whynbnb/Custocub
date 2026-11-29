@@ -377,7 +377,7 @@ struct BrewCatalogCache: Codable, Sendable {
     var entries: [BrewCatalogEntry]
     var fetchedAt: Date
 
-    static let currentVersion = 2
+    static let currentVersion = 3
 }
 
 /// 探索列表的筛选与排序条件。

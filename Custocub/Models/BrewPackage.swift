@@ -320,6 +320,24 @@ struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
         return installedVersion
     }
 
+    /// 已安装版本和最新版本是否不同。相同时列表只显示一次版本号。
+    var hasVersionDifference: Bool {
+        guard let installedVersion, !installedVersion.isEmpty,
+              let latestVersion, !latestVersion.isEmpty else { return false }
+        return installedVersion != latestVersion
+    }
+
+    /// Formula 的完整版本号。
+    ///
+    /// Homebrew JSON 的 `versions.stable` 只包含上游版本，修订号放在
+    /// 单独的 `revision` 字段里；安装版本却写成 `1.3.10_1`。
+    /// 这里拼回 Homebrew 实际使用的 `_<revision>` 形式，避免把
+    /// `1.3.10_1` 和 `1.3.10` 误判成两个不同版本。
+    static func formulaVersion(stable: String?, revision: Int) -> String? {
+        guard let stable, !stable.isEmpty else { return nil }
+        return revision > 0 ? "\(stable)_\(revision)" : stable
+    }
+
     var latestVersionText: String {
         guard let latestVersion, !latestVersion.isEmpty else { return L.t("未知") }
         return latestVersion
