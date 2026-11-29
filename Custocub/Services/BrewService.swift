@@ -387,6 +387,10 @@ enum BrewService {
             let installedTime = (item["installed_time"] as? NSNumber)?.doubleValue
             let displayName = (item["name"] as? [String])?.first
             let containerType = (item["container"] as? [String: Any])?["type"] as? String
+            let dependsOn = item["depends_on"] as? [String: Any] ?? [:]
+            let caskDependencies =
+                (dependsOn["formula"] as? [String] ?? [])
+                + (dependsOn["cask"] as? [String] ?? [])
 
             casks.append(BrewPackage(
                 kind: .cask,
@@ -403,6 +407,7 @@ enum BrewService {
                 isInstalledOnRequest: true,
                 isAutoUpdating: item["auto_updates"] as? Bool ?? false,
                 installedAt: installedTime.map { Date(timeIntervalSince1970: $0) },
+                dependencies: caskDependencies,
                 artifactKinds: BrewArtifactClassifier.artifactKinds(
                     from: item["artifacts"] as? [[String: Any]] ?? []
                 ),

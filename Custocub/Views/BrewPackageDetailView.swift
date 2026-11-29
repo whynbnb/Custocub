@@ -90,9 +90,14 @@ struct BrewPackageDetailView: View {
                     }
                 }
 
-                dependenciesSection(for: package)
+                // Cask 的依赖关系通常为空，空着不显示；Formula 始终显示。
+                if package.kind == .formula || !package.dependencies.isEmpty {
+                    dependenciesSection(for: package)
+                }
 
-                reverseDependenciesSection(for: package)
+                if package.kind == .formula || !brew.dependents(of: package).isEmpty {
+                    reverseDependenciesSection(for: package)
+                }
 
                 SectionCard(title: "命令") {
                     Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 9) {
