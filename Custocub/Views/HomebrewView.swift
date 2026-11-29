@@ -138,6 +138,11 @@ struct HomebrewView: View {
                 .help(Text(L.t("在这里集中管理 Formula 和 Cask，并保存独立的 Homebrew 快照。")))
                 .accessibilityLabel("Homebrew 说明")
 
+            // 导出只属于「包」分区，放在标题的说明图标右侧。
+            if brew.section == .packages {
+                exportMenu
+            }
+
             Spacer(minLength: 12)
 
             if brew.isLoading {
@@ -487,31 +492,33 @@ struct HomebrewView: View {
                 }
                 .controlSize(.small)
             }
-
-            // 导出只属于「包」分区，因此放在这里，而不是全局工具栏。
-            Menu {
-                Button(L.t("导出全部 Brewfile…")) {
-                    brew.exportCurrentBrewfile()
-                }
-                Button(L.t("只导出 Formula…")) {
-                    brew.exportCurrentFormulae()
-                }
-                Button(L.t("只导出 Cask…")) {
-                    brew.exportCurrentCasks()
-                }
-            } label: {
-                Label(L.t("导出 Brewfile"), systemImage: "square.and.arrow.up")
-                    .labelStyle(.iconOnly)
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help(Text(L.t("把当前已安装的包导出为 Brewfile")))
-            .disabled(!brew.hasLoaded)
         }
         .padding(.horizontal, 14)
         .frame(height: 44)
         .background(.bar)
+    }
+
+    /// 包列表的 Brewfile 导出菜单。放在标题行说明图标右侧。
+    private var exportMenu: some View {
+        Menu {
+            Button(L.t("导出全部 Brewfile…")) {
+                brew.exportCurrentBrewfile()
+            }
+            Button(L.t("只导出 Formula…")) {
+                brew.exportCurrentFormulae()
+            }
+            Button(L.t("只导出 Cask…")) {
+                brew.exportCurrentCasks()
+            }
+        } label: {
+            Label(L.t("导出 Brewfile"), systemImage: "square.and.arrow.up")
+                .labelStyle(.iconOnly)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(Text(L.t("把当前已安装的包导出为 Brewfile")))
+        .disabled(!brew.hasLoaded)
     }
 
     // MARK: - Toolbar
