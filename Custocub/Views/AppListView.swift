@@ -443,15 +443,23 @@ private struct SnapshotHeaderView: View {
 
                 Spacer()
 
-                HStack(spacing: 6) {
-                    Label(snapshot.hostName, systemImage: "desktopcomputer")
-                    Text("·")
-                    Text(snapshot.osVersion)
+                // 主机名和系统版本较长，放不下时折叠成信息图标，悬停查看。
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        Label(snapshot.hostName, systemImage: "desktopcomputer")
+                        Text("·")
+                        Text(snapshot.osVersion)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+
+                    Image(systemName: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .help(Text("\(snapshot.hostName)\n\(snapshot.osVersion)"))
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
                 .layoutPriority(-1)
 
                 Text(snapshot.createdAt, format: .dateTime.year().month().day().hour().minute())
@@ -460,10 +468,33 @@ private struct SnapshotHeaderView: View {
                     .fixedSize()
             }
 
+            // 总体统计使用与应用清单一致的无底色数字样式。
+            HStack(spacing: 0) {
+                HeaderStat(
+                    title: "应用",
+                    value: snapshot.appCount,
+                    symbol: "square.grid.2x2",
+                    color: .accentColor
+                )
+                HeaderStatDivider()
+                HeaderStat(
+                    title: "系统",
+                    value: snapshot.systemCount,
+                    symbol: "apple.logo",
+                    color: .secondary
+                )
+                HeaderStatDivider()
+                HeaderStat(
+                    title: "第三方",
+                    value: snapshot.thirdPartyCount,
+                    symbol: "shippingbox",
+                    color: .green
+                )
+                Spacer(minLength: 0)
+            }
+
+            // 来源明细继续使用彩色胶囊，与总体统计区分层级。
             MetricChipRow {
-                MetricChip(title: "应用", value: "\(snapshot.appCount)", symbol: "square.grid.2x2", color: .accentColor)
-                MetricChip(title: "系统", value: "\(snapshot.systemCount)", symbol: "apple.logo", color: .secondary)
-                MetricChip(title: "第三方", value: "\(snapshot.thirdPartyCount)", symbol: "shippingbox", color: .green)
                 MetricChip(title: "App Store", value: "\(snapshot.appStoreCount)", symbol: "bag", color: .blue)
                 MetricChip(title: "Homebrew", value: "\(snapshot.homebrewCount)", symbol: "mug", color: .orange)
                 if snapshot.caskCount > 0 {
