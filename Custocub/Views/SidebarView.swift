@@ -10,6 +10,9 @@ struct SidebarView: View {
     @State private var showingRenameCollection = false
     @State private var renameTargetID: UUID?
     @State private var renameName = ""
+    /// 侧边栏自己的选中值。先更新本地状态，再在 onChange 里同步 store，
+    /// 避免在视图更新期间发布 ObservableObject 变更。
+    @State private var selection: SidebarSelection?
     /// 启动时把键盘焦点放在侧边栏，让选中行使用强调色而不是灰色。
     @FocusState private var sidebarFocused: Bool
     @State private var didFocusSidebar = false
@@ -29,15 +32,10 @@ struct SidebarView: View {
     /// 再选中某个应用，如果继续用 onChange 清空，会在事后把选择清掉。
     private var sidebarSelectionBinding: Binding<SidebarSelection?> {
         Binding(
-            get: { store.sidebarSelection },
+            get: { selection ?? store.sidebarSelection },
             set: { newValue in
-                // List 在视图更新期间也会写入 selection。这里延后一拍再修改
-                // store，避免在视图更新过程中发布状态变更。
-                Task { @MainActor in
-                    store.selectedAppID = nil
-                    store.sidebarSelection = newValue
-                    store.syncSourceFilterForSelection()
-                }
+                // 只改本地状态，让列表立刻响应；store 在 onChange 中同步。
+                selection = newValue
             }
         )
     }
@@ -232,6 +230,22 @@ struct SidebarView: View {
         .navigationTitle("Custocub")
         .safeAreaInset(edge: .bottom) {
             ScanStatusView()
+        }
+        .onAppear {
+            if selection == nil {
+                selection = store.sidebarSelection
+            }
+        }
+        .onChange(of: selection) { _, newValue in
+            guard newValue != store.sidebarSelection else { return }
+            store.selectedAppID = nil
+            store.sidebarSelection = newValue
+            store.syncSourceFilterForSelection()
+        }
+        .onChange(of: store.sidebarSelection) { _, newValue in
+            if selection != newValue {
+                selection = newValue
+            }
         }
         .onChange(of: brew.isAvailable) { _, available in
             // Homebrew 入口被隐藏时，避免停留在已不可见的页面。
