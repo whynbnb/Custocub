@@ -272,6 +272,70 @@ struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
         self.isDisabled = isDisabled
     }
 
+    /// 兼容旧版 Homebrew 快照。
+    ///
+    /// 新增字段（分类、服务、弃用状态等）时，旧快照里没有这些键。
+    /// 这里全部用 `decodeIfPresent` 并提供默认值，避免整份历史快照
+    /// 因为一个缺失字段而被跳过。
+    private enum CodingKeys: String, CodingKey {
+        case kind
+        case name
+        case fullName
+        case displayName
+        case summary
+        case homepage
+        case tap
+        case installedVersion
+        case latestVersion
+        case isOutdated
+        case isPinned
+        case isInstalledOnRequest
+        case isAutoUpdating
+        case installedAt
+        case dependencies
+        case artifactKinds
+        case distributionFormat
+        case hasService
+        case isKegOnly
+        case isDeprecated
+        case isDisabled
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        kind = try container.decode(BrewPackageKind.self, forKey: .kind)
+        name = try container.decode(String.self, forKey: .name)
+        fullName = try container.decodeIfPresent(String.self, forKey: .fullName) ?? name
+        displayName = try container.decodeIfPresent(String.self, forKey: .displayName)
+        summary = try container.decodeIfPresent(String.self, forKey: .summary)
+        homepage = try container.decodeIfPresent(String.self, forKey: .homepage)
+        tap = try container.decodeIfPresent(String.self, forKey: .tap)
+        installedVersion = try container.decodeIfPresent(String.self, forKey: .installedVersion)
+        latestVersion = try container.decodeIfPresent(String.self, forKey: .latestVersion)
+        isOutdated = try container.decodeIfPresent(Bool.self, forKey: .isOutdated) ?? false
+        isPinned = try container.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
+        isInstalledOnRequest = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .isInstalledOnRequest
+        ) ?? true
+        isAutoUpdating = try container.decodeIfPresent(Bool.self, forKey: .isAutoUpdating) ?? false
+        installedAt = try container.decodeIfPresent(Date.self, forKey: .installedAt)
+        dependencies = try container.decodeIfPresent([String].self, forKey: .dependencies) ?? []
+        artifactKinds = try container.decodeIfPresent(
+            [BrewArtifactKind].self,
+            forKey: .artifactKinds
+        ) ?? []
+        distributionFormat = try container.decodeIfPresent(
+            BrewDistributionFormat.self,
+            forKey: .distributionFormat
+        )
+        hasService = try container.decodeIfPresent(Bool.self, forKey: .hasService) ?? false
+        isKegOnly = try container.decodeIfPresent(Bool.self, forKey: .isKegOnly) ?? false
+        isDeprecated = try container.decodeIfPresent(Bool.self, forKey: .isDeprecated) ?? false
+        isDisabled = try container.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
+    }
+
     /// 列表显示用的名称：cask 优先使用完整产品名。
     var title: String {
         if let displayName, !displayName.isEmpty { return displayName }

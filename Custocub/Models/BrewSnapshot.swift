@@ -14,6 +14,38 @@ struct BrewSnapshot: Identifiable, Codable, Hashable, Sendable {
     var formulae: [BrewPackage]
     var casks: [BrewPackage]
 
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case note
+        case createdAt
+        case hostName
+        case osVersion
+        case brewVersion
+        case prefix
+        case formulae
+        case casks
+    }
+
+    /// 旧快照可能没有备注、主机名或系统版本字段，缺失时使用默认值。
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        hostName = try container.decodeIfPresent(String.self, forKey: .hostName)
+            ?? Host.current().localizedName
+            ?? "Mac"
+        osVersion = try container.decodeIfPresent(String.self, forKey: .osVersion)
+            ?? ProcessInfo.processInfo.operatingSystemVersionString
+        brewVersion = try container.decodeIfPresent(String.self, forKey: .brewVersion)
+        prefix = try container.decodeIfPresent(String.self, forKey: .prefix)
+        formulae = try container.decodeIfPresent([BrewPackage].self, forKey: .formulae) ?? []
+        casks = try container.decodeIfPresent([BrewPackage].self, forKey: .casks) ?? []
+    }
+
     init(
         id: UUID = UUID(),
         name: String,
