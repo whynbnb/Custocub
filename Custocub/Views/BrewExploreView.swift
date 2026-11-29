@@ -411,6 +411,9 @@ private struct BrewCatalogTable: View {
                             if isInstalledProvider(entry) {
                                 BrewCatalogBadge(text: L.t("已安装"), color: .green)
                             }
+                            ForEach(entry.classificationTags) { tag in
+                                BrewCapsuleTag(tag: tag)
+                            }
                         }
                         Text(entry.summary ?? entry.name)
                             .font(.caption)

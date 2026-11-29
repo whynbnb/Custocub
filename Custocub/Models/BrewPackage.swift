@@ -35,6 +35,150 @@ enum BrewPackageKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// Cask 实际安装到系统里的内容类型。
+///
+/// 数据来自 Homebrew JSON 的 `artifacts` 字段。字体、命令行工具、插件等
+/// Cask 并不是 `.app`，用标签区分可以避免把它们当成图形应用。
+enum BrewArtifactKind: String, Codable, CaseIterable, Identifiable, Sendable {
+    case app
+    case font
+    case command
+    case installer
+    case plugin
+    case other
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .app: L.t("应用")
+        case .font: L.t("字体")
+        case .command: L.t("命令行")
+        case .installer: L.t("安装包")
+        case .plugin: L.t("插件")
+        case .other: L.t("其他")
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .app: .blue
+        case .font: .purple
+        case .command: .mint
+        case .installer: .pink
+        case .plugin: .indigo
+        case .other: .secondary
+        }
+    }
+
+    /// 同时安装多种内容时，列表里按此顺序展示。
+    var priority: Int {
+        switch self {
+        case .app: 0
+        case .font: 1
+        case .installer: 2
+        case .command: 3
+        case .plugin: 4
+        case .other: 5
+        }
+    }
+}
+
+/// Cask 下载文件的分发格式。`.pkg` 和 `artifacts` 里的安装包是两件事：
+/// 有的 Cask 下载 `.dmg`，里面再放一个 `.pkg` 安装器。
+enum BrewDistributionFormat: String, Codable, CaseIterable, Identifiable, Sendable {
+    case dmg
+    case pkg
+    case zip
+    case tarball
+    case git
+    case naked
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .dmg: "DMG"
+        case .pkg: "PKG"
+        case .zip: "ZIP"
+        case .tarball: "TAR"
+        case .git: "Git"
+        case .naked: L.t("裸文件")
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .dmg: .cyan
+        case .pkg: .orange
+        case .zip: .green
+        case .tarball: .brown
+        case .git: .gray
+        case .naked: .secondary
+        }
+    }
+}
+
+/// 胶囊标签的数据模型。列表和详情共用同一套顺序与配色。
+struct BrewPackageTag: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let color: Color
+}
+
+/// 把 Homebrew JSON 里的 `artifacts` / `url` / `container` 转换成界面分类。
+enum BrewArtifactClassifier {
+    static func artifactKinds(from artifacts: [[String: Any]]) -> [BrewArtifactKind] {
+        artifactKinds(fromKeySets: artifacts.map { Set($0.keys) })
+    }
+
+    static func artifactKinds(fromKeySets keySets: [Set<String>]) -> [BrewArtifactKind] {
+        var kinds = Set<BrewArtifactKind>()
+
+        for keys in keySets {
+            for key in keys {
+                switch key {
+                case "app", "suite", "app_image":
+                    kinds.insert(.app)
+                case "font":
+                    kinds.insert(.font)
+                case "pkg", "installer":
+                    kinds.insert(.installer)
+                case "binary", "command_wrapper", "manpage",
+                     "bash_completion", "zsh_completion", "fish_completion",
+                     "generate_completions_from_executable":
+                    kinds.insert(.command)
+                case "prefpane", "qlplugin", "screen_saver", "keyboard_layout",
+                     "input_method", "dictionary", "colorpicker",
+                     "audio_unit_plugin", "vst_plugin", "vst3_plugin", "service":
+                    kinds.insert(.plugin)
+                case "artifact":
+                    kinds.insert(.other)
+                default:
+                    break
+                }
+            }
+        }
+
+        return kinds.sorted { $0.priority < $1.priority }
+    }
+
+    static func distributionFormat(url: String?, containerType: String?) -> BrewDistributionFormat? {
+        if containerType?.lowercased() == "naked" { return .naked }
+        guard let url, let parsed = URL(string: url) else { return nil }
+
+        switch parsed.pathExtension.lowercased() {
+        case "dmg": return .dmg
+        case "pkg": return .pkg
+        case "zip": return .zip
+        case "gz", "tgz", "bz2", "tbz", "xz", "txz", "zst", "tar", "7z", "lz", "lzma":
+            return .tarball
+        case "git": return .git
+        default: return nil
+        }
+    }
+}
+
 /// 一个已安装的 Homebrew 包。
 struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
     var kind: BrewPackageKind
@@ -52,6 +196,16 @@ struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
     var isAutoUpdating: Bool
     var installedAt: Date?
     var dependencies: [String]
+    /// Cask 安装的内容类型（应用、字体、命令行等）；Formula 为空。
+    var artifactKinds: [BrewArtifactKind]
+    /// Cask 下载文件的分发格式（DMG / PKG / ZIP…）。
+    var distributionFormat: BrewDistributionFormat?
+    /// Formula 是否提供 `brew services` 后台服务定义。
+    var hasService: Bool
+    /// Formula 是否为 keg-only（不链接到 Homebrew 前缀）。
+    var isKegOnly: Bool
+    var isDeprecated: Bool
+    var isDisabled: Bool
 
     var id: String { "\(kind.rawValue):\(name)" }
 
@@ -70,7 +224,13 @@ struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
         isInstalledOnRequest: Bool = true,
         isAutoUpdating: Bool = false,
         installedAt: Date? = nil,
-        dependencies: [String] = []
+        dependencies: [String] = [],
+        artifactKinds: [BrewArtifactKind] = [],
+        distributionFormat: BrewDistributionFormat? = nil,
+        hasService: Bool = false,
+        isKegOnly: Bool = false,
+        isDeprecated: Bool = false,
+        isDisabled: Bool = false
     ) {
         self.kind = kind
         self.name = name
@@ -87,12 +247,72 @@ struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
         self.isAutoUpdating = isAutoUpdating
         self.installedAt = installedAt
         self.dependencies = dependencies
+        self.artifactKinds = artifactKinds
+        self.distributionFormat = distributionFormat
+        self.hasService = hasService
+        self.isKegOnly = isKegOnly
+        self.isDeprecated = isDeprecated
+        self.isDisabled = isDisabled
     }
 
     /// 列表显示用的名称：cask 优先使用完整产品名。
     var title: String {
         if let displayName, !displayName.isEmpty { return displayName }
         return name
+    }
+
+    /// 内容/格式分类标签。Cask 显示实际安装的内容与分发格式，
+    /// Formula 显示 `brew services` 支持与 keg-only 状态。
+    var classificationTags: [BrewPackageTag] {
+        var tags: [BrewPackageTag] = []
+
+        switch kind {
+        case .formula:
+            if hasService {
+                tags.append(BrewPackageTag(id: "service", title: L.t("服务"), color: .purple))
+            }
+            if isKegOnly {
+                tags.append(BrewPackageTag(id: "keg-only", title: L.t("仅 Keg"), color: .teal))
+            }
+        case .cask:
+            // Cask 本身就是应用，不再重复显示「应用」标签；
+            // 只提示字体、命令行、安装包这类容易被误解为 .app 的内容。
+            for artifact in artifactKinds where artifact != .app {
+                tags.append(BrewPackageTag(
+                    id: "artifact:\(artifact.rawValue)",
+                    title: artifact.title,
+                    color: artifact.color
+                ))
+            }
+            if let distributionFormat {
+                tags.append(BrewPackageTag(
+                    id: "format:\(distributionFormat.rawValue)",
+                    title: distributionFormat.title,
+                    color: distributionFormat.color
+                ))
+            }
+        }
+
+        return tags
+    }
+
+    /// 弃用/停用状态，与内容分类分开展示。
+    var statusTags: [BrewPackageTag] {
+        var tags: [BrewPackageTag] = []
+        if isDeprecated {
+            tags.append(BrewPackageTag(id: "deprecated", title: L.t("已弃用"), color: .orange))
+        }
+        if isDisabled {
+            tags.append(BrewPackageTag(id: "disabled", title: L.t("已停用"), color: .red))
+        }
+        return tags
+    }
+
+    /// 详情页「内容」一栏的文本。应用是 Cask 的默认内容，不再重复列出。
+    var artifactDescription: String? {
+        let visible = artifactKinds.filter { $0 != .app }
+        guard !visible.isEmpty else { return nil }
+        return visible.map(\.title).joined(separator: "、")
     }
 
     var installedVersionText: String {

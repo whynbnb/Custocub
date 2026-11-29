@@ -160,6 +160,7 @@ Custocub's Homebrew features require **Homebrew 7.0 or later**.
 
 - Reads the installed inventory with a single `brew info --json=v2 --installed` call.
 - Separates **Formula** (command-line packages) from **Cask** (GUI app packages).
+- Uses the extra metadata Homebrew already provides: Cask `artifacts` and the download format appear as capsule tags — **Font**, **CLI**, **Installer**, **Plugin**, **DMG**, **PKG**, **ZIP**, **TAR**, and **Git**. Formula tags include **Service** and **Keg-only**. A normal app cask gets no extra “App” tag, because that is the expected default.
 - Shows installed and latest versions, tap, install time, dependencies, `outdated`, `pinned`, and `auto_updates` state.
 - Filter by kind, outdated, or pinned; search by name, description, or version.
 - In the package detail panel, every command row puts its action button first (install, upgrade, reinstall, uninstall), followed by the command text and a copy button. Uninstall is shown in red.

@@ -602,10 +602,18 @@ private struct BrewPackageTable: View {
                                 BrewTinyBadge(text: L.t("自动更新"), color: .secondary)
                             }
                         }
-                        Text(package.name)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        HStack(spacing: 6) {
+                            Text(package.name)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            ForEach(package.classificationTags) { tag in
+                                BrewCapsuleTag(tag: tag)
+                            }
+                            ForEach(package.statusTags) { tag in
+                                BrewCapsuleTag(tag: tag)
+                            }
+                        }
                     }
                     .padding(.vertical, 3)
                 }

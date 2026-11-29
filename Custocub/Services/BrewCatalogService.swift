@@ -38,7 +38,9 @@ enum BrewCatalogService {
 
     /// 读取目录。命中缓存且未过期时不会联网。
     static func loadCatalog(force: Bool = false) async -> BrewCatalogCache? {
-        if !force, let cached = readCatalogCache(), isFresh(cached.fetchedAt, ttl: catalogTTL) {
+        if !force, let cached = readCatalogCache(),
+           cached.version == BrewCatalogCache.currentVersion,
+           isFresh(cached.fetchedAt, ttl: catalogTTL) {
             return cached
         }
 
@@ -95,7 +97,11 @@ enum BrewCatalogService {
         }.value
         guard !casks.isEmpty else { return nil }
 
-        return BrewCatalogCache(entries: formulae + casks, fetchedAt: Date())
+        return BrewCatalogCache(
+            version: BrewCatalogCache.currentVersion,
+            entries: formulae + casks,
+            fetchedAt: Date()
+        )
     }
 
     private static func downloadPopularity() async -> BrewPopularitySnapshot? {
@@ -175,6 +181,8 @@ enum BrewCatalogService {
         let oldnames: [String]?
         let deprecated: Bool?
         let disabled: Bool?
+        let kegOnly: Bool?
+        let service: EmptyObject?
         let versions: Versions?
 
         struct Versions: Decodable {
@@ -182,8 +190,42 @@ enum BrewCatalogService {
         }
 
         enum CodingKeys: String, CodingKey {
-            case name, tap, desc, homepage, license, aliases, oldnames, deprecated, disabled, versions
+            case name, tap, desc, homepage, license, aliases, oldnames, deprecated, disabled, service, versions
             case fullName = "full_name"
+            case kegOnly = "keg_only"
+        }
+    }
+
+    /// 只关心 `service` 是否存在，不解析具体命令。
+    private struct EmptyObject: Decodable {}
+
+    private struct RawContainer: Decodable {
+        let type: String?
+        let nested: String?
+    }
+
+    /// 只收集 artifact 字典的键名，值可能是字符串、数组或嵌套字典。
+    private struct RawArtifact: Decodable {
+        let keys: Set<String>
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: DynamicCodingKey.self)
+            keys = Set(container.allKeys.map(\.stringValue))
+        }
+    }
+
+    private struct DynamicCodingKey: CodingKey {
+        let stringValue: String
+        let intValue: Int?
+
+        init?(stringValue: String) {
+            self.stringValue = stringValue
+            intValue = nil
+        }
+
+        init?(intValue: Int) {
+            stringValue = String(intValue)
+            self.intValue = intValue
         }
     }
 
@@ -198,9 +240,12 @@ enum BrewCatalogService {
         let oldTokens: [String]?
         let deprecated: Bool?
         let disabled: Bool?
+        let url: String?
+        let container: RawContainer?
+        let artifacts: [RawArtifact]?
 
         enum CodingKeys: String, CodingKey {
-            case token, tap, desc, homepage, version, name, deprecated, disabled
+            case token, tap, desc, homepage, version, name, deprecated, disabled, url, container, artifacts
             case fullToken = "full_token"
             case oldTokens = "old_tokens"
         }
@@ -239,7 +284,9 @@ enum BrewCatalogService {
                 latestVersion: item.versions?.stable,
                 aliases: (item.aliases ?? []) + (item.oldnames ?? []),
                 isDeprecated: item.deprecated ?? false,
-                isDisabled: item.disabled ?? false
+                isDisabled: item.disabled ?? false,
+                hasService: item.service != nil,
+                isKegOnly: item.kegOnly ?? false
             )
         }
     }
@@ -259,7 +306,14 @@ enum BrewCatalogService {
                 latestVersion: item.version,
                 aliases: item.oldTokens ?? [],
                 isDeprecated: item.deprecated ?? false,
-                isDisabled: item.disabled ?? false
+                isDisabled: item.disabled ?? false,
+                artifactKinds: BrewArtifactClassifier.artifactKinds(
+                    fromKeySets: item.artifacts?.map(\.keys) ?? []
+                ),
+                distributionFormat: BrewArtifactClassifier.distributionFormat(
+                    url: item.url,
+                    containerType: item.container?.type
+                )
             )
         }
     }

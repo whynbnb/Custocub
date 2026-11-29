@@ -82,6 +82,14 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
     var aliases: [String]
     var isDeprecated: Bool
     var isDisabled: Bool
+    /// Cask 实际安装的内容类型；Formula 为空。
+    var artifactKinds: [BrewArtifactKind]
+    /// Cask 下载文件的分发格式。
+    var distributionFormat: BrewDistributionFormat?
+    /// Formula 是否提供 `brew services` 后台服务定义。
+    var hasService: Bool
+    /// Formula 是否为 keg-only。
+    var isKegOnly: Bool
 
     /// 预先拼接好的小写搜索文本。
     ///
@@ -100,6 +108,47 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
 
     /// 是否已停止维护。仍然展示，但用徽章提示。
     var isDeprecatedOrDisabled: Bool { isDeprecated || isDisabled }
+
+    /// 内容/格式分类标签，与已安装列表保持同一套规则。
+    var classificationTags: [BrewPackageTag] {
+        var tags: [BrewPackageTag] = []
+
+        switch kind {
+        case .formula:
+            if hasService {
+                tags.append(BrewPackageTag(id: "service", title: L.t("服务"), color: .purple))
+            }
+            if isKegOnly {
+                tags.append(BrewPackageTag(id: "keg-only", title: L.t("仅 Keg"), color: .teal))
+            }
+        case .cask:
+            // Cask 本身就是应用，不再重复显示「应用」标签；
+            // 只提示字体、命令行、安装包这类容易被误解为 .app 的内容。
+            for artifact in artifactKinds where artifact != .app {
+                tags.append(BrewPackageTag(
+                    id: "artifact:\(artifact.rawValue)",
+                    title: artifact.title,
+                    color: artifact.color
+                ))
+            }
+            if let distributionFormat {
+                tags.append(BrewPackageTag(
+                    id: "format:\(distributionFormat.rawValue)",
+                    title: distributionFormat.title,
+                    color: distributionFormat.color
+                ))
+            }
+        }
+
+        return tags
+    }
+
+    /// 详情页「内容」一栏的文本。应用是 Cask 的默认内容，不再重复列出。
+    var artifactDescription: String? {
+        let visible = artifactKinds.filter { $0 != .app }
+        guard !visible.isEmpty else { return nil }
+        return visible.map(\.title).joined(separator: "、")
+    }
 
     var installCommand: String {
         BrewPackage.command("install", kind: kind, names: [commandName])
@@ -145,7 +194,11 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
         latestVersion: String? = nil,
         aliases: [String] = [],
         isDeprecated: Bool = false,
-        isDisabled: Bool = false
+        isDisabled: Bool = false,
+        artifactKinds: [BrewArtifactKind] = [],
+        distributionFormat: BrewDistributionFormat? = nil,
+        hasService: Bool = false,
+        isKegOnly: Bool = false
     ) {
         self.kind = kind
         self.name = name
@@ -159,6 +212,10 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
         self.aliases = aliases
         self.isDeprecated = isDeprecated
         self.isDisabled = isDisabled
+        self.artifactKinds = artifactKinds
+        self.distributionFormat = distributionFormat
+        self.hasService = hasService
+        self.isKegOnly = isKegOnly
         self.searchBlob = Self.makeSearchBlob(
             name: name,
             fullName: fullName ?? name,
@@ -202,6 +259,10 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
         case aliases
         case isDeprecated
         case isDisabled
+        case artifactKinds
+        case distributionFormat
+        case hasService
+        case isKegOnly
     }
 
     init(from decoder: Decoder) throws {
@@ -218,6 +279,16 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
         aliases = try container.decodeIfPresent([String].self, forKey: .aliases) ?? []
         isDeprecated = try container.decodeIfPresent(Bool.self, forKey: .isDeprecated) ?? false
         isDisabled = try container.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
+        artifactKinds = try container.decodeIfPresent(
+            [BrewArtifactKind].self,
+            forKey: .artifactKinds
+        ) ?? []
+        distributionFormat = try container.decodeIfPresent(
+            BrewDistributionFormat.self,
+            forKey: .distributionFormat
+        )
+        hasService = try container.decodeIfPresent(Bool.self, forKey: .hasService) ?? false
+        isKegOnly = try container.decodeIfPresent(Bool.self, forKey: .isKegOnly) ?? false
         searchBlob = Self.makeSearchBlob(
             name: name,
             fullName: fullName,
@@ -301,8 +372,12 @@ struct BrewPopularitySnapshot: Codable, Sendable {
 
 /// 磁盘上的目录缓存。
 struct BrewCatalogCache: Codable, Sendable {
+    /// 缓存结构版本。旧版本缺少分类字段时会触发一次重新下载。
+    var version: Int? = nil
     var entries: [BrewCatalogEntry]
     var fetchedAt: Date
+
+    static let currentVersion = 2
 }
 
 /// 探索列表的筛选与排序条件。

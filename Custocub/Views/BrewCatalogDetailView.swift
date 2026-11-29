@@ -73,6 +73,12 @@ struct BrewCatalogDetailView: View {
                 SectionCard(title: "基本信息") {
                     DetailRow(label: "包名", value: entry.name, monospaced: true)
                     DetailRow(label: "类型", value: entry.kind.title)
+                    if let artifactDescription = entry.artifactDescription {
+                        DetailRow(label: "内容", value: artifactDescription)
+                    }
+                    if let distributionFormat = entry.distributionFormat {
+                        DetailRow(label: "分发格式", value: distributionFormat.title)
+                    }
                     DetailRow(label: "最新版本", value: entry.latestVersion ?? L.t("未知"))
                     DetailRow(label: "Tap", value: entry.tapText, monospaced: true)
                     if let license = entry.license, !license.isEmpty {
@@ -165,6 +171,9 @@ struct BrewCatalogDetailView: View {
                     }
                     if brew.isInstalled(entry) {
                         BrewStateBadge(text: L.t("已安装"), color: .green)
+                    }
+                    ForEach(entry.classificationTags) { tag in
+                        BrewCapsuleTag(tag: tag)
                     }
                     Spacer(minLength: 0)
                 }

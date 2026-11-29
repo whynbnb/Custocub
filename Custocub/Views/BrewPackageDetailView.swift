@@ -49,6 +49,12 @@ struct BrewPackageDetailView: View {
                 SectionCard(title: "基本信息") {
                     DetailRow(label: "包名", value: package.name, monospaced: true)
                     DetailRow(label: "类型", value: package.kind.title)
+                    if let artifactDescription = package.artifactDescription {
+                        DetailRow(label: "内容", value: artifactDescription)
+                    }
+                    if let distributionFormat = package.distributionFormat {
+                        DetailRow(label: "分发格式", value: distributionFormat.title)
+                    }
                     DetailRow(label: "已安装版本", value: package.installedVersionText)
                     DetailRow(label: "最新版本", value: package.latestVersionText)
                     DetailRow(label: "Tap", value: package.tap ?? L.t("未知"), monospaced: true)
@@ -164,6 +170,12 @@ struct BrewPackageDetailView: View {
                     }
                     if package.isDependency {
                         BrewStateBadge(text: L.t("依赖"), color: .purple)
+                    }
+                    ForEach(package.classificationTags) { tag in
+                        BrewCapsuleTag(tag: tag)
+                    }
+                    ForEach(package.statusTags) { tag in
+                        BrewCapsuleTag(tag: tag)
                     }
                     Spacer(minLength: 0)
                 }
@@ -367,6 +379,21 @@ struct BrewStateBadge: View {
             .padding(.horizontal, 7)
             .frame(height: 21)
             .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+            .fixedSize()
+    }
+}
+
+/// Homebrew 列表与详情共用的分类胶囊标签。
+struct BrewCapsuleTag: View {
+    let tag: BrewPackageTag
+
+    var body: some View {
+        Text(tag.title)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(tag.color)
+            .padding(.horizontal, 6)
+            .frame(height: 17)
+            .background(tag.color.opacity(0.13), in: Capsule())
             .fixedSize()
     }
 }

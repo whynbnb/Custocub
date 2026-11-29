@@ -370,7 +370,11 @@ enum BrewService {
                 isPinned: item["pinned"] as? Bool ?? false,
                 isInstalledOnRequest: installed?["installed_on_request"] as? Bool ?? true,
                 installedAt: installedTime.map { Date(timeIntervalSince1970: $0) },
-                dependencies: item["dependencies"] as? [String] ?? []
+                dependencies: item["dependencies"] as? [String] ?? [],
+                hasService: item["service"] is [String: Any],
+                isKegOnly: item["keg_only"] as? Bool ?? false,
+                isDeprecated: item["deprecated"] as? Bool ?? false,
+                isDisabled: item["disabled"] as? Bool ?? false
             ))
         }
 
@@ -379,6 +383,7 @@ enum BrewService {
             guard let token = item["token"] as? String else { continue }
             let installedTime = (item["installed_time"] as? NSNumber)?.doubleValue
             let displayName = (item["name"] as? [String])?.first
+            let containerType = (item["container"] as? [String: Any])?["type"] as? String
 
             casks.append(BrewPackage(
                 kind: .cask,
@@ -394,7 +399,16 @@ enum BrewService {
                 isPinned: item["pinned"] as? Bool ?? false,
                 isInstalledOnRequest: true,
                 isAutoUpdating: item["auto_updates"] as? Bool ?? false,
-                installedAt: installedTime.map { Date(timeIntervalSince1970: $0) }
+                installedAt: installedTime.map { Date(timeIntervalSince1970: $0) },
+                artifactKinds: BrewArtifactClassifier.artifactKinds(
+                    from: item["artifacts"] as? [[String: Any]] ?? []
+                ),
+                distributionFormat: BrewArtifactClassifier.distributionFormat(
+                    url: item["url"] as? String,
+                    containerType: containerType
+                ),
+                isDeprecated: item["deprecated"] as? Bool ?? false,
+                isDisabled: item["disabled"] as? Bool ?? false
             ))
         }
 
