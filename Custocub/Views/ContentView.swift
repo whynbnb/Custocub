@@ -324,7 +324,7 @@ struct ContentView: View {
     @ViewBuilder
     private var content: some View {
         switch store.activeSelection {
-        case .installed, .own, .source:
+        case .own, .source:
             InstalledAppsView()
         case .newlyInstalled:
             NewlyInstalledAppsView()

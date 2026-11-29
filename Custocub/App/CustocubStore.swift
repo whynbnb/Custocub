@@ -2,7 +2,6 @@ import AppKit
 import Foundation
 
 enum SidebarSelection: Hashable {
-    case installed
     case newlyInstalled
     case updated
     case uninstalled
@@ -97,7 +96,7 @@ final class CustocubStore: ObservableObject {
     private var iconHistoryCountCache: [String: Int] = [:]
     /// 同一 Bundle ID 同时出现在多份应用里时，用路径区分这些变体。
     private var duplicateBundleCache: Set<String>?
-    @Published var sidebarSelection: SidebarSelection? = .installed
+    @Published var sidebarSelection: SidebarSelection? = .source(nil)
     @Published var selectedAppID: String?
     /// 「全部快照」页面里当前浏览的快照。
     @Published var browserSnapshotID: UUID?
@@ -174,7 +173,7 @@ final class CustocubStore: ObservableObject {
     }
 
     var activeSelection: SidebarSelection {
-        sidebarSelection ?? .installed
+        sidebarSelection ?? .source(nil)
     }
 
     /// 当前页面的选中项是否依赖实时扫描结果。刷新后只有这些页面
@@ -182,7 +181,7 @@ final class CustocubStore: ObservableObject {
     /// 时间机器里的应用本来就不在当前扫描结果中，不能一律清空。
     private var selectionDependsOnLiveApps: Bool {
         switch activeSelection {
-        case .installed, .own, .source, .newlyInstalled, .updated:
+        case .own, .source, .newlyInstalled, .updated:
             return true
         case .gallery, .favorites, .collection:
             // 展示框里可能选中已卸载的历史应用，刷新扫描结果时不能清掉。
@@ -331,7 +330,7 @@ final class CustocubStore: ObservableObject {
         guard let selectedAppID else { return nil }
 
         switch activeSelection {
-        case .installed, .own, .source:
+        case .own, .source:
             guard let app = apps.first(where: { $0.id == selectedAppID }) else { return nil }
             return SelectedAppContext(app: app, galleryItem: nil, snapshot: nil)
 
@@ -1022,7 +1021,7 @@ final class CustocubStore: ObservableObject {
         switch activeSelection {
         case .source(let source):
             sourceFilter = source
-        case .installed, .newlyInstalled, .updated, .uninstalled:
+        case .newlyInstalled, .updated, .uninstalled:
             sourceFilter = nil
         default:
             break
@@ -1171,14 +1170,14 @@ final class CustocubStore: ObservableObject {
             // 侧边栏还停在已消失的来源页时，回到已安装列表，
             // 避免出现“来源行仍选中、列表却显示全部应用”的状态。
             if case .source(let selectedSource) = activeSelection, selectedSource == sourceFilter {
-                sidebarSelection = .installed
+                sidebarSelection = .source(nil)
                 selectedAppID = nil
             }
         }
 
         // 「开发者的应用」分类只在 3 个及以上匹配应用时显示。
         if activeSelection == .own && ownAppCount <= 2 {
-            sidebarSelection = .installed
+            sidebarSelection = .source(nil)
             selectedAppID = nil
         }
 

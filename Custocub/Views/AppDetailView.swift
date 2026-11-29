@@ -62,7 +62,7 @@ struct AppDetailView: View {
                     .help(Text(L.t("复制 Bundle ID")))
                     .disabled(app.bundleIdentifier == nil)
 
-                    if (store.activeSelection == .installed || store.activeSelection == .own), isInstalled {
+                    if (store.activeSelection == .source(nil) || store.activeSelection == .own), isInstalled {
                         Button {
                             store.sidebarSelection = .gallery
                             store.gallerySnapshotID = nil

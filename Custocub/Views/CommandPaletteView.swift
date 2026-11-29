@@ -331,7 +331,7 @@ struct CommandPaletteView: View {
         case .app(let item):
             store.resetFilters()
             store.gallerySnapshotID = nil
-            store.sidebarSelection = item.status == .installed ? .installed : .gallery
+            store.sidebarSelection = item.status == .installed ? .source(nil) : .gallery
             store.selectedAppID = item.app.id
 
         case .snapshot(let snapshot):

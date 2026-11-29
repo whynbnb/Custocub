@@ -258,8 +258,8 @@ struct FilterBar: View {
             set: { newValue in
                 store.sourceFilter = newValue
 
-                // 在已安装列表/来源列表中操作时，让侧边栏选择保持同步。
-                if store.activeSelection == .installed || store.isSourceSelection {
+                // 在来源列表中操作时，让侧边栏选择保持同步。
+                if store.isSourceSelection {
                     let target = SidebarSelection.source(newValue)
                     if store.sidebarSelection != target {
                         store.sidebarSelection = target

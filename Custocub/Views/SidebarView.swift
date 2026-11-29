@@ -39,15 +39,6 @@ struct SidebarView: View {
         List(selection: sidebarSelectionBinding) {
             Section("应用") {
                 SidebarRow(
-                    title: "已安装应用",
-                    symbol: "square.grid.2x2.fill",
-                    count: store.installedCount,
-                    tint: .accentColor,
-                    isSelected: store.sidebarSelection == .installed
-                )
-                .tag(SidebarSelection.installed)
-
-                SidebarRow(
                     title: "展示框",
                     symbol: "photo.stack.fill",
                     count: store.sidebarGalleryCount,
@@ -228,13 +219,13 @@ struct SidebarView: View {
         .onChange(of: brew.isAvailable) { _, available in
             // Homebrew 入口被隐藏时，避免停留在已不可见的页面。
             if !available && (store.activeSelection == .brew || store.activeSelection == .brewSnapshots) {
-                store.sidebarSelection = .installed
+                store.sidebarSelection = .source(nil)
                 store.selectedAppID = nil
             }
         }
         .onChange(of: showDeveloperApps) { _, isVisible in
             if !isVisible && store.activeSelection == .own {
-                store.sidebarSelection = .installed
+                store.sidebarSelection = .source(nil)
                 store.selectedAppID = nil
             }
         }
