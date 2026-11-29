@@ -99,56 +99,6 @@ struct SidebarView: View {
                 .help(Text(L.t("浏览、导出和删除应用快照。")))
             }
 
-            Section("合集") {
-                SidebarRow(
-                    title: "收藏",
-                    symbol: "star.fill",
-                    count: store.favoriteCount,
-                    tint: .yellow,
-                    isSelected: store.sidebarSelection == .favorites
-                )
-                .tag(SidebarSelection.favorites)
-                .help(Text(L.t("收藏的应用")))
-
-                ForEach(store.collections) { collection in
-                    SidebarRow(
-                        title: collection.name,
-                        symbol: "square.stack.3d.up.fill",
-                        count: store.collectionItemCount(collection),
-                        tint: .indigo,
-                        isSelected: store.sidebarSelection == .collection(collection.id),
-                        localizesTitle: false
-                    )
-                    .tag(SidebarSelection.collection(collection.id))
-                    .help(Text(L.t("自定义合集")))
-                    .contextMenu {
-                        Button(L.t("重命名合集…")) {
-                            renameTargetID = collection.id
-                            renameName = collection.name
-                            showingRenameCollection = true
-                        }
-                        Button(L.t("删除合集"), role: .destructive) {
-                            store.deleteCollection(id: collection.id)
-                        }
-                    }
-                }
-
-                Button {
-                    newCollectionName = ""
-                    showingNewCollection = true
-                } label: {
-                    HStack(spacing: 9) {
-                        Image(systemName: "plus.circle")
-                            .frame(width: 18)
-                        Text("新建合集…")
-                        Spacer()
-                    }
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 2)
-                }
-                .buttonStyle(.plain)
-            }
-
             // 功能关闭或未安装时不显示入口，彻底关闭 Homebrew 相关界面。
             if brew.isAvailable {
                 Section("Homebrew") {
@@ -208,6 +158,56 @@ struct SidebarView: View {
                         .tag(SidebarSelection.source(source))
                     }
                 }
+            }
+
+            Section("合集") {
+                SidebarRow(
+                    title: "收藏",
+                    symbol: "star.fill",
+                    count: store.favoriteCount,
+                    tint: .yellow,
+                    isSelected: store.sidebarSelection == .favorites
+                )
+                .tag(SidebarSelection.favorites)
+                .help(Text(L.t("收藏的应用")))
+
+                ForEach(store.collections) { collection in
+                    SidebarRow(
+                        title: collection.name,
+                        symbol: "square.stack.3d.up.fill",
+                        count: store.collectionItemCount(collection),
+                        tint: .indigo,
+                        isSelected: store.sidebarSelection == .collection(collection.id),
+                        localizesTitle: false
+                    )
+                    .tag(SidebarSelection.collection(collection.id))
+                    .help(Text(L.t("自定义合集")))
+                    .contextMenu {
+                        Button(L.t("重命名合集…")) {
+                            renameTargetID = collection.id
+                            renameName = collection.name
+                            showingRenameCollection = true
+                        }
+                        Button(L.t("删除合集"), role: .destructive) {
+                            store.deleteCollection(id: collection.id)
+                        }
+                    }
+                }
+
+                Button {
+                    newCollectionName = ""
+                    showingNewCollection = true
+                } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: "plus.circle")
+                            .frame(width: 18)
+                        Text("新建合集…")
+                        Spacer()
+                    }
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 2)
+                }
+                .buttonStyle(.plain)
             }
 
         }
