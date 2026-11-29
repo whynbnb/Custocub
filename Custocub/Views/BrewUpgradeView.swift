@@ -315,6 +315,9 @@ struct BrewUpgradeView: View {
                             if package.isAutoUpdating {
                                 UpgradeBadge(text: L.t("自动更新"), color: .secondary)
                             }
+                            if let tapTag = package.tapTag {
+                                BrewCapsuleTag(tag: tapTag)
+                            }
                         }
                         Text(package.name)
                             .font(.caption.monospaced())
@@ -350,14 +353,6 @@ struct BrewUpgradeView: View {
                     .lineLimit(1)
             }
             .width(min: 80, ideal: 100, max: 150)
-
-            TableColumn("Tap") { package in
-                Text(package.tap ?? "—")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .width(min: 90, ideal: 120, max: 170)
 
             TableColumn("操作") { package in
                 Button(L.t("升级")) {

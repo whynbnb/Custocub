@@ -370,10 +370,15 @@ private struct BrewSnapshotTable: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(package.title)
                             .lineLimit(1)
-                        Text(package.name)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        HStack(spacing: 6) {
+                            Text(package.name)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            if let tapTag = package.tapTag {
+                                BrewCapsuleTag(tag: tapTag)
+                            }
+                        }
                     }
                     .padding(.vertical, 3)
                 }
@@ -386,14 +391,6 @@ private struct BrewSnapshotTable: View {
                     .lineLimit(1)
             }
             .width(min: 80, ideal: 110, max: 160)
-
-            TableColumn("Tap") { package in
-                Text(package.tap ?? "—")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .width(min: 90, ideal: 120, max: 170)
         }
     }
 }

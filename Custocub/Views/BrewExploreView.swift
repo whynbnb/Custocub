@@ -414,6 +414,9 @@ private struct BrewCatalogTable: View {
                             ForEach(entry.classificationTags) { tag in
                                 BrewCapsuleTag(tag: tag)
                             }
+                            if let tapTag = entry.tapTag {
+                                BrewCapsuleTag(tag: tapTag)
+                            }
                         }
                         Text(entry.summary ?? entry.name)
                             .font(.caption)
@@ -460,14 +463,6 @@ private struct BrewCatalogTable: View {
                     .lineLimit(1)
             }
             .width(min: 70, ideal: 90, max: 140)
-
-            TableColumn("Tap") { entry in
-                Text(entry.tapText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .width(min: 100, ideal: 130, max: 180)
 
             TableColumn("操作") { entry in
                 if isInstalledProvider(entry) {

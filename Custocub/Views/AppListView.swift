@@ -252,10 +252,15 @@ struct SnapshotCaskListView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(cask.name ?? cask.token)
                             .lineLimit(1)
-                        Text(cask.token)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        HStack(spacing: 6) {
+                            Text(cask.token)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            if let tapTag = cask.tapTag {
+                                BrewCapsuleTag(tag: tapTag)
+                            }
+                        }
                     }
                     .padding(.vertical, 3)
                 }
@@ -267,14 +272,6 @@ struct SnapshotCaskListView: View {
                         .lineLimit(1)
                 }
                 .width(min: 80, ideal: 110, max: 160)
-
-                TableColumn("Tap") { cask in
-                    Text(cask.tap ?? "—")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                .width(min: 90, ideal: 120, max: 170)
             }
             .contextMenu(forSelectionType: String.self) { ids in
                 let selectedTokens = snapshot.casks

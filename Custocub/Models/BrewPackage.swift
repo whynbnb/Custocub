@@ -35,6 +35,23 @@ enum BrewPackageKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// Homebrew 默认 Tap 与第三方 Tap 的展示规则。
+enum BrewTap {
+    static func defaultTap(for kind: BrewPackageKind) -> String {
+        switch kind {
+        case .formula: "homebrew/core"
+        case .cask: "homebrew/cask"
+        }
+    }
+
+    /// 默认 Tap 不需要展示；第三方 Tap 返回原始名称。
+    static func displayName(_ tap: String?, kind: BrewPackageKind) -> String? {
+        guard let tap = tap?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !tap.isEmpty else { return nil }
+        return tap.caseInsensitiveCompare(defaultTap(for: kind)) == .orderedSame ? nil : tap
+    }
+}
+
 /// Cask 实际安装到系统里的内容类型。
 ///
 /// 数据来自 Homebrew JSON 的 `artifacts` 字段。字体、命令行工具、插件等
@@ -308,6 +325,12 @@ struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
         return tags
     }
 
+    /// 第三方 Tap 的胶囊标签。官方 core / cask 不展示。
+    var tapTag: BrewPackageTag? {
+        guard let name = BrewTap.displayName(tap, kind: kind) else { return nil }
+        return BrewPackageTag(id: "tap", title: name, color: .secondary)
+    }
+
     /// 详情页「内容」一栏的文本。应用是 Cask 的默认内容，不再重复列出。
     var artifactDescription: String? {
         let visible = artifactKinds.filter { $0 != .app }
@@ -414,6 +437,12 @@ struct BrewCaskRecord: Identifiable, Codable, Hashable, Sendable {
     var tap: String?
 
     var id: String { token }
+
+    /// 第三方 Tap 的胶囊标签。官方 cask Tap 不展示。
+    var tapTag: BrewPackageTag? {
+        guard let name = BrewTap.displayName(tap, kind: .cask) else { return nil }
+        return BrewPackageTag(id: "tap", title: name, color: .secondary)
+    }
 
     init(token: String, version: String? = nil, name: String? = nil, tap: String? = nil) {
         self.token = token

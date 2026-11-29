@@ -587,6 +587,9 @@ private struct BrewPackageTable: View {
                             ForEach(package.statusTags) { tag in
                                 BrewCapsuleTag(tag: tag)
                             }
+                            if let tapTag = package.tapTag {
+                                BrewCapsuleTag(tag: tapTag)
+                            }
                         }
                     }
                     .padding(.vertical, 3)
@@ -623,14 +626,6 @@ private struct BrewPackageTable: View {
                 .lineLimit(1)
             }
             .width(min: 90, ideal: 130, max: 220)
-
-            TableColumn("Tap") { package in
-                Text(package.tap ?? "—")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .width(min: 90, ideal: 120, max: 170)
         }
         .contextMenu(forSelectionType: String.self) { ids in
             contextMenu(for: ids)

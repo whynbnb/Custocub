@@ -150,6 +150,12 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
         return visible.map(\.title).joined(separator: "、")
     }
 
+    /// 第三方 Tap 的胶囊标签。官方 core / cask 不展示。
+    var tapTag: BrewPackageTag? {
+        guard let name = BrewTap.displayName(tap, kind: kind) else { return nil }
+        return BrewPackageTag(id: "tap", title: name, color: .secondary)
+    }
+
     var installCommand: String {
         BrewPackage.command("install", kind: kind, names: [commandName])
     }
