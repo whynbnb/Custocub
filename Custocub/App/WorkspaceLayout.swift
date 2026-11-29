@@ -14,7 +14,10 @@ enum WorkspaceLayoutStore {
         case homebrew
 
         static func mode(for selection: SidebarSelection) -> Mode {
-            selection == .brew ? .homebrew : .apps
+            switch selection {
+            case .brew, .brewSnapshots: .homebrew
+            default: .apps
+            }
         }
     }
 

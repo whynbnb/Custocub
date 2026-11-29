@@ -26,7 +26,6 @@ enum BrewSection: String, CaseIterable, Identifiable {
     case packages
     case explore
     case upgrade
-    case snapshots
     case services
     case cleanup
     case health
@@ -38,7 +37,6 @@ enum BrewSection: String, CaseIterable, Identifiable {
         case .packages: L.t("包")
         case .explore: L.t("探索")
         case .upgrade: L.t("升级")
-        case .snapshots: L.t("快照")
         case .services: L.t("服务")
         case .cleanup: L.t("清理")
         case .health: L.t("配置与诊断")
@@ -50,7 +48,6 @@ enum BrewSection: String, CaseIterable, Identifiable {
         case .packages: "shippingbox"
         case .explore: "safari"
         case .upgrade: "arrow.triangle.2.circlepath"
-        case .snapshots: "camera"
         case .services: "gearshape.2"
         case .cleanup: "trash"
         case .health: "stethoscope"

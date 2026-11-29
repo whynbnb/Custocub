@@ -320,8 +320,8 @@
 "没有符合条件的包" = "没有符合条件的包";
 "清空" = "清空";
 "清空日志" = "清空日志";
-"点击工具栏的「保存 Homebrew 快照」，记录当前的 Formula 与 Cask。" = "点击工具栏的「保存 Homebrew 快照」，记录当前的 Formula 与 Cask。";
-"独立管理 Formula、Cask 和 Homebrew 快照。" = "独立管理 Formula、Cask 和 Homebrew 快照。";
+"点击「保存 Homebrew 快照」，记录当前的 Formula 与 Cask。" = "点击「保存 Homebrew 快照」，记录当前的 Formula 与 Cask。";
+"独立管理 Formula、Cask、服务和清理。" = "独立管理 Formula、Cask、服务和清理。";
 "由 Custocub 生成 · %@" = "由 Custocub 生成 · %@";
 "自动更新" = "自动更新";
 "视图" = "视图";
@@ -908,3 +908,4 @@
 "分发格式" = "分发格式";
 "仅 Keg" = "仅 Keg";
 "裸文件" = "裸文件";
+"记录和比较 Formula、Cask 的历史快照。" = "记录和比较 Formula、Cask 的历史快照。";

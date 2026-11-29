@@ -159,7 +159,17 @@ struct SidebarView: View {
                         isSelected: store.sidebarSelection == .brew
                     )
                     .tag(SidebarSelection.brew)
-                    .help(Text(L.t("独立管理 Formula、Cask 和 Homebrew 快照。")))
+                    .help(Text(L.t("独立管理 Formula、Cask、服务和清理。")))
+
+                    SidebarRow(
+                        title: "Homebrew 快照",
+                        symbol: "camera.fill",
+                        count: brew.snapshots.count,
+                        tint: .orange,
+                        isSelected: store.sidebarSelection == .brewSnapshots
+                    )
+                    .tag(SidebarSelection.brewSnapshots)
+                    .help(Text(L.t("记录和比较 Formula、Cask 的历史快照。")))
                 }
             }
 
@@ -229,7 +239,7 @@ struct SidebarView: View {
         }
         .onChange(of: brew.isAvailable) { _, available in
             // Homebrew 入口被隐藏时，避免停留在已不可见的页面。
-            if !available && store.activeSelection == .brew {
+            if !available && (store.activeSelection == .brew || store.activeSelection == .brewSnapshots) {
                 store.sidebarSelection = .installed
                 store.selectedAppID = nil
             }

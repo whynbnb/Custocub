@@ -12,6 +12,7 @@ enum SidebarSelection: Hashable {
     case favorites
     case collection(UUID)
     case brew
+    case brewSnapshots
     case source(AppSource?)
     case snapshot(UUID)
 }
@@ -166,7 +167,7 @@ final class CustocubStore: ObservableObject {
         case .gallery, .favorites, .collection:
             // 展示框里可能选中已卸载的历史应用，刷新扫描结果时不能清掉。
             return false
-        case .uninstalled, .insights, .brew, .snapshot:
+        case .uninstalled, .insights, .brew, .brewSnapshots, .snapshot:
             return false
         }
     }
@@ -322,7 +323,7 @@ final class CustocubStore: ObservableObject {
         case .insights:
             return nil
 
-        case .brew:
+        case .brew, .brewSnapshots:
             return nil
 
         case .gallery, .favorites, .collection:

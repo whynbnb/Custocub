@@ -21,8 +21,6 @@ struct BrewVersionPill: View {
 struct HomebrewView: View {
     @EnvironmentObject private var brew: BrewStore
 
-    @State private var showingBrewComparison = false
-
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -45,8 +43,6 @@ struct HomebrewView: View {
                         BrewExploreView()
                     case .upgrade:
                         BrewUpgradeView()
-                    case .snapshots:
-                        BrewSnapshotListView(showingComparison: $showingBrewComparison)
                     case .services:
                         BrewServicesView()
                     case .cleanup:
@@ -65,10 +61,6 @@ struct HomebrewView: View {
         }
         .navigationTitle("Homebrew")
         .toolbar { toolbarContent }
-        .sheet(isPresented: $showingBrewComparison) {
-            BrewComparisonView()
-                .environmentObject(brew)
-        }
         .task {
             await brew.load()
         }

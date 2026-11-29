@@ -1,5 +1,23 @@
 import SwiftUI
 
+/// 侧边栏的「Homebrew 快照」独立页面。
+struct BrewSnapshotsView: View {
+    @EnvironmentObject private var brew: BrewStore
+    @State private var showingComparison = false
+
+    var body: some View {
+        BrewSnapshotListView(showingComparison: $showingComparison)
+            .navigationTitle("Homebrew 快照")
+            .sheet(isPresented: $showingComparison) {
+                BrewComparisonView()
+                    .environmentObject(brew)
+            }
+            .task {
+                await brew.load()
+            }
+    }
+}
+
 /// Homebrew 快照列表与详情。
 struct BrewSnapshotListView: View {
     @EnvironmentObject private var brew: BrewStore
@@ -64,6 +82,15 @@ struct BrewSnapshotListView: View {
             Spacer(minLength: 0)
 
             Button {
+                Task { await brew.saveSnapshot() }
+            } label: {
+                Label(L.t("保存 Homebrew 快照"), systemImage: "camera.fill")
+            }
+            .controlSize(.small)
+            .help(Text(L.t("保存 Formula 与 Cask 的独立快照")))
+            .disabled(brew.isSavingSnapshot || brew.isRunningCommand || !brew.hasLoaded)
+
+            Button {
                 showingComparison.wrappedValue = true
             } label: {
                 Label(L.t("比较快照"), systemImage: "arrow.left.arrow.right")
@@ -83,7 +110,7 @@ struct BrewSnapshotListView: View {
                 ContentUnavailableView(
                     L.t("尚无 Homebrew 快照"),
                     systemImage: "camera",
-                    description: Text(L.t("点击工具栏的「保存 Homebrew 快照」，记录当前的 Formula 与 Cask。"))
+                    description: Text(L.t("点击「保存 Homebrew 快照」，记录当前的 Formula 与 Cask。"))
                 )
             } else {
                 List(selection: $selectedID) {

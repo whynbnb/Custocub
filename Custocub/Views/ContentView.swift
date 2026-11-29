@@ -46,7 +46,7 @@ struct ContentView: View {
         .navigationSplitViewStyle(.balanced)
         .background(WindowWidthMemory(mode: workspaceMode))
         .toolbar {
-            if store.activeSelection != .brew {
+            if store.activeSelection != .brew, store.activeSelection != .brewSnapshots {
                 appToolbar
             }
         }
@@ -336,6 +336,8 @@ struct ContentView: View {
             InsightsView()
         case .brew:
             HomebrewView()
+        case .brewSnapshots:
+            BrewSnapshotsView()
         case .gallery, .favorites, .collection:
             GalleryView()
         case .snapshot(let id):
@@ -377,9 +379,11 @@ struct ContentView: View {
             switch brew.section {
             case .packages, .explore, .upgrade:
                 return true
-            case .snapshots, .services, .cleanup, .health:
+            case .services, .cleanup, .health:
                 return false
             }
+        case .brewSnapshots:
+            return false
         case .newlyInstalled, .updated, .uninstalled:
             // 没有快照时整页显示提示，不保留空的详情列。
             return store.latestSnapshot != nil
