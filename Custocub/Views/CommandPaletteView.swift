@@ -337,7 +337,8 @@ struct CommandPaletteView: View {
         case .snapshot(let snapshot):
             store.resetFilters()
             store.selectedAppID = nil
-            store.sidebarSelection = .snapshot(snapshot.id)
+            store.browserSnapshotID = snapshot.id
+            store.sidebarSelection = .snapshots
 
         case .action(let action):
             switch action {

@@ -13,6 +13,7 @@ enum SidebarSelection: Hashable {
     case collection(UUID)
     case brew
     case brewSnapshots
+    case snapshots
     case source(AppSource?)
     case snapshot(UUID)
 }
@@ -98,6 +99,8 @@ final class CustocubStore: ObservableObject {
     private var duplicateBundleCache: Set<String>?
     @Published var sidebarSelection: SidebarSelection? = .installed
     @Published var selectedAppID: String?
+    /// 「全部快照」页面里当前浏览的快照。
+    @Published var browserSnapshotID: UUID?
 
     @Published private(set) var isScanning = false
     @Published private(set) var isEnriching = false
@@ -167,7 +170,7 @@ final class CustocubStore: ObservableObject {
         case .gallery, .favorites, .collection:
             // 展示框里可能选中已卸载的历史应用，刷新扫描结果时不能清掉。
             return false
-        case .uninstalled, .insights, .brew, .brewSnapshots, .snapshot:
+        case .uninstalled, .insights, .brew, .brewSnapshots, .snapshots, .snapshot:
             return false
         }
     }
@@ -294,8 +297,17 @@ final class CustocubStore: ObservableObject {
     }
 
     var selectedSnapshot: AppSnapshot? {
-        guard case .snapshot(let id) = activeSelection else { return nil }
-        return snapshots.first { $0.id == id }
+        switch activeSelection {
+        case .snapshot(let id):
+            return snapshots.first { $0.id == id }
+        case .snapshots:
+            if let browserSnapshotID, let snap = snapshots.first(where: { $0.id == browserSnapshotID }) {
+                return snap
+            }
+            return snapshots.first
+        default:
+            return nil
+        }
     }
 
     var selectedAppContext: SelectedAppContext? {
@@ -336,6 +348,13 @@ final class CustocubStore: ObservableObject {
 
         case .snapshot(let id):
             guard let snapshot = snapshots.first(where: { $0.id == id }),
+                  let app = snapshot.apps.first(where: { $0.id == selectedAppID }) else {
+                return nil
+            }
+            return SelectedAppContext(app: app, galleryItem: nil, snapshot: snapshot)
+
+        case .snapshots:
+            guard let snapshot = selectedSnapshot,
                   let app = snapshot.apps.first(where: { $0.id == selectedAppID }) else {
                 return nil
             }
@@ -1294,7 +1313,8 @@ final class CustocubStore: ObservableObject {
         do {
             let light = try repository.save(snapshot)
             snapshots.insert(light, at: 0)
-            sidebarSelection = .snapshot(snapshot.id)
+            browserSnapshotID = snapshot.id
+            sidebarSelection = .snapshots
             selectedAppID = nil
             statusMessage = L.t("已保存快照 · %@ · %d 个应用", snapshot.name, snapshot.appCount)
         } catch {
@@ -1348,9 +1368,17 @@ final class CustocubStore: ObservableObject {
             // 快照会从列表里消失，重启后又重新出现。
             try repository.delete(id: id)
             snapshots.removeAll { $0.id == id }
-            if case .snapshot(let selectedID) = activeSelection, selectedID == id {
-                sidebarSelection = .installed
+
+            switch activeSelection {
+            case .snapshot(let selectedID) where selectedID == id:
+                browserSnapshotID = snapshots.first?.id
+                sidebarSelection = .snapshots
                 selectedAppID = nil
+            case .snapshots where browserSnapshotID == id:
+                browserSnapshotID = snapshots.first?.id
+                selectedAppID = nil
+            default:
+                break
             }
             statusMessage = L.t("已删除快照")
         } catch {
@@ -1395,7 +1423,8 @@ final class CustocubStore: ObservableObject {
             iconHistoryCache.removeAll()
 
             if let first = imported.sorted(by: { $0.createdAt > $1.createdAt }).first {
-                sidebarSelection = .snapshot(first.id)
+                browserSnapshotID = first.id
+                sidebarSelection = .snapshots
                 selectedAppID = nil
             }
             statusMessage = L.t("已导入 %d 个快照", imported.count)
@@ -1422,6 +1451,10 @@ final class CustocubStore: ObservableObject {
             // 才需要按内容合并图标 Data。
             Self.deduplicateSnapshotIcons(in: &loaded)
             snapshots = loaded
+            if browserSnapshotID == nil
+                || !loaded.contains(where: { $0.id == browserSnapshotID }) {
+                browserSnapshotID = loaded.first?.id
+            }
         } catch {
             errorMessage = L.t("无法读取快照：%@", error.localizedDescription)
         }

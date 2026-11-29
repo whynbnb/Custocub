@@ -338,6 +338,8 @@ struct ContentView: View {
             HomebrewView()
         case .brewSnapshots:
             BrewSnapshotsView()
+        case .snapshots:
+            SnapshotsView()
         case .gallery, .favorites, .collection:
             GalleryView()
         case .snapshot(let id):

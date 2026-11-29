@@ -96,6 +96,16 @@ struct SidebarView: View {
                 )
                 .tag(SidebarSelection.insights)
                 .help(Text(L.t("基于当前扫描和历史快照的只读统计")))
+
+                SidebarRow(
+                    title: "全部快照",
+                    symbol: "camera.fill",
+                    count: store.snapshots.count,
+                    tint: .orange,
+                    isSelected: store.sidebarSelection == .snapshots
+                )
+                .tag(SidebarSelection.snapshots)
+                .help(Text(L.t("浏览、导出和删除应用快照。")))
             }
 
             Section("合集") {
@@ -209,28 +219,6 @@ struct SidebarView: View {
                 }
             }
 
-            Section("快照") {
-                ForEach(store.snapshots) { snapshot in
-                    SnapshotSidebarRow(snapshot: snapshot)
-                        .tag(SidebarSelection.snapshot(snapshot.id))
-                        .contextMenu {
-                            Button("导出快照…") {
-                                FileActions.export(snapshot: snapshot, store: store)
-                            }
-                            Divider()
-                            Button("删除快照", role: .destructive) {
-                                store.deleteSnapshot(id: snapshot.id)
-                            }
-                        }
-                }
-
-                if store.snapshots.isEmpty {
-                    Text("尚未保存快照")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .padding(.vertical, 2)
-                }
-            }
         }
         .listStyle(.sidebar)
         .navigationTitle("Custocub")
@@ -322,7 +310,7 @@ private struct SidebarRow: View {
     }
 }
 
-private struct SnapshotSidebarRow: View {
+struct SnapshotSidebarRow: View {
     let snapshot: AppSnapshot
 
     var body: some View {
