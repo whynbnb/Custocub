@@ -31,9 +31,13 @@ struct SidebarView: View {
         Binding(
             get: { store.sidebarSelection },
             set: { newValue in
-                store.selectedAppID = nil
-                store.sidebarSelection = newValue
-                store.syncSourceFilterForSelection()
+                // List 在视图更新期间也会写入 selection。这里延后一拍再修改
+                // store，避免在视图更新过程中发布状态变更。
+                Task { @MainActor in
+                    store.selectedAppID = nil
+                    store.sidebarSelection = newValue
+                    store.syncSourceFilterForSelection()
+                }
             }
         )
     }
