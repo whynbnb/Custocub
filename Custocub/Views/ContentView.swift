@@ -389,6 +389,8 @@ private struct ResizableDetailSplit<Content: View, Detail: View>: View {
     @State private var dragStartWidth: CGFloat?
     /// 拖动过程中的预览宽度；非 nil 时只画预览线，不改布局。
     @State private var proposedWidth: CGFloat?
+    /// 分隔条悬停状态，用来高亮居中握把。
+    @State private var isHoveringDivider = false
 
     private let content: Content
     private let detail: Detail
@@ -427,49 +429,74 @@ private struct ResizableDetailSplit<Content: View, Detail: View>: View {
         }
     }
 
+    /// 列表与详情之间的分隔条。
+    ///
+    /// 除了 1px 分隔线，还在中间画一个常驻的小握把，避免分隔线太细、
+    /// 或者因为背景颜色接近而看起来「没有手柄」。
     private var divider: some View {
-        Rectangle()
-            .fill(Color(nsColor: .separatorColor))
-            .frame(width: 1)
-            .frame(width: 9)
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .onHover { hovering in
-                if hovering {
-                    NSCursor.resizeLeftRight.push()
-                } else {
-                    NSCursor.pop()
+        ZStack {
+            Rectangle()
+                .fill(Color(nsColor: .separatorColor))
+                .frame(width: 1)
+                .frame(maxHeight: .infinity)
+
+            // 用三个小圆点而不是胶囊，避免和列表滚动条混淆。
+            VStack(spacing: 3) {
+                ForEach(0..<3, id: \.self) { _ in
+                    Circle()
+                        .fill(
+                            isHoveringDivider
+                                ? Color.accentColor
+                                : Color(nsColor: .secondaryLabelColor).opacity(0.55)
+                        )
+                        .frame(width: 3, height: 3)
                 }
             }
-            .gesture(
-                DragGesture(minimumDistance: 1)
-                    .onChanged { value in
-                        if dragStartWidth == nil {
-                            dragStartWidth = width
-                        }
-                        guard let start = dragStartWidth else { return }
-                        proposedWidth = clampWidth(start - value.translation.width)
+            .animation(.easeInOut(duration: 0.12), value: isHoveringDivider)
+        }
+        .frame(width: 12)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onHover { hovering in
+            isHoveringDivider = hovering
+            if hovering {
+                NSCursor.resizeLeftRight.push()
+            } else {
+                NSCursor.pop()
+            }
+        }
+        .help(Text(L.t("拖动调整详情面板宽度")))
+        .gesture(
+            DragGesture(minimumDistance: 1)
+                .onChanged { value in
+                    if dragStartWidth == nil {
+                        dragStartWidth = width
                     }
-                    .onEnded { _ in
-                        if let proposedWidth {
-                            width = proposedWidth
-                            saveWidth(width)
-                        }
-                        dragStartWidth = nil
-                        proposedWidth = nil
+                    guard let start = dragStartWidth else { return }
+                    proposedWidth = clampWidth(start - value.translation.width)
+                }
+                .onEnded { _ in
+                    if let proposedWidth {
+                        width = proposedWidth
+                        saveWidth(width)
                     }
-            )
+                    dragStartWidth = nil
+                    proposedWidth = nil
+                }
+        )
     }
 
-    /// 拖动时的预览线：只画一条强调色竖线和宽度提示，不改变两侧布局。
+    /// 拖动时的预览线：一条独立的强调色竖线和宽度提示。
+    ///
+    /// 原来的分隔线和握把保持不动，这条线只表示松手后分隔条会落到哪里。
     private func dragGuide(proposedWidth: CGFloat, size: CGSize) -> some View {
-        let x = size.width - proposedWidth - 5
+        let x = size.width - proposedWidth - 6
 
         return ZStack(alignment: .topLeading) {
             Rectangle()
                 .fill(Color.accentColor)
                 .frame(width: 2, height: size.height)
-                .offset(x: x)
+                .offset(x: x - 1)
 
             Text("\(Int(proposedWidth))")
                 .font(.caption2.monospacedDigit())
@@ -481,7 +508,7 @@ private struct ResizableDetailSplit<Content: View, Detail: View>: View {
                     Capsule()
                         .strokeBorder(.separator, lineWidth: 0.5)
                 }
-                .offset(x: max(8, x - 52), y: size.height / 2 - 14)
+                .offset(x: max(8, x - 46), y: size.height / 2 - 14)
         }
         .allowsHitTesting(false)
     }

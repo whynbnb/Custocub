@@ -786,7 +786,6 @@ private struct AppTable: View {
             transaction.disablesAnimations = true
         }
         .animation(nil, value: filtered)
-        .scrollIndicators(.visible)
         .contextMenu(forSelectionType: String.self) { ids in
             appContextMenu(for: ids)
         }

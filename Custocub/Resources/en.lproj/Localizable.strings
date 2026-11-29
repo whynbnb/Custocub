@@ -922,3 +922,4 @@
 "本地化名称跟随应用界面语言，例如中文下的「关于本机」。系统应用没有本地化名称时回退到原始名称。" = "Localized names follow the app language — for example, “About This Mac” appears as “关于本机” in Chinese. Apps without a localized name fall back to the original name.";
 "选择一个快照" = "Select a Snapshot";
 "从左侧列表选择一个快照，查看当时的应用清单。" = "Choose a snapshot from the list to view its app inventory.";
+"拖动调整详情面板宽度" = "Drag to resize the detail pane";
