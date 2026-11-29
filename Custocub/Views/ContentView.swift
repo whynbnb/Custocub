@@ -79,7 +79,7 @@ struct ContentView: View {
         .onChange(of: store.sidebarSelection) { _, selection in
             guard selection == .own else { return }
             // 进入「开发者的应用」时清除会限制结果的筛选条件。
-            store.searchText = ""
+            store.applySearchText("")
             store.sourceFilter = nil
             store.platformFilter = nil
             store.typeFilter = .all

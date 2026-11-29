@@ -274,12 +274,11 @@ struct FilterBar: View {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
 
-            TextField("搜索应用、Bundle ID 或路径", text: $store.searchText)
-                .textFieldStyle(.plain)
+            DebouncedSearchField()
 
             if !store.searchText.isEmpty {
                 Button {
-                    store.searchText = ""
+                    store.applySearchText("")
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                 }
@@ -331,6 +330,47 @@ struct FilterBar: View {
         .padding(.horizontal, 14)
         .frame(height: 44)
         .background(.bar)
+    }
+}
+
+/// 带防抖的搜索框。
+///
+/// 长列表在每次按键后立即重建会很卡。输入框本身保持即时反馈，
+/// 停顿一小段时间后再把搜索词交给 store；清空按钮仍然立即生效。
+struct DebouncedSearchField: View {
+    @EnvironmentObject private var store: CustocubStore
+    private let placeholder: LocalizedStringKey
+
+    @State private var draft = ""
+    @State private var pendingCommit: Task<Void, Never>?
+
+    init(_ placeholder: LocalizedStringKey = "搜索应用、Bundle ID 或路径") {
+        self.placeholder = placeholder
+    }
+
+    var body: some View {
+        TextField(placeholder, text: $draft)
+            .textFieldStyle(.plain)
+            .onAppear {
+                draft = store.searchText
+            }
+            .onChange(of: draft) { _, value in
+                pendingCommit?.cancel()
+                pendingCommit = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(160))
+                    guard !Task.isCancelled else { return }
+                    store.applySearchText(value)
+                }
+            }
+            .onChange(of: store.searchText) { _, value in
+                // 清空筛选或从其他页面重置搜索时，让输入框跟随 store。
+                if draft != value {
+                    draft = value
+                }
+            }
+            .onDisappear {
+                pendingCommit?.cancel()
+            }
     }
 }
 

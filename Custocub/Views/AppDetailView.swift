@@ -66,7 +66,7 @@ struct AppDetailView: View {
                         Button {
                             store.sidebarSelection = .gallery
                             store.gallerySnapshotID = nil
-                            store.searchText = ""
+                            store.applySearchText("")
                             store.gallerySourceFilters = []
                             store.galleryPlatformFilters = []
                             store.galleryTypeFilters = []

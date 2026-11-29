@@ -121,6 +121,11 @@ final class CustocubStore: ObservableObject {
     @Published var statusMessage = ""
 
     @Published var searchText = ""
+    /// 结果集突然变大时递增，让 SwiftUI Table 整体重建。
+    ///
+    /// 逐行插入数百行时，Table 会反复搬运可见行，单次清空搜索可能卡住数秒；
+    /// 换成重建表格只需要一次固定的布局开销。
+    @Published private(set) var listGeneration = 0
     @Published var sourceFilter: AppSource?
     @Published var platformFilter: AppPlatform?
     @Published var typeFilter: AppTypeFilter = .all
@@ -986,8 +991,24 @@ final class CustocubStore: ObservableObject {
         }
     }
 
+    /// 应用防抖后的搜索词。
+    ///
+    /// 追加字符会缩小结果集，逐行删除很快；清空、退格或整体改写会一次
+    /// 插入大量行，此时递增 `listGeneration` 让表格整体重建。
+    func applySearchText(_ text: String) {
+        guard text != searchText else { return }
+        let previous = searchText
+        searchText = text
+        if !text.hasPrefix(previous) {
+            listGeneration &+= 1
+        }
+    }
+
     func resetFilters() {
-        searchText = ""
+        if !searchText.isEmpty {
+            searchText = ""
+            listGeneration &+= 1
+        }
         sourceFilter = nil
         platformFilter = nil
         typeFilter = .all

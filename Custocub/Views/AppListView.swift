@@ -779,7 +779,7 @@ private struct AppTable: View {
                 }
             }
         }
-        .id(tableIdentity)
+        .id("\(tableIdentity)|\(store.listGeneration)")
         .transaction { transaction in
             // 切换来源时不要对数百行做插入/删除动画。
             transaction.animation = nil

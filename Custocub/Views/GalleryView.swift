@@ -619,13 +619,12 @@ private struct GalleryFilterBar: View {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
 
-            TextField("搜索应用、Bundle ID 或路径", text: $store.searchText)
-                .textFieldStyle(.plain)
+            DebouncedSearchField()
                 .frame(maxWidth: .infinity)
 
             if !store.searchText.isEmpty {
                 Button {
-                    store.searchText = ""
+                    store.applySearchText("")
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                 }
