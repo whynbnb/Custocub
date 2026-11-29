@@ -563,6 +563,11 @@ final class CustocubStore: ObservableObject {
         return collectionContains(collection.appKeys, app: app)
     }
 
+    /// 指定应用所属的合集，用于列表里的归属提示。
+    func collections(containing app: AppRecord) -> [AppCollection] {
+        collections.filter { collectionContains($0.appKeys, app: app) }
+    }
+
     func collectionItems(_ collection: AppCollection, from items: [GalleryItem]) -> [GalleryItem] {
         items.filter { collectionContains(collection.appKeys, app: $0.app) }
     }

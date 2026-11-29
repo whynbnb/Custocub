@@ -693,6 +693,25 @@ private struct AppTable: View {
                             if store.isManagerNode(app) {
                                 ManagerBadge()
                             }
+                            if store.isFavorite(app) {
+                                Image(systemName: "star.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.yellow)
+                                    .help(Text(L.t("已收藏")))
+                            }
+                            let appCollections = store.collections(containing: app)
+                            if !appCollections.isEmpty {
+                                HStack(spacing: 2) {
+                                    Image(systemName: "square.stack.3d.up.fill")
+                                    if appCollections.count > 1 {
+                                        Text("\(appCollections.count)")
+                                            .monospacedDigit()
+                                    }
+                                }
+                                .font(.caption2)
+                                .foregroundStyle(.indigo)
+                                .help(Text(appCollections.map(\.name).joined(separator: "\n")))
+                            }
                         }
                         Text(app.listSubtitle)
                             .font(.caption)
