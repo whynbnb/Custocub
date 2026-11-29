@@ -416,10 +416,15 @@ private struct ResizableDetailSplit<Content: View, Detail: View>: View {
                     .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
 
                 divider
+                    // 分隔条始终位于最上层，命中区域不会被相邻内容覆盖。
+                    .zIndex(1)
 
                 detail
-                    .frame(width: width)
+                    // 详情内容比面板宽时只允许向右溢出，并裁切到面板范围内，
+                    // 避免内容盖住左侧分隔条、抢走拖动和悬停的命中区域。
+                    .frame(width: width, alignment: .leading)
                     .frame(maxHeight: .infinity)
+                    .clipped()
             }
             .overlay(alignment: .topLeading) {
                 if let proposedWidth {
