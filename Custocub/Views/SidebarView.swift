@@ -10,6 +10,9 @@ struct SidebarView: View {
     @State private var showingRenameCollection = false
     @State private var renameTargetID: UUID?
     @State private var renameName = ""
+    /// 启动时把键盘焦点放在侧边栏，让选中行使用强调色而不是灰色。
+    @FocusState private var sidebarFocused: Bool
+    @State private var didFocusSidebar = false
 
     private static let sourceOrder: [AppSource] = [
         .homebrew,
@@ -212,6 +215,16 @@ struct SidebarView: View {
 
         }
         .listStyle(.sidebar)
+        .focused($sidebarFocused)
+        .onAppear {
+            // 窗口首次出现时把焦点交给侧边栏，让选中行使用强调色。
+            // 稍等一拍，等 NSTableView / 搜索框完成初始响应链建立。
+            guard !didFocusSidebar else { return }
+            didFocusSidebar = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                sidebarFocused = true
+            }
+        }
         .navigationTitle("Custocub")
         .safeAreaInset(edge: .bottom) {
             ScanStatusView()
