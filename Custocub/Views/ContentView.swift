@@ -376,14 +376,19 @@ struct ContentView: View {
 
 /// 左侧列表 + 右侧详情的可拖动分栏。
 ///
-/// 宽度状态放在这个视图内部：拖动时只重绘分栏本身，父视图和两侧内容
-/// 不会因为宽度变化而重新计算，长列表拖动时才不会卡顿。
+/// 列表里的 `NSTableView` 在拖动着改变宽度时，需要重新排版几十个可见行，
+/// 逐帧重排会明显卡顿。因此拖动过程中只绘制一条预览线，松手后才一次性
+/// 应用新宽度：拖动本身几乎不触发布局，列表和详情都不会跟着抖。
 private struct ResizableDetailSplit<Content: View, Detail: View>: View {
     private let clampWidth: (CGFloat) -> CGFloat
     private let saveWidth: (CGFloat) -> Void
 
+    /// 已应用的详情宽度。
     @State private var width: CGFloat
+    /// 本次拖动起点的宽度。
     @State private var dragStartWidth: CGFloat?
+    /// 拖动过程中的预览宽度；非 nil 时只画预览线，不改布局。
+    @State private var proposedWidth: CGFloat?
 
     private let content: Content
     private let detail: Detail
@@ -403,15 +408,22 @@ private struct ResizableDetailSplit<Content: View, Detail: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            content
-                .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
+        GeometryReader { geometry in
+            HStack(spacing: 0) {
+                content
+                    .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
 
-            divider
+                divider
 
-            detail
-                .frame(width: width)
-                .frame(maxHeight: .infinity)
+                detail
+                    .frame(width: width)
+                    .frame(maxHeight: .infinity)
+            }
+            .overlay(alignment: .topLeading) {
+                if let proposedWidth {
+                    dragGuide(proposedWidth: proposedWidth, size: geometry.size)
+                }
+            }
         }
     }
 
@@ -436,13 +448,42 @@ private struct ResizableDetailSplit<Content: View, Detail: View>: View {
                             dragStartWidth = width
                         }
                         guard let start = dragStartWidth else { return }
-                        width = clampWidth(start - value.translation.width)
+                        proposedWidth = clampWidth(start - value.translation.width)
                     }
                     .onEnded { _ in
+                        if let proposedWidth {
+                            width = proposedWidth
+                            saveWidth(width)
+                        }
                         dragStartWidth = nil
-                        saveWidth(width)
+                        proposedWidth = nil
                     }
             )
+    }
+
+    /// 拖动时的预览线：只画一条强调色竖线和宽度提示，不改变两侧布局。
+    private func dragGuide(proposedWidth: CGFloat, size: CGSize) -> some View {
+        let x = size.width - proposedWidth - 5
+
+        return ZStack(alignment: .topLeading) {
+            Rectangle()
+                .fill(Color.accentColor)
+                .frame(width: 2, height: size.height)
+                .offset(x: x)
+
+            Text("\(Int(proposedWidth))")
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .background(.regularMaterial, in: Capsule())
+                .overlay {
+                    Capsule()
+                        .strokeBorder(.separator, lineWidth: 0.5)
+                }
+                .offset(x: max(8, x - 52), y: size.height / 2 - 14)
+        }
+        .allowsHitTesting(false)
     }
 }
 
