@@ -169,6 +169,8 @@ enum BrewService {
             }
 
             handle.register(process)
+            ChildProcessRegistry.register(process)
+            defer { ChildProcessRegistry.unregister(process) }
 
             do {
                 try process.run()

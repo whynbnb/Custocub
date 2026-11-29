@@ -280,6 +280,9 @@ final class BrewStore: ObservableObject {
         environment["NONINTERACTIVE"] = "1"
         process.environment = environment
 
+        ChildProcessRegistry.register(process)
+        defer { ChildProcessRegistry.unregister(process) }
+
         do {
             try process.run()
         } catch {
@@ -900,7 +903,11 @@ final class BrewStore: ObservableObject {
         }
 
         isSavingSnapshot = true
-        defer { isSavingSnapshot = false }
+        TerminationCoordinator.shared.beginSave()
+        defer {
+            TerminationCoordinator.shared.endSave()
+            isSavingSnapshot = false
+        }
 
         let formatter = DateFormatter()
         formatter.locale = Locale.current

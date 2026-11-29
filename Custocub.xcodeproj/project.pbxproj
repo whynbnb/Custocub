@@ -40,10 +40,12 @@
 		6A26085E75627050B88D20E9 /* BrewServicesService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A104774C7EA14DC7B94A3CD /* BrewServicesService.swift */; };
 		6E84E076179D6914B348819E /* WorkspaceLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B6743FC8C960368DC89A96B /* WorkspaceLayout.swift */; };
 		70E69DA51CDE753461D2E85C /* AppChange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E54E4AC77EF16FC5B78C837 /* AppChange.swift */; };
+		8001DC3ECD3275B2506C106A /* ChildProcessRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = E84E54EE0E6293893491C9DB /* ChildProcessRegistry.swift */; };
 		8BF008D7CB9164F84F40C6AC /* MachOReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90B5B27E6EE91F5B84801601 /* MachOReader.swift */; };
 		8F5BBB6B200952B6A0804B59 /* BrewSnapshotRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E78273918ED54AAEEEF2B05 /* BrewSnapshotRepository.swift */; };
 		943795B1ABBBD85BE00057F9 /* BrewSnapshotListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59CD0745F0340F8405FD11C5 /* BrewSnapshotListView.swift */; };
 		9483234C449CDAAB343C5D5B /* AppSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AB50555493B4354CE8877CD /* AppSnapshot.swift */; };
+		95C5491CE5381349336E06D1 /* TerminationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B09EB172AAA60F17B37B6C39 /* TerminationCoordinator.swift */; };
 		9AA8A20CEA0C439C09970C52 /* CustocubApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB55B6C1241B00D36BC70F76 /* CustocubApp.swift */; };
 		9E57412E1D2880829EE98C96 /* JetBrainsToolboxIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB29DD222217857737C23E7C /* JetBrainsToolboxIndex.swift */; };
 		9FBDEF693EC1D8A8F5F4026F /* AppCollection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7AFBDBEF1948F1A171AED4 /* AppCollection.swift */; };
@@ -130,6 +132,7 @@
 		A28343E4504771626ACF750C /* IconHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconHistoryView.swift; sourceTree = "<group>"; };
 		A41B308E1A89C55CC812F8F9 /* GitProxyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitProxyService.swift; sourceTree = "<group>"; };
 		A6D97BB0861124D1642EB69C /* AppListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppListView.swift; sourceTree = "<group>"; };
+		B09EB172AAA60F17B37B6C39 /* TerminationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminationCoordinator.swift; sourceTree = "<group>"; };
 		B39C399A3D9459CD90509E43 /* BrewServicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrewServicesView.swift; sourceTree = "<group>"; };
 		B844A82A4A7559A059AEE0E3 /* AppDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDetailView.swift; sourceTree = "<group>"; };
 		BB7AFBDBEF1948F1A171AED4 /* AppCollection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCollection.swift; sourceTree = "<group>"; };
@@ -148,6 +151,7 @@
 		E1E3C8DCBBC747BA735898D5 /* BrewProxySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrewProxySettings.swift; sourceTree = "<group>"; };
 		E494F2C5DBAFFD55C067618A /* GalleryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryView.swift; sourceTree = "<group>"; };
 		E776D8D8CDDD0D61BC927FC1 /* FileActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileActions.swift; sourceTree = "<group>"; };
+		E84E54EE0E6293893491C9DB /* ChildProcessRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildProcessRegistry.swift; sourceTree = "<group>"; };
 		ED8841E2347088BD41A9DC5E /* SwiftLensIntegration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftLensIntegration.swift; sourceTree = "<group>"; };
 		FB55B6C1241B00D36BC70F76 /* CustocubApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustocubApp.swift; sourceTree = "<group>"; };
 		FB6F06018DA64177CED1CEF6 /* BrewPackageDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrewPackageDetailView.swift; sourceTree = "<group>"; };
@@ -164,6 +168,7 @@
 				FB55B6C1241B00D36BC70F76 /* CustocubApp.swift */,
 				D3AD33022FDAC6BD741EE6C1 /* CustocubStore.swift */,
 				200ED805DD11C178CF51804A /* Localization.swift */,
+				B09EB172AAA60F17B37B6C39 /* TerminationCoordinator.swift */,
 				1B6743FC8C960368DC89A96B /* WorkspaceLayout.swift */,
 			);
 			path = App;
@@ -252,6 +257,7 @@
 				CEF96434F85ECAF7ED80D2B2 /* BrewService.swift */,
 				1A104774C7EA14DC7B94A3CD /* BrewServicesService.swift */,
 				5E78273918ED54AAEEEF2B05 /* BrewSnapshotRepository.swift */,
+				E84E54EE0E6293893491C9DB /* ChildProcessRegistry.swift */,
 				58FF69E32C98890ED8128E09 /* DirectorySize.swift */,
 				A41B308E1A89C55CC812F8F9 /* GitProxyService.swift */,
 				6DD24184BC491E6AB1A21E7D /* HomebrewIndex.swift */,
@@ -397,6 +403,7 @@
 				2D6854D2B47D23563016A2A9 /* BrewUpgradePolicy.swift in Sources */,
 				FADB818F51F10C6B1911C2EF /* BrewUpgradeView.swift in Sources */,
 				C927DCF61DE6D925DFD25A6F /* BrewVersion.swift in Sources */,
+				8001DC3ECD3275B2506C106A /* ChildProcessRegistry.swift in Sources */,
 				FB3572EC21CD5DEB2DD6E6D9 /* CommandPaletteView.swift in Sources */,
 				D9E0945BB07BDA33E8E9758C /* ComparisonView.swift in Sources */,
 				D6A18C7D80F1299382D3FE1A /* Components.swift in Sources */,
@@ -427,6 +434,7 @@
 				E7C92538E7FED887FF76C3FF /* SteamDetector.swift in Sources */,
 				EE7436E08B65444A9430C1BA /* SwiftLensIntegration.swift in Sources */,
 				38F1B17B593D0BA49F40A6FB /* TableRowScroller.swift in Sources */,
+				95C5491CE5381349336E06D1 /* TerminationCoordinator.swift in Sources */,
 				6E84E076179D6914B348819E /* WorkspaceLayout.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

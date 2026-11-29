@@ -1323,8 +1323,10 @@ final class CustocubStore: ObservableObject {
         }
 
         isSavingSnapshot = true
+        TerminationCoordinator.shared.beginSave()
         statusMessage = L.t("正在准备快照…")
         defer {
+            TerminationCoordinator.shared.endSave()
             isSavingSnapshot = false
         }
 

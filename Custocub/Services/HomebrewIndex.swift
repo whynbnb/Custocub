@@ -191,6 +191,9 @@ struct HomebrewIndex: Sendable {
             process.standardOutput = pipe
             process.standardError = FileHandle.nullDevice
 
+            ChildProcessRegistry.register(process)
+            defer { ChildProcessRegistry.unregister(process) }
+
             do {
                 try process.run()
             } catch {

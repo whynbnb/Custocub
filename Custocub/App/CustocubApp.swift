@@ -203,4 +203,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
     }
+
+    /// 正在保存快照时先等写入结束，避免刚触发的保存丢失。
+    /// 写入全部使用原子写入，即使超时退出也不会破坏已有数据。
+    private var isWaitingForSave = false
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard TerminationCoordinator.shared.isSaving else { return .terminateNow }
+        guard !isWaitingForSave else { return .terminateLater }
+
+        isWaitingForSave = true
+        Task { @MainActor in
+            let deadline = Date().addingTimeInterval(5)
+            while TerminationCoordinator.shared.isSaving && Date() < deadline {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
+    /// 退出时结束 brew、git、pkgutil 等子进程。
+    /// macOS 不会自动结束它们，否则关闭窗口后命令仍会在后台继续执行。
+    func applicationWillTerminate(_ notification: Notification) {
+        ChildProcessRegistry.terminateAll()
+    }
 }

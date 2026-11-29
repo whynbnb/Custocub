@@ -73,6 +73,9 @@ enum GitProxyService {
         environment["GIT_TERMINAL_PROMPT"] = "0"
         process.environment = environment
 
+        ChildProcessRegistry.register(process)
+        defer { ChildProcessRegistry.unregister(process) }
+
         do {
             try process.run()
         } catch {
