@@ -317,10 +317,8 @@ final class CustocubStore: ObservableObject {
         case .snapshot(let id):
             return snapshots.first { $0.id == id }
         case .snapshots:
-            if let browserSnapshotID, let snap = snapshots.first(where: { $0.id == browserSnapshotID }) {
-                return snap
-            }
-            return snapshots.first
+            guard let browserSnapshotID else { return nil }
+            return snapshots.first { $0.id == browserSnapshotID }
         default:
             return nil
         }
@@ -1493,9 +1491,9 @@ final class CustocubStore: ObservableObject {
             // 才需要按内容合并图标 Data。
             Self.deduplicateSnapshotIcons(in: &loaded)
             snapshots = loaded
-            if browserSnapshotID == nil
-                || !loaded.contains(where: { $0.id == browserSnapshotID }) {
-                browserSnapshotID = loaded.first?.id
+            if let id = browserSnapshotID,
+               !loaded.contains(where: { $0.id == id }) {
+                browserSnapshotID = nil
             }
         } catch {
             errorMessage = L.t("无法读取快照：%@", error.localizedDescription)

@@ -96,13 +96,12 @@ struct GalleryView: View {
                                 gridWidth = width
                             }
                             .onAppear {
-                                // 首次进入展示框时把键盘焦点放到当前选中项或第一张卡片。
-                                guard focusedCardID == nil, let first = items.first?.id else { return }
-                                let target = items.contains { $0.id == store.selectedAppID }
-                                    ? (store.selectedAppID ?? first)
-                                    : first
-                                focusedCardID = target
-                                store.selectedAppID = target
+                                // 进入展示框时不自动选中第一张卡片，让高亮留在侧边栏。
+                                // 只有命令面板、详情页等外部入口已经指定应用时才同步键盘焦点。
+                                guard focusedCardID == nil,
+                                      let id = store.selectedAppID,
+                                      items.contains(where: { $0.id == id }) else { return }
+                                focusedCardID = id
                             }
                             .onChange(of: focusedCardID) { _, id in
                                 guard let id, items.contains(where: { $0.id == id }) else { return }

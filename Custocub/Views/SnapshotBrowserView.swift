@@ -17,8 +17,10 @@ struct SnapshotsView: View {
                     Group {
                         if let snapshot = store.selectedSnapshot {
                             SnapshotAppsView(snapshot: snapshot)
-                        } else {
+                        } else if store.snapshots.isEmpty {
                             emptyState
+                        } else {
+                            selectSnapshotState
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -101,12 +103,21 @@ struct SnapshotsView: View {
         }
     }
 
-    /// 保证左侧列表始终选中一个仍然存在的快照。
-    private func normalizeSelection() {
-        if let id = store.browserSnapshotID,
-           store.snapshots.contains(where: { $0.id == id }) {
-            return
+    /// 进入页面时不自动选中第一个快照，让高亮留在侧边栏。
+    private var selectSnapshotState: some View {
+        ContentUnavailableView {
+            Label(L.t("选择一个快照"), systemImage: "camera")
+        } description: {
+            Text(L.t("从左侧列表选择一个快照，查看当时的应用清单。"))
         }
-        store.browserSnapshotID = store.snapshots.first?.id
+    }
+
+    /// 只校验当前快照是否还存在，不自动选中第一个。
+    private func normalizeSelection() {
+        guard let id = store.browserSnapshotID else { return }
+        if !store.snapshots.contains(where: { $0.id == id }) {
+            store.browserSnapshotID = nil
+            store.selectedAppID = nil
+        }
     }
 }

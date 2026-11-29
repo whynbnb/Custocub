@@ -57,14 +57,10 @@ struct BrewSnapshotListView: View {
             }
         }
         .onChange(of: brew.snapshots) { _, snapshots in
+            // 进入页面时不自动选中第一个快照，让高亮留在侧边栏。
             if let selectedID, !snapshots.contains(where: { $0.id == selectedID }) {
-                self.selectedID = snapshots.first?.id
-            } else if selectedID == nil {
-                selectedID = snapshots.first?.id
+                self.selectedID = nil
             }
-        }
-        .onAppear {
-            if selectedID == nil { selectedID = brew.snapshots.first?.id }
         }
     }
 
