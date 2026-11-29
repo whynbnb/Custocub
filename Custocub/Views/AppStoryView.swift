@@ -27,13 +27,15 @@ struct AppStorySheet: View {
                         }
                     } else {
                         versionTimeline
+                        if !story.iconHistory.isEmpty {
+                            iconHistoryCard
+                        }
                         if story.sourceChanges.count > 1 {
                             sourceChanges
                         }
-                        if story.iconHistory.count > 1 {
-                            IconHistoryStrip(entries: story.iconHistory)
-                        }
                     }
+
+                    appInfo
                 }
                 .padding(18)
             }
@@ -95,6 +97,37 @@ struct AppStorySheet: View {
         }
     }
 
+    /// 不只汇总历史：当前安装信息、路径和运行环境也一并展示。
+    private var appInfo: some View {
+        SectionCard(title: "应用信息") {
+            DetailRow(label: "版本", value: app.displayVersion)
+            DetailRow(label: "构建号", value: app.build ?? L.t("无"))
+            DetailRow(label: "Bundle ID", value: app.displayBundleIdentifier, monospaced: true)
+            DetailRow(label: "大小", value: app.displaySize)
+            DetailRow(label: "来源", value: app.source.title)
+            DetailRow(label: "平台", value: app.platform.title)
+            DetailRow(label: "架构", value: app.architectureText, monospaced: true)
+            DetailRow(label: "最低系统", value: app.minimumSystemVersion ?? L.t("未声明"))
+            DetailRow(label: "安装时间", value: app.installedAtText)
+            DetailRow(label: "更新时间", value: app.updatedAtText)
+            DetailRow(label: "最后扫描", value: app.lastSeenAtText)
+            DetailRow(label: "安装路径", value: app.path, monospaced: true)
+            if let executable = app.executablePath {
+                DetailRow(label: "可执行文件", value: executable, monospaced: true)
+            }
+        }
+    }
+
+    private var iconHistoryCard: some View {
+        SectionCard(title: "图标历史") {
+            Text(L.t("来自历史快照，共 %d 个图标版本。", story.iconHistory.count))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            IconHistoryList(entries: story.iconHistory)
+        }
+    }
+
     private var versionTimeline: some View {
         SectionCard(title: "版本时间线") {
             if story.versions.isEmpty {
@@ -102,6 +135,10 @@ struct AppStorySheet: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
+                Text(L.t("共 %d 个版本记录", story.versions.count))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
                 VStack(spacing: 0) {
                     ForEach(Array(story.versions.enumerated()), id: \.element.id) { index, entry in
                         versionRow(

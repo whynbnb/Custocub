@@ -50,65 +50,27 @@ struct IconHistorySheet: View {
             )
         } else {
             ScrollView {
-                LazyVStack(spacing: 10) {
-                    ForEach(Array(entries.reversed().enumerated()), id: \.element.id) { index, entry in
-                        IconHistoryRow(
-                            entry: entry,
-                            isCurrent: index == 0,
-                            isFirst: index == entries.count - 1
-                        )
-                    }
-                }
-                .padding(18)
+                IconHistoryList(entries: entries)
+                    .padding(18)
             }
         }
     }
 }
 
-/// 应用详情里的横向图标时间线。
-struct IconHistoryStrip: View {
+/// 图标历史列表：供“图标历史”窗口和应用档案共用。
+struct IconHistoryList: View {
     let entries: [AppIconHistoryEntry]
 
     var body: some View {
-        SectionCard(title: "图标历史") {
-            Text("来自历史快照，只显示图标发生变化的快照。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 14) {
-                    ForEach(Array(entries.reversed().enumerated()), id: \.element.id) { index, entry in
-                        let isCurrent = index == 0
-                        let isFirst = index == entries.count - 1
-                        VStack(spacing: 6) {
-                            HistoryIconView(iconData: entry.iconData, size: 64, cornerRadius: 14)
-
-                            Text(entry.capturedAt, format: .dateTime.year().month().day())
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-
-                            Text(iconLabel(isCurrent: isCurrent, isFirst: isFirst))
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(iconLabelColor(isCurrent: isCurrent, isFirst: isFirst))
-                        }
-                        .frame(width: 86)
-                        .help(Text(L.t("快照「%@」", entry.snapshotName)))
-                    }
-                }
-                .padding(.vertical, 2)
+        VStack(spacing: 8) {
+            ForEach(Array(entries.reversed().enumerated()), id: \.element.id) { index, entry in
+                IconHistoryRow(
+                    entry: entry,
+                    isCurrent: index == 0,
+                    isFirst: index == entries.count - 1
+                )
             }
-            .scrollIndicators(.visible)
         }
-    }
-
-    private func iconLabel(isCurrent: Bool, isFirst: Bool) -> String {
-        if isCurrent { return L.t("最新快照") }
-        return isFirst ? L.t("初始图标") : L.t("更新")
-    }
-
-    private func iconLabelColor(isCurrent: Bool, isFirst: Bool) -> Color {
-        if isCurrent { return .green }
-        return isFirst ? .secondary : .orange
     }
 }
 

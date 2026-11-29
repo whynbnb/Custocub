@@ -29,12 +29,12 @@ struct AppDetailView: View {
     private func detail(for context: SelectedAppContext) -> some View {
         let app = context.app
         let isInstalled = FileManager.default.fileExists(atPath: app.path)
-        let iconHistory = store.iconHistory(for: app)
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header(app: app, context: context, isInstalled: isInstalled)
 
+                // 只保留最常用的操作；复制、展示框、档案、分享和合集都收进“更多”。
                 HStack(spacing: 8) {
                     if isInstalled {
                         Button {
@@ -54,52 +54,6 @@ struct AppDetailView: View {
                     }
 
                     Button {
-                        copy(app.displayBundleIdentifier)
-                    } label: {
-                        Label("复制 Bundle ID", systemImage: "doc.on.doc")
-                            .labelStyle(.iconOnly)
-                    }
-                    .help(Text(L.t("复制 Bundle ID")))
-                    .disabled(app.bundleIdentifier == nil)
-
-                    if (store.activeSelection == .source(nil) || store.activeSelection == .own), isInstalled {
-                        Button {
-                            store.sidebarSelection = .gallery
-                            store.gallerySnapshotID = nil
-                            store.applySearchText("")
-                            store.gallerySourceFilters = []
-                            store.galleryPlatformFilters = []
-                            store.galleryTypeFilters = []
-                            store.galleryStatusFilters = []
-                            store.selectedAppID = app.id
-                        } label: {
-                            Label("在展示框中查看", systemImage: "rectangle.grid.2x2")
-                                .labelStyle(.iconOnly)
-                        }
-                        .help(Text(L.t("在展示框中查看")))
-                    }
-
-                    Button {
-                        storyApp = app
-                    } label: {
-                        Label("应用档案", systemImage: "clock.arrow.circlepath")
-                            .labelStyle(.iconOnly)
-                    }
-                    .help(Text(L.t("应用档案")))
-
-                    Button {
-                        FileActions.exportShareCard(
-                            app: app,
-                            story: store.appStory(for: app),
-                            store: store
-                        )
-                    } label: {
-                        Label("分享卡片", systemImage: "square.and.arrow.up")
-                            .labelStyle(.iconOnly)
-                    }
-                    .help(Text(L.t("分享卡片")))
-
-                    Button {
                         store.toggleFavorite(app)
                     } label: {
                         Label(
@@ -112,55 +66,86 @@ struct AppDetailView: View {
                     .help(Text(L.t(store.isFavorite(app) ? "取消收藏" : "收藏")))
 
                     Menu {
-                        ForEach(store.collections) { collection in
+                        Button {
+                            copy(app.displayBundleIdentifier)
+                        } label: {
+                            Label("复制 Bundle ID", systemImage: "doc.on.doc")
+                        }
+                        .disabled(app.bundleIdentifier == nil)
+
+                        if (store.activeSelection == .source(nil) || store.activeSelection == .own), isInstalled {
                             Button {
-                                if store.isInCollection(app, collectionID: collection.id) {
-                                    store.remove(app, fromCollection: collection.id)
-                                } else {
-                                    store.add(app, toCollection: collection.id)
-                                }
+                                store.sidebarSelection = .gallery
+                                store.gallerySnapshotID = nil
+                                store.applySearchText("")
+                                store.gallerySourceFilters = []
+                                store.galleryPlatformFilters = []
+                                store.galleryTypeFilters = []
+                                store.galleryStatusFilters = []
+                                store.selectedAppID = app.id
                             } label: {
-                                if store.isInCollection(app, collectionID: collection.id) {
-                                    Label(collection.name, systemImage: "checkmark")
-                                } else {
-                                    Text(collection.name)
-                                }
+                                Label("在展示框中查看", systemImage: "rectangle.grid.2x2")
                             }
                         }
 
-                        if !store.collections.isEmpty {
-                            Divider()
+                        Button {
+                            storyApp = app
+                        } label: {
+                            Label("应用档案", systemImage: "clock.arrow.circlepath")
                         }
 
-                        Button(L.t("新建合集并添加")) {
-                            _ = store.createCollection(named: L.t("新合集"), containing: app)
+                        Button {
+                            FileActions.exportShareCard(
+                                app: app,
+                                story: store.appStory(for: app),
+                                store: store
+                            )
+                        } label: {
+                            Label("分享卡片", systemImage: "square.and.arrow.up")
+                        }
+
+                        Divider()
+
+                        Menu {
+                            ForEach(store.collections) { collection in
+                                Button {
+                                    if store.isInCollection(app, collectionID: collection.id) {
+                                        store.remove(app, fromCollection: collection.id)
+                                    } else {
+                                        store.add(app, toCollection: collection.id)
+                                    }
+                                } label: {
+                                    if store.isInCollection(app, collectionID: collection.id) {
+                                        Label(collection.name, systemImage: "checkmark")
+                                    } else {
+                                        Text(collection.name)
+                                    }
+                                }
+                            }
+
+                            if !store.collections.isEmpty {
+                                Divider()
+                            }
+
+                            Button(L.t("新建合集并添加")) {
+                                _ = store.createCollection(named: L.t("新合集"), containing: app)
+                            }
+                        } label: {
+                            Label("添加到合集", systemImage: "plus.rectangle.on.folder")
                         }
                     } label: {
-                        Label("添加到合集", systemImage: "plus.rectangle.on.folder")
-                            .labelStyle(.iconOnly)
+                        Text("更多")
                     }
-                    .help(Text(L.t("添加到合集")))
+                    .help(Text(L.t("更多")))
+
+                    Spacer(minLength: 0)
                 }
                 .controlSize(.small)
-
-                if iconHistory.count > 1 {
-                    IconHistoryStrip(entries: iconHistory)
-                }
 
                 SectionCard(title: "基本信息") {
                     DetailRow(label: "版本", value: app.displayVersion)
                     if let previousVersion = context.previousVersion, !previousVersion.isEmpty {
                         DetailRow(label: "版本变化", value: "\(previousVersion) → \(app.displayVersion)")
-                    }
-                    if iconHistory.count > 1, let latest = iconHistory.last {
-                        DetailRow(
-                            label: "图标变化",
-                            value: L.t(
-                                "快照「%@」· %@",
-                                latest.snapshotName,
-                                latest.capturedAt.formatted(date: .abbreviated, time: .shortened)
-                            )
-                        )
                     }
                     DetailRow(label: "构建号", value: app.build ?? L.t("无"))
                     DetailRow(label: "Bundle ID", value: app.displayBundleIdentifier, monospaced: true)
@@ -261,20 +246,21 @@ struct AppDetailView: View {
                     .lineLimit(2)
                     .textSelection(.enabled)
 
-                HStack(spacing: 7) {
-                    SourceBadge(source: app.source)
-                    PlatformBadge(platform: app.platform)
-                    TypeBadge(isSystem: app.isSystemApp)
-                    if store.isManagerNode(app) {
-                        ManagerBadge()
+                if hasStatusBadges(app: app, context: context) {
+                    HStack(spacing: 7) {
+                        // 来源/平台/类型在下方“来源与平台”里有完整说明，
+                        // 这里只保留不会重复出现的状态标记，避免窄栏里被截断。
+                        if store.isManagerNode(app) {
+                            ManagerBadge()
+                        }
+                        if app.isOwn {
+                            OwnAppBadge()
+                        }
+                        if let item = context.galleryItem, item.status == .uninstalled {
+                            GalleryStatusBadge(status: .uninstalled)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    if app.isOwn {
-                        OwnAppBadge()
-                    }
-                    if let item = context.galleryItem, item.status == .uninstalled {
-                        GalleryStatusBadge(status: .uninstalled)
-                    }
-                    Spacer(minLength: 0)
                 }
 
                 Text(app.listSubtitle)
@@ -292,6 +278,12 @@ struct AppDetailView: View {
             RoundedRectangle(cornerRadius: 14)
                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
         }
+    }
+
+    private func hasStatusBadges(app: AppRecord, context: SelectedAppContext) -> Bool {
+        store.isManagerNode(app)
+            || app.isOwn
+            || context.galleryItem?.status == .uninstalled
     }
 
     private func copy(_ string: String) {

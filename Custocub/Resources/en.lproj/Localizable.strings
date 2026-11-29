@@ -791,12 +791,15 @@
 "已用 SwiftLens 打开 · %@" = "Opened with SwiftLens · %@";
 "无法使用 SwiftLens 打开：%@" = "Could not open with SwiftLens: %@";
 "图标历史" = "Icon History";
+"应用信息" = "App Info";
 "查看图标历史…" = "View Icon History…";
 "查看图标历史" = "View Icon History";
 "初始图标" = "Original icon";
 "图标更新" = "Icon update";
 "构建号 %@" = "Build %@";
 "共 %d 个快照图标版本" = "%d snapshot icon versions";
+"来自历史快照，共 %d 个图标版本。" = "From saved snapshots: %d icon versions.";
+"共 %d 个版本记录" = "%d version records";
 "还没有快照图标记录" = "No snapshot icon records yet";
 "保存快照后会记录图标；这里只展示不同快照之间的图标变化。" = "Icons are recorded when you save snapshots; only changes between snapshots are shown here.";
 "来自历史快照，只显示图标发生变化的快照。" = "From saved snapshots; only snapshots where the icon changed are shown.";
