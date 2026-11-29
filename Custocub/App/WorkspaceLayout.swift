@@ -443,3 +443,29 @@ enum DetailPaneWidth {
         min(max(width, minWidth), maxWidth)
     }
 }
+
+/// Homebrew「列表 + 详情」布局的详情宽度。
+///
+/// 与应用的详情面板分开记忆，默认更窄一些；拖动分隔条后下次启动沿用。
+enum BrewDetailPaneWidth {
+    static let minWidth: CGFloat = 260
+    static let idealWidth: CGFloat = 300
+    static let maxWidth: CGFloat = 440
+
+    private static let key = "workspace.brewDetailPaneWidth"
+
+    static func load() -> CGFloat {
+        guard let value = UserDefaults.standard.object(forKey: key) as? Double else {
+            return idealWidth
+        }
+        return clamp(CGFloat(value))
+    }
+
+    static func save(_ width: CGFloat) {
+        UserDefaults.standard.set(Double(clamp(width)), forKey: key)
+    }
+
+    static func clamp(_ width: CGFloat) -> CGFloat {
+        min(max(width, minWidth), maxWidth)
+    }
+}

@@ -13,6 +13,9 @@ struct ContentView: View {
 
     @State private var detailPaneWidth = DetailPaneWidth.load()
     @State private var detailDragStartWidth: CGFloat?
+    /// Homebrew 详情面板宽度，独立记忆。
+    @State private var brewDetailPaneWidth = BrewDetailPaneWidth.load()
+    @State private var brewDetailDragStartWidth: CGFloat?
 
     /// 按住 ⌥ 时刷新按钮切换成「全量刷新」样式，给用户明确反馈。
     @State private var optionHeld = false
@@ -157,6 +160,39 @@ struct ContentView: View {
             )
     }
 
+    /// Homebrew 列表与详情之间的分隔条。
+    private var brewDetailDivider: some View {
+        Rectangle()
+            .fill(Color(nsColor: .separatorColor))
+            .frame(width: 1)
+            .frame(width: 9)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                if hovering {
+                    NSCursor.resizeLeftRight.push()
+                } else {
+                    NSCursor.pop()
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { value in
+                        if brewDetailDragStartWidth == nil {
+                            brewDetailDragStartWidth = brewDetailPaneWidth
+                        }
+                        guard let start = brewDetailDragStartWidth else { return }
+                        brewDetailPaneWidth = BrewDetailPaneWidth.clamp(
+                            start - value.translation.width
+                        )
+                    }
+                    .onEnded { _ in
+                        brewDetailDragStartWidth = nil
+                        BrewDetailPaneWidth.save(brewDetailPaneWidth)
+                    }
+            )
+    }
+
     @ToolbarContentBuilder
     private var appToolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
@@ -257,14 +293,17 @@ struct ContentView: View {
         }
     }
 
-    /// Homebrew 的列表与详情使用系统分栏。
+    /// Homebrew 的列表与详情。详情宽度可拖动并单独记忆。
     private var brewDetailSplit: some View {
-        HSplitView {
+        HStack(spacing: 0) {
             content
-                .frame(minWidth: 620, maxWidth: .infinity, maxHeight: .infinity)
+                .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
+
+            brewDetailDivider
 
             detailColumn
-                .frame(minWidth: 300, idealWidth: 350, maxWidth: 430, maxHeight: .infinity)
+                .frame(width: brewDetailPaneWidth)
+                .frame(maxHeight: .infinity)
         }
     }
 
