@@ -118,15 +118,6 @@ final class BrewStore: ObservableObject {
     @Published var showsDependencyPackages = true
 
     @Published var section: BrewSection = .packages
-    @Published var selection: Set<String> = [] {
-        didSet {
-            if selection.count == 1 {
-                selectedPackageID = selection.first
-            } else if selection.isEmpty {
-                selectedPackageID = nil
-            }
-        }
-    }
 
     // MARK: - 探索
 
@@ -369,7 +360,6 @@ final class BrewStore: ObservableObject {
     /// 在详情面板里跳到另一个已安装包；能保留当前筛选时就保留。
     func focusPackage(_ package: BrewPackage) {
         if filteredPackages.contains(where: { $0.id == package.id }) {
-            selection = [package.id]
             selectedPackageID = package.id
         } else {
             revealPackage(package)
@@ -601,7 +591,6 @@ final class BrewStore: ObservableObject {
         showsOutdatedOnly = false
         showsPinnedOnly = false
         showsDependencyPackages = true
-        selection = [package.id]
         selectedPackageID = package.id
     }
 
@@ -617,7 +606,6 @@ final class BrewStore: ObservableObject {
         guard let package = packages.first(where: {
             $0.kind == entry.kind && $0.name.caseInsensitiveCompare(entry.name) == .orderedSame
         }) else { return }
-        selection = [package.id]
         selectedPackageID = package.id
     }
 
@@ -653,7 +641,6 @@ final class BrewStore: ObservableObject {
             lastLoadedAt = Date()
             hasLoaded = true
             let validIDs = Set(loaded.all.map(\.id))
-            selection = selection.intersection(validIDs)
             if let selectedPackageID, !validIDs.contains(selectedPackageID) {
                 self.selectedPackageID = nil
             }
@@ -775,7 +762,6 @@ final class BrewStore: ObservableObject {
         hasLoaded = false
         hasAttemptedLoad = false
         lastLoadedAt = nil
-        selection.removeAll()
         selectedPackageID = nil
 
         // 探索目录是网络数据，与 Homebrew 开关状态保持一致：关闭后不保留。

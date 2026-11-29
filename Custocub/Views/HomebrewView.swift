@@ -21,7 +21,6 @@ struct BrewVersionPill: View {
 struct HomebrewView: View {
     @EnvironmentObject private var brew: BrewStore
 
-    @State private var confirmUninstall: [BrewPackage] = []
     @State private var showingBrewComparison = false
 
     var body: some View {
@@ -72,26 +71,6 @@ struct HomebrewView: View {
         }
         .task {
             await brew.load()
-        }
-        .confirmationDialog(
-            L.t("卸载 %d 个包？", confirmUninstall.count),
-            isPresented: Binding(
-                get: { !confirmUninstall.isEmpty },
-                set: { if !$0 { confirmUninstall = [] } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button(L.t("卸载"), role: .destructive) {
-                let packages = confirmUninstall
-                confirmUninstall = []
-                brew.selection.removeAll()
-                Task { await brew.uninstall(packages) }
-            }
-            Button(L.t("取消"), role: .cancel) {
-                confirmUninstall = []
-            }
-        } message: {
-            Text(L.t("包文件会被移除。依赖关系由 Homebrew 处理。"))
         }
     }
 
@@ -402,7 +381,7 @@ struct HomebrewView: View {
             } else {
                 BrewPackageTable(
                     packages: brew.filteredPackages,
-                    selection: $brew.selection
+                    selection: $brew.selectedPackageID
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -480,18 +459,6 @@ struct HomebrewView: View {
             }
 
             Spacer(minLength: 0)
-
-            if !brew.selection.isEmpty {
-                Text(L.t("已选择 %d 个", brew.selection.count))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
-
-                Button(L.t("卸载"), role: .destructive) {
-                    confirmUninstall = brew.packages.filter { brew.selection.contains($0.id) }
-                }
-                .controlSize(.small)
-            }
         }
         .padding(.horizontal, 14)
         .frame(height: 44)
@@ -580,7 +547,7 @@ struct HomebrewView: View {
 private struct BrewPackageTable: View {
     @EnvironmentObject private var brew: BrewStore
     let packages: [BrewPackage]
-    @Binding var selection: Set<String>
+    @Binding var selection: String?
 
     @State private var pendingUninstall: [BrewPackage] = []
 
@@ -682,7 +649,7 @@ private struct BrewPackageTable: View {
             Button(L.t("卸载"), role: .destructive) {
                 let targets = pendingUninstall
                 pendingUninstall = []
-                brew.selection.removeAll()
+                brew.selectedPackageID = nil
                 Task { await brew.uninstall(targets) }
             }
             Button(L.t("取消"), role: .cancel) {

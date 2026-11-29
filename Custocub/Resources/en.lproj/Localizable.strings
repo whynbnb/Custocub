@@ -294,7 +294,6 @@
 "已安装版本" = "Installed version";
 "已是最新" = "Up to date";
 "已有命令正在执行，请稍候。" = "Another command is already running. Please wait.";
-"已选择 %d 个" = "%d selected";
 "当前没有可保存的 Homebrew 包列表。" = "There is no Homebrew package list to save right now.";
 "打开 Homebrew" = "Open Homebrew";
 "打开 Homebrew 官网" = "Open the Homebrew website";
