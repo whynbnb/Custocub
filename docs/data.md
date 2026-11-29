@@ -1,0 +1,91 @@
+# Data, performance, and privacy
+
+Custocub keeps its own data under `~/Library/Application Support/Custocub`. It is not sandboxed, but it only reads application directories and writes its own Application Support files.
+
+## Data locations
+
+| Path | Contents |
+| --- | --- |
+| `Snapshots/<UUID>.json` | App snapshots — the immutable source of truth |
+| `BrewSnapshots/<UUID>.json` | Homebrew formula + cask snapshots |
+| `collections.json` | Favorites and custom collections |
+| `size-cache.json` | Cached app sizes |
+| `SnapshotCache/` | Derived snapshot cache (rebuildable) |
+| `SnapshotCache/Icons/` | Sidecar PNGs for snapshot icons |
+| `BrewCatalog/` | Explore catalog and download-count cache |
+
+All JSON writes are atomic. A crash or a forced quit does not leave a half-written snapshot in place.
+
+## Snapshots and the derived cache
+
+- Each snapshot is stored as its own JSON file. Renaming a snapshot or editing its note only rewrites that file.
+- The original snapshot JSON keeps the full icon data, so it is portable and self-contained.
+- On startup Custocub reads a lightweight derived copy in `SnapshotCache`. It strips the PNG payload, stores only the icon fingerprint and a sidecar location, and loads icon pixels when a card, comparison, App Story, or share card needs them.
+- The cache is disposable. Deleting `SnapshotCache` only triggers a rebuild on the next launch.
+- The cache format is versioned. Upgrading Custocub may rebuild the cache once; later launches reuse it.
+- A single unreadable snapshot is skipped instead of preventing other snapshots from loading. A cache write failure falls back to the full snapshot data for that session.
+
+The 192 px snapshot icon resolution is intentional and should not be reduced.
+
+## Caches
+
+**Size cache** (`size-cache.json`)
+
+- Entries are invalidated when an app's update or install date changes.
+- Entries expire after 7 days.
+- Unchanged apps are not re-walked on every scan.
+- **Settings → Data → Clear Size Cache & Recalculate** forces a full re-measure.
+- Sizes are calculated in chunks in the background; each batch updates the table without refreshing every row.
+
+**Icon cache**
+
+- Icons are loaded asynchronously as rows appear.
+- Memory keeps 256 px thumbnails with a 48 MB cost cap instead of full-resolution images.
+- Snapshot and disk icons are rendered at 192 px.
+- **Settings → Data → Clear Icon Cache** clears memory and the snapshot icon memory cache.
+
+**Explore catalog cache** (`BrewCatalog/`)
+
+- Catalog entries expire after 1 day.
+- Download counts expire after 1 hour.
+- Once cached, browsing Explore does not make a network request.
+
+## Performance notes
+
+- **Native table** — the app list uses SwiftUI `Table` / `NSTableView` virtualization, native scrollbars, resizable columns, and system selection behavior.
+- **Lazy snapshot payloads** — snapshot JSON stays on disk; only lightweight metadata is kept in memory.
+- **Sidecar icons** — a snapshot icon is decoded only when it is actually displayed.
+- **Background size enrichment** — the list appears before sizes finish; size updates are batched.
+- **Search debounce** — typing waits 160 ms before applying the query.
+- **Table regeneration for large changes** — when a search or filter change would insert or remove many rows, the table is rebuilt with animations disabled instead of diffing hundreds of rows. This keeps clearing a search fast.
+- **No-op scan guard** — a scan requested within a short window of the previous one is skipped. **Hold ⌥ while clicking Rescan** to force a full refresh; the button turns orange and every icon and size is re-measured.
+- **Separate workspace memory** — sidebar width, window width, and detail-pane width are remembered independently for the app inventory and the Homebrew screen.
+
+## Quitting
+
+macOS does not automatically terminate child processes when a parent app exits. Custocub registers every `Process` it starts — `brew`, `git`, `pkgutil`, and helpers — and terminates them on quit:
+
+1. `SIGINT`, so Homebrew can clean up temporary files and locks.
+2. `SIGTERM` if the process is still alive.
+3. `SIGKILL` as the final fallback.
+
+Snapshot saves get a grace period of up to 5 seconds before the app terminates. Because writes are atomic, even a timeout cannot corrupt an existing snapshot.
+
+## Network and privacy
+
+- Custocub never uploads your inventory.
+- Network access is used only to download the Homebrew Explore catalog and its anonymous download counts, and when you explicitly run Homebrew commands.
+- Git and Homebrew configuration files are not modified. Proxy overrides are passed only to brew's child processes.
+- The app reads application bundles, their `Info.plist`, and their Mach-O headers. It does not inspect personal documents or user data.
+
+## Backup
+
+To move or back up your history, copy:
+
+```text
+~/Library/Application Support/Custocub/Snapshots
+~/Library/Application Support/Custocub/BrewSnapshots
+~/Library/Application Support/Custocub/collections.json
+```
+
+The `SnapshotCache`, `size-cache.json`, and `BrewCatalog` folders are derived data and can be omitted.
