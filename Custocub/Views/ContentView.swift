@@ -11,12 +11,6 @@ struct ContentView: View {
     /// 应用详情面板默认收起，展开后可由工具栏按钮再次关闭。
     @AppStorage("showsAppDetailPane") private var showsAppDetailPane = false
 
-    @State private var detailPaneWidth = DetailPaneWidth.load()
-    @State private var detailDragStartWidth: CGFloat?
-    /// Homebrew 详情面板宽度，独立记忆。
-    @State private var brewDetailPaneWidth = BrewDetailPaneWidth.load()
-    @State private var brewDetailDragStartWidth: CGFloat?
-
     /// 按住 ⌥ 时刷新按钮切换成「全量刷新」样式，给用户明确反馈。
     @State private var optionHeld = false
 
@@ -127,72 +121,6 @@ struct ContentView: View {
         }
     }
 
-    /// 应用列表与详情之间的分隔条，可拖动调整详情宽度。
-    private var detailPaneDivider: some View {
-        Rectangle()
-            .fill(Color(nsColor: .separatorColor))
-            .frame(width: 1)
-            .frame(width: 9)
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .onHover { hovering in
-                if hovering {
-                    NSCursor.resizeLeftRight.push()
-                } else {
-                    NSCursor.pop()
-                }
-            }
-            .gesture(
-                DragGesture(minimumDistance: 1)
-                    .onChanged { value in
-                        if detailDragStartWidth == nil {
-                            detailDragStartWidth = detailPaneWidth
-                        }
-                        guard let start = detailDragStartWidth else { return }
-                        detailPaneWidth = DetailPaneWidth.clamp(
-                            start - value.translation.width
-                        )
-                    }
-                    .onEnded { _ in
-                        detailDragStartWidth = nil
-                        DetailPaneWidth.save(detailPaneWidth)
-                    }
-            )
-    }
-
-    /// Homebrew 列表与详情之间的分隔条。
-    private var brewDetailDivider: some View {
-        Rectangle()
-            .fill(Color(nsColor: .separatorColor))
-            .frame(width: 1)
-            .frame(width: 9)
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .onHover { hovering in
-                if hovering {
-                    NSCursor.resizeLeftRight.push()
-                } else {
-                    NSCursor.pop()
-                }
-            }
-            .gesture(
-                DragGesture(minimumDistance: 1)
-                    .onChanged { value in
-                        if brewDetailDragStartWidth == nil {
-                            brewDetailDragStartWidth = brewDetailPaneWidth
-                        }
-                        guard let start = brewDetailDragStartWidth else { return }
-                        brewDetailPaneWidth = BrewDetailPaneWidth.clamp(
-                            start - value.translation.width
-                        )
-                    }
-                    .onEnded { _ in
-                        brewDetailDragStartWidth = nil
-                        BrewDetailPaneWidth.save(brewDetailPaneWidth)
-                    }
-            )
-    }
-
     @ToolbarContentBuilder
     private var appToolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
@@ -295,29 +223,27 @@ struct ContentView: View {
 
     /// Homebrew 的列表与详情。详情宽度可拖动并单独记忆。
     private var brewDetailSplit: some View {
-        HStack(spacing: 0) {
+        ResizableDetailSplit(
+            initialWidth: BrewDetailPaneWidth.load(),
+            clamp: BrewDetailPaneWidth.clamp,
+            save: BrewDetailPaneWidth.save
+        ) {
             content
-                .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
-
-            brewDetailDivider
-
+        } detail: {
             detailColumn
-                .frame(width: brewDetailPaneWidth)
-                .frame(maxHeight: .infinity)
         }
     }
 
     /// 应用列表与详情：默认收起详情，展开后宽度可拖动并记住。
     private var appDetailSplit: some View {
-        HStack(spacing: 0) {
+        ResizableDetailSplit(
+            initialWidth: DetailPaneWidth.load(),
+            clamp: DetailPaneWidth.clamp,
+            save: DetailPaneWidth.save
+        ) {
             content
-                .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
-
-            detailPaneDivider
-
+        } detail: {
             detailColumn
-                .frame(width: detailPaneWidth)
-                .frame(maxHeight: .infinity)
         }
     }
 
@@ -447,3 +373,76 @@ struct ContentView: View {
         )
     }
 }
+
+/// 左侧列表 + 右侧详情的可拖动分栏。
+///
+/// 宽度状态放在这个视图内部：拖动时只重绘分栏本身，父视图和两侧内容
+/// 不会因为宽度变化而重新计算，长列表拖动时才不会卡顿。
+private struct ResizableDetailSplit<Content: View, Detail: View>: View {
+    private let clampWidth: (CGFloat) -> CGFloat
+    private let saveWidth: (CGFloat) -> Void
+
+    @State private var width: CGFloat
+    @State private var dragStartWidth: CGFloat?
+
+    private let content: Content
+    private let detail: Detail
+
+    init(
+        initialWidth: CGFloat,
+        clamp: @escaping (CGFloat) -> CGFloat,
+        save: @escaping (CGFloat) -> Void,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder detail: () -> Detail
+    ) {
+        _width = State(initialValue: initialWidth)
+        clampWidth = clamp
+        saveWidth = save
+        self.content = content()
+        self.detail = detail()
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            content
+                .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
+
+            divider
+
+            detail
+                .frame(width: width)
+                .frame(maxHeight: .infinity)
+        }
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Color(nsColor: .separatorColor))
+            .frame(width: 1)
+            .frame(width: 9)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                if hovering {
+                    NSCursor.resizeLeftRight.push()
+                } else {
+                    NSCursor.pop()
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { value in
+                        if dragStartWidth == nil {
+                            dragStartWidth = width
+                        }
+                        guard let start = dragStartWidth else { return }
+                        width = clampWidth(start - value.translation.width)
+                    }
+                    .onEnded { _ in
+                        dragStartWidth = nil
+                        saveWidth(width)
+                    }
+            )
+    }
+}
+
