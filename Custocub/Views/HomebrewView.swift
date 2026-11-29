@@ -423,13 +423,14 @@ struct HomebrewView: View {
             Divider().frame(height: 18)
 
             Picker("类型", selection: $brew.kindFilter) {
-                Text("全部类型").tag(BrewPackageKind?.none)
+                Text(L.t("全部")).tag(BrewPackageKind?.none)
                 ForEach(BrewPackageKind.allCases) { kind in
                     Text(kind.title).tag(Optional(kind))
                 }
             }
+            .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 118)
+            .fixedSize()
 
             Toggle(L.t("可更新"), isOn: $brew.showsOutdatedOnly)
                 .toggleStyle(.button)
