@@ -688,7 +688,7 @@ private struct AppTable: View {
                     AppIconView(app: app, size: 30)
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
-                            Text(app.displayName)
+                            Text(store.displayName(for: app))
                                 .lineLimit(1)
                             if store.isManagerNode(app) {
                                 ManagerBadge()

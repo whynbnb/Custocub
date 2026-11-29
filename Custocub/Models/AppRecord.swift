@@ -5,6 +5,9 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
     var path: String
     var resolvedPath: String
     var name: String
+    /// 应用包提供的本地化名称（语言代码 → 名称）。
+    /// 只保存与 `name` 不同的条目；旧快照没有这个字段。
+    var localizedNames: [String: String]? = nil
     var bundleIdentifier: String?
     var version: String?
     var build: String?
@@ -48,14 +51,37 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
     /// 这类记录回退到应用文件名，再回退到 Bundle ID。
     var displayName: String {
         if Self.hasVisibleText(name) { return name }
-
-        let fileName = (path as NSString).lastPathComponent
-        if fileName.lowercased().hasSuffix(".app") {
-            let stem = String(fileName.dropLast(4))
-            if Self.hasVisibleText(stem) { return stem }
-        }
+        if let fileName { return fileName }
         if let bundleIdentifier, !bundleIdentifier.isEmpty { return bundleIdentifier }
         return name
+    }
+
+    /// 应用文件名（去掉 `.app`），例如 `About This Mac`。
+    var fileName: String? {
+        let component = (path as NSString).lastPathComponent
+        guard component.lowercased().hasSuffix(".app") else { return nil }
+        let stem = String(component.dropLast(4))
+        return Self.hasVisibleText(stem) ? stem : nil
+    }
+
+    /// 按显示偏好取名称。`language` 使用 `AppLanguage.effectiveLanguageCode`。
+    func name(for style: AppNameStyle, language: String) -> String {
+        switch style {
+        case .localized:
+            return localizedName(for: language) ?? displayName
+        case .original:
+            return displayName
+        case .fileName:
+            return fileName ?? displayName
+        }
+    }
+
+    /// 指定语言下的本地化名称。旧快照没有名称表时按安装路径补读。
+    func localizedName(for language: String) -> String? {
+        let names = localizedNames
+            ?? AppNameLocalizer.cachedNames(forBundleAt: path, fallbackName: displayName)
+        guard let names else { return nil }
+        return AppNameLocalizer.name(for: language, in: names)
     }
 
     /// 名称里是否至少有一个可见字符（排除控制符、格式符和空白）。
@@ -147,7 +173,9 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
     }
 
     // 供 Table 排序使用的非可选键。
-    var nameSortValue: String { displayName }
+    var nameSortValue: String {
+        name(for: .preferred, language: AppLanguage.current.effectiveLanguageCode)
+    }
     var versionSortValue: String { displayVersion }
     var sizeSortValue: Int64 { sizeInBytes ?? -1 }
     var updatedSortValue: Date { updatedAt ?? .distantPast }

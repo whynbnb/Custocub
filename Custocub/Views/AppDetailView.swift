@@ -256,7 +256,7 @@ struct AppDetailView: View {
             AppIconView(app: app, size: 82, cornerRadius: 18)
 
             VStack(alignment: .leading, spacing: 7) {
-                Text(app.displayName)
+                Text(store.displayName(for: app))
                     .font(.title2.weight(.semibold))
                     .lineLimit(2)
                     .textSelection(.enabled)

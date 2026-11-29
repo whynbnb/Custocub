@@ -210,13 +210,14 @@ struct GalleryPresentationView: View {
 }
 
 private struct PresentationCard: View {
+    @EnvironmentObject private var store: CustocubStore
     let item: GalleryItem
 
     var body: some View {
         VStack(spacing: 9) {
             AppIconView(app: item.app, size: 92, cornerRadius: 20)
 
-            Text(item.app.displayName)
+            Text(store.displayName(for: item.app))
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)

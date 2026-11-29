@@ -341,7 +341,7 @@ struct ComparisonView: View {
             let matchesSource = sourceFilter == nil
                 || (change.app.source == sourceFilter && !(sourceFilter == .manual && change.app.isOwn))
             let searchable = [
-                change.app.displayName,
+                store.displayName(for: change.app),
                 change.app.bundleIdentifier ?? "",
                 change.app.path,
                 change.app.source.title,
@@ -446,6 +446,7 @@ struct SummaryMetric: View {
 }
 
 private struct ChangeRow: View {
+    @EnvironmentObject private var store: CustocubStore
     let change: AppChange
 
     var body: some View {
@@ -463,7 +464,7 @@ private struct ChangeRow: View {
                 AppIconView(app: change.app, size: 36)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(change.app.displayName)
+                    Text(store.displayName(for: change.app))
                         .fontWeight(.medium)
                     Text(change.summary)
                         .font(.caption)
@@ -545,6 +546,7 @@ private struct MetadataDetails: View {
 }
 
 private struct VisualChangeCard: View {
+    @EnvironmentObject private var store: CustocubStore
     let change: AppChange
 
     var body: some View {
@@ -562,7 +564,7 @@ private struct VisualChangeCard: View {
             }
             .frame(height: 46)
 
-            Text(change.app.displayName)
+            Text(store.displayName(for: change.app))
                 .font(.caption.weight(.medium))
                 .lineLimit(1)
 

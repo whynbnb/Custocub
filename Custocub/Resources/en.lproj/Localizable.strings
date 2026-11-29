@@ -914,3 +914,9 @@
 "快照按时间从新到旧排列" = "Snapshots are sorted newest first.";
 "保存一个快照后，可以在这里浏览历史记录。" = "Save a snapshot to browse your history here.";
 "已收藏" = "Favorited";
+"名称显示" = "Name Display";
+"列表中的名称" = "Name in Lists";
+"本地化名称" = "Localized Name";
+"原始名称" = "Original Name";
+"应用文件名" = "App File Name";
+"本地化名称跟随应用界面语言，例如中文下的「关于本机」。系统应用没有本地化名称时回退到原始名称。" = "Localized names follow the app language — for example, “About This Mac” appears as “关于本机” in Chinese. Apps without a localized name fall back to the original name.";

@@ -510,6 +510,7 @@ struct GalleryView: View {
 }
 
 private struct GalleryCard: View {
+    @EnvironmentObject private var store: CustocubStore
     let item: GalleryItem
     let isSelected: Bool
     var isManager = false
@@ -545,7 +546,7 @@ private struct GalleryCard: View {
             }
 
             VStack(spacing: 3) {
-                Text(app.displayName)
+                Text(store.displayName(for: app))
                     .font(.callout.weight(.semibold))
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -594,7 +595,7 @@ private struct GalleryCard: View {
         }
         .contentShape(RoundedRectangle(cornerRadius: 14))
         .opacity(item.status == .uninstalled ? 0.92 : 1)
-        .help("\(app.displayName)\n\(app.path)")
+        .help("\(store.displayName(for: app))\n\(app.path)")
     }
 }
 

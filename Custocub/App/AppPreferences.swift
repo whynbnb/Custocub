@@ -19,6 +19,7 @@ enum AppConstants {
 /// 多个视图和报告共用的偏好键，避免字符串散落。
 enum AppPreferenceKey {
     static let showDeveloperApps = "showDeveloperApps"
+    static let appNameStyle = "appNameStyle"
 }
 
 /// 应用语言。`.system` 跟随 macOS 的语言设置。
@@ -144,6 +145,33 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     static func set(_ appearance: AppAppearance) {
         UserDefaults.standard.set(appearance.rawValue, forKey: "appearanceMode")
         NSApplication.shared.appearance = appearance.nsAppearance
+    }
+}
+
+/// 列表和详情里显示哪种应用名称。
+enum AppNameStyle: String, CaseIterable, Identifiable {
+    /// 应用包内与界面语言对应的名称，例如中文下的「关于本机」。
+    case localized
+    /// Info.plist 里的原始名称，通常是英文。
+    case original
+    /// `.app` 文件名，方便和访达里的文件对应。
+    case fileName
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .localized: "本地化名称"
+        case .original: "原始名称"
+        case .fileName: "应用文件名"
+        }
+    }
+
+    /// 当前保存的偏好。排序等不持有 store 的地方也读取它。
+    static var preferred: AppNameStyle {
+        AppNameStyle(
+            rawValue: UserDefaults.standard.string(forKey: AppPreferenceKey.appNameStyle) ?? ""
+        ) ?? .localized
     }
 }
 

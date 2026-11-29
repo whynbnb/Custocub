@@ -101,6 +101,13 @@ final class CustocubStore: ObservableObject {
     @Published var selectedAppID: String?
     /// 「全部快照」页面里当前浏览的快照。
     @Published var browserSnapshotID: UUID?
+    /// 列表和详情中显示哪种应用名称（本地化 / 原始 / 文件名）。
+    @Published var appNameStyle: AppNameStyle = AppNameStyle.preferred {
+        didSet {
+            guard oldValue != appNameStyle else { return }
+            UserDefaults.standard.set(appNameStyle.rawValue, forKey: AppPreferenceKey.appNameStyle)
+        }
+    }
 
     @Published private(set) var isScanning = false
     @Published private(set) var isEnriching = false
@@ -155,6 +162,11 @@ final class CustocubStore: ObservableObject {
 
 
     // MARK: - Derived data
+
+    /// 当前界面语言下，按显示偏好取应用名称。
+    func displayName(for app: AppRecord) -> String {
+        app.name(for: appNameStyle, language: AppLanguage.current.effectiveLanguageCode)
+    }
 
     var activeSelection: SidebarSelection {
         sidebarSelection ?? .installed
@@ -399,7 +411,7 @@ final class CustocubStore: ObservableObject {
             if $0.status != $1.status {
                 return $0.status == .installed
             }
-            return $0.app.displayName.localizedStandardCompare($1.app.displayName) == .orderedAscending
+            return displayName(for: $0.app).localizedStandardCompare(displayName(for: $1.app)) == .orderedAscending
         }
     }
 
@@ -427,7 +439,7 @@ final class CustocubStore: ObservableObject {
             if $0.status != $1.status {
                 return $0.status == .installed
             }
-            return $0.app.displayName.localizedStandardCompare($1.app.displayName) == .orderedAscending
+            return displayName(for: $0.app).localizedStandardCompare(displayName(for: $1.app)) == .orderedAscending
         }
     }
 
@@ -935,7 +947,10 @@ final class CustocubStore: ObservableObject {
             let matchesPlatform = platformFilter == nil || app.platform == platformFilter
             let matchesType = typeFilter.matches(app)
             let matchesOwn = activeSelection != .own || app.isOwn
+            // 同时匹配正在显示的名称和原始名称，切换名称风格后仍能搜到。
+            let displayedName = displayName(for: app)
             let matchesSearch = query.isEmpty
+                || displayedName.localizedCaseInsensitiveContains(query)
                 || app.displayName.localizedCaseInsensitiveContains(query)
                 || app.bundleIdentifier?.localizedCaseInsensitiveContains(query) == true
                 || app.path.localizedCaseInsensitiveContains(query)
@@ -960,7 +975,9 @@ final class CustocubStore: ObservableObject {
                 || galleryPlatformFilters.contains(item.app.platform)
             let matchesType = galleryTypeFilters.isEmpty
                 || galleryTypeFilters.contains { $0.matches(item.app) }
+            let displayedName = displayName(for: item.app)
             let matchesSearch = query.isEmpty
+                || displayedName.localizedCaseInsensitiveContains(query)
                 || item.app.displayName.localizedCaseInsensitiveContains(query)
                 || item.app.bundleIdentifier?.localizedCaseInsensitiveContains(query) == true
                 || item.app.path.localizedCaseInsensitiveContains(query)

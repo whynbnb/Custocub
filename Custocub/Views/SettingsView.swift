@@ -106,6 +106,18 @@ private struct AppsSettingsTab: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("名称显示") {
+                Picker("列表中的名称", selection: $store.appNameStyle) {
+                    ForEach(AppNameStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
+
+                Text("本地化名称跟随应用界面语言，例如中文下的「关于本机」。系统应用没有本地化名称时回退到原始名称。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("开发者的应用") {
                 Toggle("显示开发者的应用", isOn: $showDeveloperApps)
 

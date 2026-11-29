@@ -66,7 +66,7 @@ struct CommandPaletteView: View {
 
         let appItems = store.galleryItems.filter { item in
             guard !needle.isEmpty else { return true }
-            return item.app.displayName.localizedCaseInsensitiveContains(needle)
+            return store.displayName(for: item.app).localizedCaseInsensitiveContains(needle)
                 || item.app.bundleIdentifier?.localizedCaseInsensitiveContains(needle) == true
                 || item.app.path.localizedCaseInsensitiveContains(needle)
         }
@@ -76,7 +76,7 @@ struct CommandPaletteView: View {
             result.append(Entry(
                 id: "app:\(item.app.id)",
                 section: L.t("应用"),
-                title: item.app.displayName,
+                title: store.displayName(for: item.app),
                 subtitle: item.status == .uninstalled
                     ? L.t("已卸载 · 最后出现于 %@", item.snapshotName ?? L.t("未知"))
                     : item.app.displayBundleIdentifier,

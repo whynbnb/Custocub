@@ -126,6 +126,15 @@ struct AppScanner: Sendable {
             .first(where: AppRecord.hasVisibleText)
             ?? appURL.deletingPathExtension().lastPathComponent
 
+        // 系统应用的中文名称在 InfoPlist.loctable 里，第三方常用 <语言>.lproj。
+        let resourcesURL = bundle.usesContentsLayout
+            ? bundle.bundleRoot.appendingPathComponent("Contents/Resources", isDirectory: true)
+            : bundle.bundleRoot
+        let localizedNames = AppNameLocalizer.names(
+            resourcesURL: resourcesURL,
+            fallbackName: displayName
+        )
+
         let bundleIdentifier = stringValue(info["CFBundleIdentifier"])
         let version = stringValue(info["CFBundleShortVersionString"])
             ?? stringValue(info["CFBundleVersion"])
@@ -218,6 +227,7 @@ struct AppScanner: Sendable {
             path: originalPath,
             resolvedPath: resolvedPath,
             name: displayName,
+            localizedNames: localizedNames,
             bundleIdentifier: bundleIdentifier,
             version: version,
             build: build,
