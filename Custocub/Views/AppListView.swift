@@ -740,11 +740,6 @@ private struct AppTable: View {
             }
             .width(min: 80, ideal: 100, max: 140)
 
-            TableColumn("类型") { app in
-                TypeBadge(isSystem: app.isSystemApp)
-            }
-            .width(min: 80, ideal: 96, max: 130)
-
             TableColumn("大小", value: \.sizeSortValue) { app in
                 Text(app.displaySize)
                     .monospacedDigit()
