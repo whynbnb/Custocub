@@ -703,7 +703,9 @@
 "清除目录缓存" = "Clear Catalog Cache";
 
 
-"正在下载 Homebrew 目录，第一次约需下载 10 MB，可能需要十几秒…" = "Downloading the Homebrew catalog. The first run downloads about 10 MB and may take a few seconds…";
+"正在下载 Homebrew 目录，首次需要下载数 MB，可能需要十几秒…" = "Downloading the Homebrew catalog. The first run downloads a few MB and may take a few seconds…";
+"正在读取本地 Homebrew 目录…" = "Reading the local Homebrew catalog…";
+"正在更新 Homebrew 目录…" = "Updating the Homebrew catalog…";
 
 "重新下载 Homebrew 目录与下载量统计。" = "Download the Homebrew catalog and download statistics again.";
 "目录更新于 %@。重新下载目录与下载量。" = "Catalog updated %@. Download the catalog and statistics again.";

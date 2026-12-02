@@ -281,10 +281,22 @@ struct BrewExploreView: View {
     private var loadingView: some View {
         VStack(spacing: 12) {
             ProgressView()
-            Text(L.t("正在下载 Homebrew 目录，第一次约需下载 10 MB，可能需要十几秒…"))
+            Text(catalogLoadingMessage)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// 首次下载和后续读取使用不同提示，避免已经下载过还显示首次提示。
+    private var catalogLoadingMessage: String {
+        switch brew.catalogLoadPhase {
+        case .firstDownload:
+            L.t("正在下载 Homebrew 目录，首次需要下载数 MB，可能需要十几秒…")
+        case .readingCache:
+            L.t("正在读取本地 Homebrew 目录…")
+        case .updating:
+            L.t("正在更新 Homebrew 目录…")
+        }
     }
 
     private var emptyCatalogView: some View {

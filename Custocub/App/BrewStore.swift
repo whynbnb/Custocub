@@ -69,6 +69,13 @@ struct BrewCommandHistoryItem: Identifiable, Sendable {
     var duration: TimeInterval
 }
 
+/// 目录加载的当前阶段，用来区分首次下载和后续读取。
+enum BrewCatalogLoadPhase: Sendable {
+    case firstDownload
+    case readingCache
+    case updating
+}
+
 /// Homebrew 独立管理界面和命令执行的状态中心。
 @MainActor
 final class BrewStore: ObservableObject {
@@ -132,6 +139,8 @@ final class BrewStore: ObservableObject {
     @Published private(set) var hasAttemptedCatalogLoad = false
     @Published private(set) var lastCatalogLoadedAt: Date?
     @Published private(set) var lastPopularityLoadedAt: Date?
+    /// 本次目录读取是首次下载、读取缓存还是更新过期缓存。
+    @Published private(set) var catalogLoadPhase: BrewCatalogLoadPhase = .readingCache
     /// 是否至少尝试过一次读取下载量统计。
     @Published private(set) var hasAttemptedPopularityLoad = false
     private var catalogTask: Task<Void, Never>?
@@ -768,6 +777,8 @@ final class BrewStore: ObservableObject {
             return
         }
 
+        updateCatalogLoadPhase(force: force)
+
         let task = Task { @MainActor [weak self] in
             guard let self else { return }
             self.isLoadingCatalog = true
@@ -838,6 +849,18 @@ final class BrewStore: ObservableObject {
     private var catalogLoadedRecently: Bool {
         guard hasLoadedCatalog, let lastCatalogLoadedAt else { return false }
         return Date().timeIntervalSince(lastCatalogLoadedAt) < BrewCatalogService.catalogTTL
+    }
+
+    /// 根据磁盘缓存判断这次读取需要做什么，供加载提示区分文案。
+    private func updateCatalogLoadPhase(force: Bool) {
+        guard let cached = BrewCatalogService.cachedCatalog(),
+              cached.version == BrewCatalogCache.currentVersion,
+              !cached.entries.isEmpty else {
+            catalogLoadPhase = .firstDownload
+            return
+        }
+        let fresh = Date().timeIntervalSince(cached.fetchedAt) < BrewCatalogService.catalogTTL
+        catalogLoadPhase = force || !fresh ? .updating : .readingCache
     }
 
     private var popularityLoadedRecently: Bool {
