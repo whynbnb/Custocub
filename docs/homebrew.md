@@ -27,7 +27,7 @@ The Homebrew screen has six sections: **Packages**, **Explore**, **Upgrade**, **
 ### Packages
 
 - Reads the installed inventory with a single `brew info --json=v2 --installed` call.
-- Separates **Formula** (command-line packages) from **Cask** (GUI app packages).
+- Mixes **Formula** (command-line packages) and **Cask** (GUI app packages) in one list, sorted by display name instead of grouping by type.
 - Uses Homebrew's own metadata: cask `artifacts` and download format appear as capsule tags — **Font**, **CLI**, **Installer**, **Plugin**, **DMG**, **PKG**, **ZIP**, **TAR**, and **Git**. Formula tags include **Service** and **Keg-only**. A normal app cask gets no extra “App” tag, because that is the expected default.
 - Shows installed and latest versions, tap, install time, dependencies, `outdated`, `pinned`, and `auto_updates` state.
 - Filter by kind, outdated, or pinned; search by name, description, or version.

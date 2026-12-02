@@ -306,22 +306,42 @@ final class BrewStore: ObservableObject {
         }
     }
 
+    /// 当前筛选后的已安装包。
+    ///
+    /// Homebrew 的清单把 Formula 和 Cask 分成两个数组，直接拼接会让
+    /// 所有 Cask 排在末尾。这里按名称混排，查找时不需要先判断类型。
     var filteredPackages: [BrewPackage] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        return packages.filter { package in
-            let matchesKind = kindFilter == nil || package.kind == kindFilter
-            let matchesOutdated = !showsOutdatedOnly || package.isOutdated
-            let matchesPinned = !showsPinnedOnly || package.isPinned
-            let matchesDependency = showsDependencyPackages || !package.isDependency
-            let matchesSearch = query.isEmpty
-                || package.name.localizedCaseInsensitiveContains(query)
-                || package.title.localizedCaseInsensitiveContains(query)
-                || (package.summary?.localizedCaseInsensitiveContains(query) == true)
-                || (package.tap?.localizedCaseInsensitiveContains(query) == true)
-                || (package.installedVersion?.localizedCaseInsensitiveContains(query) == true)
-            return matchesKind && matchesOutdated && matchesPinned && matchesDependency && matchesSearch
-        }
+        return packages
+            .filter { package in
+                let matchesKind = kindFilter == nil || package.kind == kindFilter
+                let matchesOutdated = !showsOutdatedOnly || package.isOutdated
+                let matchesPinned = !showsPinnedOnly || package.isPinned
+                let matchesDependency = showsDependencyPackages || !package.isDependency
+                let matchesSearch = query.isEmpty
+                    || package.name.localizedCaseInsensitiveContains(query)
+                    || package.title.localizedCaseInsensitiveContains(query)
+                    || (package.summary?.localizedCaseInsensitiveContains(query) == true)
+                    || (package.tap?.localizedCaseInsensitiveContains(query) == true)
+                    || (package.installedVersion?.localizedCaseInsensitiveContains(query) == true)
+                return matchesKind && matchesOutdated && matchesPinned && matchesDependency && matchesSearch
+            }
+            .sorted(by: Self.packageOrder)
+    }
+
+    /// 已安装包的默认排序：Formula 与 Cask 混排。
+    ///
+    /// 先按显示名称升序，同名时再按命令名；仍相同则让 Formula 在前，
+    /// 保证顺序稳定。
+    private static func packageOrder(_ lhs: BrewPackage, _ rhs: BrewPackage) -> Bool {
+        let titleOrder = lhs.title.localizedStandardCompare(rhs.title)
+        if titleOrder != .orderedSame { return titleOrder == .orderedAscending }
+
+        let nameOrder = lhs.name.localizedStandardCompare(rhs.name)
+        if nameOrder != .orderedSame { return nameOrder == .orderedAscending }
+
+        return lhs.kind == .formula && rhs.kind != .formula
     }
 
     func package(id: String?) -> BrewPackage? {
