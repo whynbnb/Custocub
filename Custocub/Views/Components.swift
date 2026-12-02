@@ -213,6 +213,8 @@ struct DetailRow: View {
     let label: String
     let value: String
     var monospaced = false
+    /// 元数据（例如 Tap 名称）保持单行，空间不足时轻微缩小而不是换行。
+    var singleLine = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -221,6 +223,8 @@ struct DetailRow: View {
                 .frame(width: 108, alignment: .leading)
             Text(value)
                 .font(monospaced ? .callout.monospaced() : .callout)
+                .lineLimit(singleLine ? 1 : 2)
+                .minimumScaleFactor(0.85)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)

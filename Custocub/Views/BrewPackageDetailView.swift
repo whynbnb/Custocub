@@ -59,30 +59,8 @@ struct BrewPackageDetailView: View {
                     if package.hasVersionDifference {
                         DetailRow(label: "最新版本", value: package.latestVersionText)
                     }
-                    DetailRow(label: "Tap", value: package.tap ?? L.t("未知"), monospaced: true)
+                    DetailRow(label: "Tap", value: package.tap ?? L.t("未知"), monospaced: true, singleLine: true)
                     DetailRow(label: "安装时间", value: package.installedAtText)
-                }
-
-                if package.hasLinks {
-                    SectionCard(title: "链接") {
-                        if let url = package.homepageLink {
-                            DetailLinkRow(label: "主页", url: url)
-                        }
-                        if let url = package.definitionLink {
-                            DetailLinkRow(
-                                label: "包定义",
-                                url: url,
-                                text: package.sourcePath ?? url.lastPathComponent,
-                                monospaced: true
-                            )
-                        }
-                        if package.showsDownloadLink, let url = package.downloadLink {
-                            DetailLinkRow(label: "上游地址", url: url)
-                        }
-                        if package.isThirdPartyTap, let url = package.tapRepositoryLink {
-                            DetailLinkRow(label: "Tap 仓库", url: url)
-                        }
-                    }
                 }
 
                 if let summary = package.summary, !summary.isEmpty {
@@ -168,54 +146,75 @@ struct BrewPackageDetailView: View {
                     .controlSize(.small)
                     .disabled(brew.isRunningCommand)
                 }
+
+                if package.hasLinks {
+                    SectionCard(title: "链接") {
+                        if let url = package.homepageLink {
+                            DetailLinkRow(label: "主页", url: url)
+                        }
+                        if let url = package.definitionLink {
+                            DetailLinkRow(
+                                label: "包定义",
+                                url: url,
+                                text: package.sourcePath ?? url.lastPathComponent,
+                                monospaced: true
+                            )
+                        }
+                        if package.showsDownloadLink, let url = package.downloadLink {
+                            DetailLinkRow(label: "上游地址", url: url)
+                        }
+                        if package.isThirdPartyTap, let url = package.tapRepositoryLink {
+                            DetailLinkRow(label: "Tap 仓库", url: url)
+                        }
+                    }
+                }
             }
             .padding(18)
         }
     }
 
-    private func header(_ package: BrewPackage) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: package.kind.symbol)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 42, height: 42)
-                .foregroundStyle(package.kind.color)
-                .frame(width: 76, height: 76)
-                .background(package.kind.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+    /// 产品名和包名不同时把包名附在标题后面，避免多占一行。
+    private func headerTitle(_ title: String, name: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.title2.weight(.semibold))
+                .lineLimit(2)
 
-            VStack(alignment: .leading, spacing: 7) {
-                Text(package.title)
-                    .font(.title2.weight(.semibold))
-                    .lineLimit(2)
-                    .textSelection(.enabled)
-
-                HStack(spacing: 7) {
-                    BrewStateBadge(text: package.kind.title, color: package.kind.color)
-                    if package.isOutdated {
-                        BrewStateBadge(text: L.t("可更新"), color: .red)
-                    }
-                    if package.isPinned {
-                        BrewStateBadge(text: L.t("固定"), color: .blue)
-                    }
-                    if package.isDependency {
-                        BrewStateBadge(text: L.t("依赖"), color: .purple)
-                    }
-                    ForEach(package.classificationTags) { tag in
-                        BrewCapsuleTag(tag: tag)
-                    }
-                    ForEach(package.statusTags) { tag in
-                        BrewCapsuleTag(tag: tag)
-                    }
-                    Spacer(minLength: 0)
-                }
-
-                Text(package.name)
+            if name != title {
+                Text(name)
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
+                    .lineLimit(1)
             }
-            Spacer(minLength: 0)
         }
+    }
+
+    private func header(_ package: BrewPackage) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            headerTitle(package.title, name: package.name)
+                .textSelection(.enabled)
+
+            // 徽章较多时换行，避免撑宽详情面板后被右侧裁切。
+            FlowLayout(spacing: 7) {
+                BrewStateBadge(text: package.kind.title, color: package.kind.color)
+                if package.isOutdated {
+                    BrewStateBadge(text: L.t("可更新"), color: .red)
+                }
+                if package.isPinned {
+                    BrewStateBadge(text: L.t("固定"), color: .blue)
+                }
+                if package.isDependency {
+                    BrewStateBadge(text: L.t("依赖"), color: .purple)
+                }
+                ForEach(package.classificationTags) { tag in
+                    BrewCapsuleTag(tag: tag)
+                }
+                ForEach(package.statusTags) { tag in
+                    BrewCapsuleTag(tag: tag)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
         .overlay {

@@ -30,55 +30,7 @@ struct BrewCatalogDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header(entry)
 
-                HStack(spacing: 8) {
-                    if brew.isInstalled(entry) {
-                        Button {
-                            brew.revealInstalled(entry)
-                        } label: {
-                            Label(L.t("在已安装中查看"), systemImage: "shippingbox")
-                        }
-                        .buttonStyle(.borderedProminent)
-                    } else {
-                        Button {
-                            Task { await brew.install(entry) }
-                        } label: {
-                            Label(L.t("安装"), systemImage: "arrow.down.circle")
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-
-                    Button {
-                        brew.copyInstallCommand(entry)
-                    } label: {
-                        Label(L.t("复制命令"), systemImage: "doc.on.doc")
-                            .labelStyle(.iconOnly)
-                    }
-                    .help(Text(L.t("复制安装命令")))
-
-                    if let url = entry.homepageLink {
-                        Button {
-                            NSWorkspace.shared.open(url)
-                        } label: {
-                            Label(L.t("打开主页"), systemImage: "safari")
-                                .labelStyle(.iconOnly)
-                        }
-                        .help(Text(L.t("打开主页")))
-                    }
-
-                    if let url = entry.definitionLink {
-                        Button {
-                            NSWorkspace.shared.open(url)
-                        } label: {
-                            Label(L.t("查看包定义"), systemImage: "chevron.left.forwardslash.chevron.right")
-                                .labelStyle(.iconOnly)
-                        }
-                        .help(Text(L.t("查看包定义（.rb）")))
-                    }
-
-                    Spacer()
-                }
-                .controlSize(.small)
-                .disabled(brew.isRunningCommand)
+                actionRow(entry)
 
                 SectionCard(title: "基本信息") {
                     DetailRow(label: "包名", value: entry.name, monospaced: true)
@@ -97,31 +49,9 @@ struct BrewCatalogDetailView: View {
                     } else {
                         DetailRow(label: "最新版本", value: entry.latestVersion ?? L.t("未知"))
                     }
-                    DetailRow(label: "Tap", value: entry.tapText, monospaced: true)
+                    DetailRow(label: "Tap", value: entry.tapText, monospaced: true, singleLine: true)
                     if let license = entry.license, !license.isEmpty {
                         DetailRow(label: "许可证", value: license)
-                    }
-                }
-
-                if entry.hasLinks {
-                    SectionCard(title: "链接") {
-                        if let url = entry.homepageLink {
-                            DetailLinkRow(label: "主页", url: url)
-                        }
-                        if let url = entry.definitionLink {
-                            DetailLinkRow(
-                                label: "包定义",
-                                url: url,
-                                text: entry.sourcePath ?? url.lastPathComponent,
-                                monospaced: true
-                            )
-                        }
-                        if entry.showsDownloadLink, let url = entry.downloadLink {
-                            DetailLinkRow(label: "上游地址", url: url)
-                        }
-                        if entry.isThirdPartyTap, let url = entry.tapRepositoryLink {
-                            DetailLinkRow(label: "Tap 仓库", url: url)
-                        }
                     }
                 }
 
@@ -176,51 +106,146 @@ struct BrewCatalogDetailView: View {
                         }
                     }
                 }
+
+                if entry.hasLinks {
+                    SectionCard(title: "链接") {
+                        if let url = entry.homepageLink {
+                            DetailLinkRow(label: "主页", url: url)
+                        }
+                        if let url = entry.definitionLink {
+                            DetailLinkRow(
+                                label: "包定义",
+                                url: url,
+                                text: entry.sourcePath ?? url.lastPathComponent,
+                                monospaced: true
+                            )
+                        }
+                        if entry.showsDownloadLink, let url = entry.downloadLink {
+                            DetailLinkRow(label: "上游地址", url: url)
+                        }
+                        if entry.isThirdPartyTap, let url = entry.tapRepositoryLink {
+                            DetailLinkRow(label: "Tap 仓库", url: url)
+                        }
+                    }
+                }
             }
             .padding(18)
         }
     }
 
-    private func header(_ entry: BrewCatalogEntry) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: entry.kind.symbol)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 42, height: 42)
-                .foregroundStyle(entry.kind.color)
-                .frame(width: 76, height: 76)
-                .background(entry.kind.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+    /// 产品名和包名不同时把包名附在标题后面，避免多占一行。
+    private func headerTitle(_ title: String, name: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.title2.weight(.semibold))
+                .lineLimit(2)
 
-            VStack(alignment: .leading, spacing: 7) {
-                Text(entry.title)
-                    .font(.title2.weight(.semibold))
-                    .lineLimit(2)
-                    .textSelection(.enabled)
-
-                HStack(spacing: 7) {
-                    BrewStateBadge(text: entry.kind.title, color: entry.kind.color)
-                    if entry.isDeprecated {
-                        BrewStateBadge(text: L.t("已弃用"), color: .orange)
-                    }
-                    if entry.isDisabled {
-                        BrewStateBadge(text: L.t("已停用"), color: .red)
-                    }
-                    if brew.isInstalled(entry) {
-                        BrewStateBadge(text: L.t("已安装"), color: .green)
-                    }
-                    ForEach(entry.classificationTags) { tag in
-                        BrewCapsuleTag(tag: tag)
-                    }
-                    Spacer(minLength: 0)
-                }
-
-                Text(entry.name)
+            if name != title {
+                Text(name)
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
+                    .lineLimit(1)
             }
+        }
+    }
+
+    /// 主操作和快捷按钮。面板较窄时自动收成图标，避免文字被截断。
+    private func actionRow(_ entry: BrewCatalogEntry) -> some View {
+        ViewThatFits(in: .horizontal) {
+            actionButtons(entry, iconOnly: false)
+                .fixedSize(horizontal: true, vertical: false)
+
+            actionButtons(entry, iconOnly: true)
+        }
+        .controlSize(.small)
+        .disabled(brew.isRunningCommand)
+    }
+
+    private func actionButtons(_ entry: BrewCatalogEntry, iconOnly: Bool) -> some View {
+        HStack(spacing: 8) {
+            if brew.isInstalled(entry) {
+                Button {
+                    brew.revealInstalled(entry)
+                } label: {
+                    actionLabel(L.t("查看"), systemImage: "shippingbox", iconOnly: iconOnly)
+                }
+                .buttonStyle(.borderedProminent)
+                .help(Text(L.t("在已安装中查看")))
+            } else {
+                Button {
+                    Task { await brew.install(entry) }
+                } label: {
+                    actionLabel(L.t("安装"), systemImage: "arrow.down.circle", iconOnly: iconOnly)
+                }
+                .buttonStyle(.borderedProminent)
+                .help(Text(L.t("安装")))
+            }
+
+            Button {
+                brew.copyInstallCommand(entry)
+            } label: {
+                Label(L.t("复制命令"), systemImage: "doc.on.doc")
+                    .labelStyle(.iconOnly)
+            }
+            .help(Text(L.t("复制安装命令")))
+
+            if let url = entry.homepageLink {
+                Button {
+                    NSWorkspace.shared.open(url)
+                } label: {
+                    Label(L.t("打开主页"), systemImage: "safari")
+                        .labelStyle(.iconOnly)
+                }
+                .help(Text(L.t("打开主页")))
+            }
+
+            if let url = entry.definitionLink {
+                Button {
+                    NSWorkspace.shared.open(url)
+                } label: {
+                    Label(L.t("查看包定义"), systemImage: "chevron.left.forwardslash.chevron.right")
+                        .labelStyle(.iconOnly)
+                }
+                .help(Text(L.t("查看包定义（.rb）")))
+            }
+
             Spacer(minLength: 0)
         }
+    }
+
+    @ViewBuilder
+    private func actionLabel(_ title: String, systemImage: String, iconOnly: Bool) -> some View {
+        if iconOnly {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.iconOnly)
+        } else {
+            Label(title, systemImage: systemImage)
+        }
+    }
+
+    private func header(_ entry: BrewCatalogEntry) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            headerTitle(entry.title, name: entry.name)
+                .textSelection(.enabled)
+
+            // 徽章较多时换行，避免撑宽详情面板后被右侧裁切。
+            FlowLayout(spacing: 7) {
+                BrewStateBadge(text: entry.kind.title, color: entry.kind.color)
+                if entry.isDeprecated {
+                    BrewStateBadge(text: L.t("已弃用"), color: .orange)
+                }
+                if entry.isDisabled {
+                    BrewStateBadge(text: L.t("已停用"), color: .red)
+                }
+                if brew.isInstalled(entry) {
+                    BrewStateBadge(text: L.t("已安装"), color: .green)
+                }
+                ForEach(entry.classificationTags) { tag in
+                    BrewCapsuleTag(tag: tag)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
         .overlay {

@@ -126,6 +126,7 @@
 "手动" = "Manual";
 "手动安装" = "Manual Install";
 "打开" = "Open";
+"查看" = "View";
 "打开应用" = "Open App";
 "扫描" = "Scan";
 "扫描 /Applications、~/Applications 与系统应用目录，并识别每个应用的来源和架构。" = "Scans /Applications, ~/Applications, and system app directories, then identifies each app's source and architecture.";
