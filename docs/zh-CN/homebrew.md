@@ -51,6 +51,8 @@ Homebrew 界面分为七个分区：**包**、**探索**、**最新上架**、**
 
 ### 最新上架
 
+- **默认关闭。** 在 **设置 → Homebrew → 最新上架** 中启用。需要本机存在 Git；没有检测到 Git 时开关保持禁用，无法开启。
+- 关闭后不显示该分区，也不会维护本地新增记录或读取 Git。
 - 列出上次读取 Homebrew 目录时还不存在的包。
 - Homebrew 不提供创建时间。Custocub 用本地索引对比每次目录更新，不查询 GitHub 搜索或其他服务，因此本地索引不会产生额外网络请求。
 - 同时读取 Homebrew 本地缓存里的 `formula_names.before.txt` / `cask_names.before.txt` 差异。即使 Custocub 是在最近一次 `brew update` 之后才第一次运行，也能补上那次更新新增的包。这些文件直接读取，不会执行 `brew`。

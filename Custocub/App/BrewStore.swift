@@ -161,6 +161,42 @@ final class BrewStore: ObservableObject {
     private var newCatalogFirstSeen: [String: Date] = [:]
     private var catalogHistory: BrewCatalogHistory?
 
+    /// 是否启用「最新上架」分区。默认关闭；没有 Git 时不能开启。
+    @Published var isLatestAdditionsEnabled: Bool = false {
+        didSet {
+            guard isLatestAdditionsEnabled != oldValue else { return }
+
+            if isLatestAdditionsEnabled && !BrewGitHistoryService.isAvailable {
+                isLatestAdditionsEnabled = false
+                return
+            }
+
+            UserDefaults.standard.set(
+                isLatestAdditionsEnabled,
+                forKey: Self.latestEnabledKey
+            )
+
+            if isLatestAdditionsEnabled {
+                // 目录已经在内存时立即补一次历史，让分区打开后就有内容。
+                if !catalog.isEmpty {
+                    updateCatalogHistory(with: catalog, at: lastCatalogLoadedAt ?? Date())
+                }
+            } else {
+                if section == .latest {
+                    section = .explore
+                }
+                gitHistoryError = nil
+            }
+        }
+    }
+
+    /// 当前显示的分区。没有 Git 时不提供「最新上架」。
+    var visibleSections: [BrewSection] {
+        isLatestAdditionsEnabled
+            ? BrewSection.allCases
+            : BrewSection.allCases.filter { $0 != .latest }
+    }
+
     /// Homebrew 整体开关。默认开启，关闭后不执行任何 brew 命令。
     /// 只影响 Homebrew 管理功能，应用清单中的 Homebrew 来源保持不变。
     @Published var isEnabled: Bool {
@@ -194,6 +230,7 @@ final class BrewStore: ObservableObject {
     private let snapshotRepository = BrewSnapshotRepository()
 
     private static let enabledKey = "homebrewEnabled"
+    private static let latestEnabledKey = "brewLatestAdditionsEnabled"
 
     /// 读取保存的开关状态，供其他组件在不持有 store 时判断。
     /// 默认开启；用户显式关闭后为 false。
@@ -204,6 +241,18 @@ final class BrewStore: ObservableObject {
     init() {
         isEnabled = Self.isEnabledPreference
         upgradePolicy = BrewUpgradePolicy.current
+
+        let latestPreference = UserDefaults.standard
+            .object(forKey: Self.latestEnabledKey) as? Bool ?? false
+        if latestPreference && BrewGitHistoryService.isAvailable {
+            isLatestAdditionsEnabled = true
+        } else {
+            isLatestAdditionsEnabled = false
+            if latestPreference {
+                UserDefaults.standard.set(false, forKey: Self.latestEnabledKey)
+            }
+        }
+
         loadSnapshots()
         catalogHistory = BrewCatalogHistoryStore.load()
         newCatalogStartedAt = catalogHistory?.startedAt
@@ -465,7 +514,7 @@ final class BrewStore: ObservableObject {
     ///
     /// 优先使用已有的 tap 仓库；没有 tap 时由服务创建 blobless 浅克隆。
     func readGitHistory(days: Int = BrewGitHistoryService.historyDays) async {
-        guard !isReadingGitHistory else { return }
+        guard isLatestAdditionsEnabled, !isReadingGitHistory else { return }
         isReadingGitHistory = true
         gitHistoryError = nil
         defer { isReadingGitHistory = false }
@@ -500,7 +549,8 @@ final class BrewStore: ObservableObject {
     /// 目录缓存可能还没过期，因此打开「最新上架」时单独调用一次，
     /// 不需要为了发现新包强制下载整个目录。
     func refreshLocalUpdateIndex() {
-        guard var history = catalogHistory else { return }
+        guard isLatestAdditionsEnabled,
+              var history = catalogHistory else { return }
 
         guard history.merge(additions: BrewLocalUpdateIndex.latestAdditions()) else { return }
         catalogHistory = history
@@ -510,8 +560,8 @@ final class BrewStore: ObservableObject {
 
     /// 用最新目录更新本地历史，并刷新「最新上架」列表。
     private func updateCatalogHistory(with entries: [BrewCatalogEntry], at date: Date) {
-        // 空目录不建立基线，避免读取失败后把全部包误判为新增。
-        guard !entries.isEmpty else { return }
+        // 功能关闭时不维护历史；空目录也不建立基线，避免把全部包误判为新增。
+        guard isLatestAdditionsEnabled, !entries.isEmpty else { return }
 
         var (history, changed) = BrewCatalogHistoryStore.updating(
             catalogHistory,
@@ -694,7 +744,8 @@ final class BrewStore: ObservableObject {
 
         // 第一次使用时优先用磁盘上的旧目录建立基线。
         // 这样即使旧缓存已经过期，本次下载也能把期间新增的包识别出来。
-        if catalogHistory == nil,
+        if isLatestAdditionsEnabled,
+           catalogHistory == nil,
            let previous = BrewCatalogService.cachedCatalog(),
            previous.version == BrewCatalogCache.currentVersion,
            !previous.entries.isEmpty {

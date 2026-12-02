@@ -190,6 +190,27 @@ private struct HomebrewSettingsTab: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section {
+                Toggle("启用最新上架", isOn: $brew.isLatestAdditionsEnabled)
+                    .disabled(!brew.isAvailable || !BrewGitHistoryService.isAvailable)
+
+                Text("显示 Homebrew 中最近上架的包。需要本地 Git；首次读取最近 30 天时可能需要下载约 80 MB 的仓库历史。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if !BrewGitHistoryService.isAvailable {
+                    Label("未检测到 Git，无法启用。", systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            } header: {
+                Text("最新上架")
+            } footer: {
+                Text("默认关闭。关闭后不会显示「最新上架」分区，也不会维护新增包记录。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("状态") {
                 LabeledContent("检测结果") {
                     HStack(spacing: 6) {
@@ -257,6 +278,9 @@ private struct HomebrewSettingsTab: View {
             proxyTest = .idle
         }
         .task {
+            if !BrewGitHistoryService.isAvailable {
+                brew.isLatestAdditionsEnabled = false
+            }
             await loadGitProxy()
         }
     }

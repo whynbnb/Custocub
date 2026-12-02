@@ -234,6 +234,6 @@ Settings is a standard separate window, opened with **⌘,**, with five tabs:
 | --- | --- |
 | General | Language, appearance, rounded icon clipping |
 | Apps | Auto-scan, refresh on activation, size calculation, name display, Developer Apps, scan directories |
-| Homebrew | Enable Homebrew, status, upgrade policy, proxy, Git proxy inspection |
+| Homebrew | Enable Homebrew, Latest Additions (off by default, requires Git), status, upgrade policy, proxy, Git proxy inspection |
 | Data | Clear icon/size caches, clear Explore catalog, snapshot folders |
 | About | Version, links, acknowledgements |

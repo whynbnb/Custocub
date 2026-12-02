@@ -216,7 +216,7 @@ struct HomebrewView: View {
         HStack(spacing: 12) {
             if segmented {
                 Picker("视图", selection: $brew.section) {
-                    ForEach(BrewSection.allCases) { section in
+                    ForEach(brew.visibleSections) { section in
                         Text(section.title).tag(section)
                     }
                 }
@@ -227,7 +227,7 @@ struct HomebrewView: View {
             } else {
                 Menu {
                     Picker("视图", selection: $brew.section) {
-                        ForEach(BrewSection.allCases) { section in
+                        ForEach(brew.visibleSections) { section in
                             Label(section.title, systemImage: section.symbol).tag(section)
                         }
                     }

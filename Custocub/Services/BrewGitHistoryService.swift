@@ -34,6 +34,11 @@ enum BrewGitHistoryService {
         )
     ]
 
+    /// 本机是否存在可用的 Git 可执行文件。
+    static var isAvailable: Bool {
+        locateGit() != nil
+    }
+
     /// 两个 tap 都已经在本地时，读取历史不需要额外下载。
     static var hasLocalRepositories: Bool {
         repositories.allSatisfy { localRepositoryURL($0) != nil }
