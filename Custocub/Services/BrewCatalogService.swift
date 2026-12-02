@@ -177,6 +177,8 @@ enum BrewCatalogService {
         let desc: String?
         let homepage: String?
         let license: String?
+        let rubySourcePath: String?
+        let urls: URLs?
         let aliases: [String]?
         let oldnames: [String]?
         let deprecated: Bool?
@@ -190,11 +192,20 @@ enum BrewCatalogService {
             let stable: String?
         }
 
+        struct URLs: Decodable {
+            let stable: Stable?
+
+            struct Stable: Decodable {
+                let url: String?
+            }
+        }
+
         enum CodingKeys: String, CodingKey {
             case name, tap, desc, homepage, license, aliases, oldnames, deprecated, disabled,
-                 revision, service, versions
+                 revision, service, versions, urls
             case fullName = "full_name"
             case kegOnly = "keg_only"
+            case rubySourcePath = "ruby_source_path"
         }
     }
 
@@ -238,6 +249,7 @@ enum BrewCatalogService {
         let desc: String?
         let homepage: String?
         let version: String?
+        let rubySourcePath: String?
         let name: [String]?
         let oldTokens: [String]?
         let deprecated: Bool?
@@ -247,9 +259,11 @@ enum BrewCatalogService {
         let artifacts: [RawArtifact]?
 
         enum CodingKeys: String, CodingKey {
-            case token, tap, desc, homepage, version, name, deprecated, disabled, url, container, artifacts
+            case token, tap, desc, homepage, version, name, deprecated, disabled, url, container,
+                 artifacts
             case fullToken = "full_token"
             case oldTokens = "old_tokens"
+            case rubySourcePath = "ruby_source_path"
         }
     }
 
@@ -283,6 +297,8 @@ enum BrewCatalogService {
                 homepage: item.homepage,
                 license: item.license,
                 tap: item.tap,
+                sourcePath: item.rubySourcePath,
+                downloadURL: item.urls?.stable?.url,
                 latestVersion: BrewPackage.formulaVersion(
                     stable: item.versions?.stable,
                     revision: item.revision ?? 0
@@ -308,6 +324,8 @@ enum BrewCatalogService {
                 homepage: item.homepage,
                 license: nil,
                 tap: item.tap,
+                sourcePath: item.rubySourcePath,
+                downloadURL: item.url,
                 latestVersion: item.version,
                 aliases: item.oldTokens ?? [],
                 isDeprecated: item.deprecated ?? false,

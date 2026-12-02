@@ -63,6 +63,28 @@ struct BrewPackageDetailView: View {
                     DetailRow(label: "安装时间", value: package.installedAtText)
                 }
 
+                if package.hasLinks {
+                    SectionCard(title: "链接") {
+                        if let url = package.homepageLink {
+                            DetailLinkRow(label: "主页", url: url)
+                        }
+                        if let url = package.definitionLink {
+                            DetailLinkRow(
+                                label: "包定义",
+                                url: url,
+                                text: package.sourcePath ?? url.lastPathComponent,
+                                monospaced: true
+                            )
+                        }
+                        if package.showsDownloadLink, let url = package.downloadLink {
+                            DetailLinkRow(label: "上游地址", url: url)
+                        }
+                        if package.isThirdPartyTap, let url = package.tapRepositoryLink {
+                            DetailLinkRow(label: "Tap 仓库", url: url)
+                        }
+                    }
+                }
+
                 if let summary = package.summary, !summary.isEmpty {
                     SectionCard(title: "说明") {
                         Text(summary)

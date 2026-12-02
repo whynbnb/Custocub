@@ -69,7 +69,7 @@ enum BrewCatalogLimit: Int, CaseIterable, Identifiable, Sendable {
 /// 和 `BrewPackage` 的区别：`BrewPackage` 描述本机**已安装**的包，
 /// 这里描述 Homebrew 仓库里**所有**可安装的 Formula 与 Cask，
 /// 即使本机没有安装也可能出现在「探索」中。
-struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
+struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable, BrewLinkedPackage {
     var kind: BrewPackageKind
     var name: String
     var fullName: String
@@ -78,6 +78,10 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
     var homepage: String?
     var license: String?
     var tap: String?
+    /// Homebrew 仓库内的定义文件路径，例如 `Formula/k/ku.rb`。
+    var sourcePath: String?
+    /// 上游源码或安装包地址。
+    var downloadURL: String?
     var latestVersion: String?
     var aliases: [String]
     var isDeprecated: Bool
@@ -202,6 +206,8 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
         homepage: String? = nil,
         license: String? = nil,
         tap: String? = nil,
+        sourcePath: String? = nil,
+        downloadURL: String? = nil,
         latestVersion: String? = nil,
         aliases: [String] = [],
         isDeprecated: Bool = false,
@@ -219,6 +225,8 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
         self.homepage = homepage
         self.license = license
         self.tap = tap
+        self.sourcePath = sourcePath
+        self.downloadURL = downloadURL
         self.latestVersion = latestVersion
         self.aliases = aliases
         self.isDeprecated = isDeprecated
@@ -266,6 +274,8 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
         case homepage
         case license
         case tap
+        case sourcePath
+        case downloadURL
         case latestVersion
         case aliases
         case isDeprecated
@@ -286,6 +296,8 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
         homepage = try container.decodeIfPresent(String.self, forKey: .homepage)
         license = try container.decodeIfPresent(String.self, forKey: .license)
         tap = try container.decodeIfPresent(String.self, forKey: .tap)
+        sourcePath = try container.decodeIfPresent(String.self, forKey: .sourcePath)
+        downloadURL = try container.decodeIfPresent(String.self, forKey: .downloadURL)
         latestVersion = try container.decodeIfPresent(String.self, forKey: .latestVersion)
         aliases = try container.decodeIfPresent([String].self, forKey: .aliases) ?? []
         isDeprecated = try container.decodeIfPresent(Bool.self, forKey: .isDeprecated) ?? false
@@ -477,7 +489,7 @@ struct BrewCatalogCache: Codable, Sendable {
     var entries: [BrewCatalogEntry]
     var fetchedAt: Date
 
-    static let currentVersion = 3
+    static let currentVersion = 4
 }
 
 /// 探索列表的筛选与排序条件。

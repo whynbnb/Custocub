@@ -52,6 +52,89 @@ enum BrewTap {
     }
 }
 
+/// Homebrew 包在仓库中的源码位置与上游地址。
+///
+/// `ruby_source_path` 由 Homebrew API 提供，例如 `Formula/k/ku.rb`。
+/// Tap 的约定是仓库名为 `homebrew-<tap 名>`；官方 tap 位于 Homebrew 组织下，
+/// 第三方 tap 通常位于同名用户或组织下。
+enum BrewSourceLink {
+    /// Tap 对应的 GitHub 仓库地址。
+    static func repositoryURL(tap: String?, kind: BrewPackageKind) -> URL? {
+        let name = tap?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let resolved = name.isEmpty ? BrewTap.defaultTap(for: kind) : name
+        let parts = resolved.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: true)
+        guard parts.count == 2 else { return nil }
+
+        let owner = parts[0].lowercased() == "homebrew" ? "Homebrew" : String(parts[0])
+        return URL(string: "https://github.com/\(owner)/homebrew-\(parts[1])")
+    }
+
+    /// 包定义（`.rb`）在 GitHub 上的地址。
+    static func definitionURL(tap: String?, kind: BrewPackageKind, sourcePath: String?) -> URL? {
+        guard let sourcePath = sourcePath?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !sourcePath.isEmpty,
+              let repository = repositoryURL(tap: tap, kind: kind) else { return nil }
+
+        var components = URLComponents(url: repository, resolvingAgainstBaseURL: false)
+        components?.path += "/blob/HEAD/" + sourcePath
+        return components?.url
+    }
+}
+
+/// 目录中的包和已安装的包都带有这些链接信息。
+protocol BrewLinkedPackage {
+    var kind: BrewPackageKind { get }
+    var tap: String? { get }
+    var homepage: String? { get }
+    /// Homebrew 仓库内的相对路径，例如 `Formula/k/ku.rb`。
+    var sourcePath: String? { get }
+    /// 上游源码或安装包地址。
+    var downloadURL: String? { get }
+}
+
+extension BrewLinkedPackage {
+    var homepageLink: URL? {
+        guard let homepage = homepage?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !homepage.isEmpty else { return nil }
+        return URL(string: homepage)
+    }
+
+    /// GitHub 上可阅读的包定义文件。
+    var definitionLink: URL? {
+        BrewSourceLink.definitionURL(tap: tap, kind: kind, sourcePath: sourcePath)
+    }
+
+    var downloadLink: URL? {
+        guard let downloadURL = downloadURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !downloadURL.isEmpty else { return nil }
+        return URL(string: downloadURL)
+    }
+
+    var tapRepositoryLink: URL? {
+        BrewSourceLink.repositoryURL(tap: tap, kind: kind)
+    }
+
+    /// 是否来自第三方 Tap。
+    var isThirdPartyTap: Bool {
+        BrewTap.displayName(tap, kind: kind) != nil
+    }
+
+    /// 上游地址和主页相同时不再重复展示。
+    var showsDownloadLink: Bool {
+        guard let downloadLink else { return false }
+        guard let homepageLink else { return true }
+        return downloadLink != homepageLink
+    }
+
+    /// 是否有任何可展示的链接，避免出现空的链接卡片。
+    var hasLinks: Bool {
+        homepageLink != nil
+            || definitionLink != nil
+            || showsDownloadLink
+            || (isThirdPartyTap && tapRepositoryLink != nil)
+    }
+}
+
 /// Cask 实际安装到系统里的内容类型。
 ///
 /// 数据来自 Homebrew JSON 的 `artifacts` 字段。字体、命令行工具、插件等
@@ -197,7 +280,7 @@ enum BrewArtifactClassifier {
 }
 
 /// 一个已安装的 Homebrew 包。
-struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
+struct BrewPackage: Identifiable, Codable, Hashable, Sendable, BrewLinkedPackage {
     var kind: BrewPackageKind
     var name: String
     var fullName: String
@@ -205,6 +288,10 @@ struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
     var summary: String?
     var homepage: String?
     var tap: String?
+    /// Homebrew 仓库内的定义文件路径，例如 `Formula/k/ku.rb`。
+    var sourcePath: String?
+    /// 上游源码或安装包地址。
+    var downloadURL: String?
     var installedVersion: String?
     var latestVersion: String?
     var isOutdated: Bool
@@ -234,6 +321,8 @@ struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
         summary: String? = nil,
         homepage: String? = nil,
         tap: String? = nil,
+        sourcePath: String? = nil,
+        downloadURL: String? = nil,
         installedVersion: String? = nil,
         latestVersion: String? = nil,
         isOutdated: Bool = false,
@@ -256,6 +345,8 @@ struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
         self.summary = summary
         self.homepage = homepage
         self.tap = tap
+        self.sourcePath = sourcePath
+        self.downloadURL = downloadURL
         self.installedVersion = installedVersion
         self.latestVersion = latestVersion
         self.isOutdated = isOutdated
@@ -285,6 +376,8 @@ struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
         case summary
         case homepage
         case tap
+        case sourcePath
+        case downloadURL
         case installedVersion
         case latestVersion
         case isOutdated
@@ -311,6 +404,8 @@ struct BrewPackage: Identifiable, Codable, Hashable, Sendable {
         summary = try container.decodeIfPresent(String.self, forKey: .summary)
         homepage = try container.decodeIfPresent(String.self, forKey: .homepage)
         tap = try container.decodeIfPresent(String.self, forKey: .tap)
+        sourcePath = try container.decodeIfPresent(String.self, forKey: .sourcePath)
+        downloadURL = try container.decodeIfPresent(String.self, forKey: .downloadURL)
         installedVersion = try container.decodeIfPresent(String.self, forKey: .installedVersion)
         latestVersion = try container.decodeIfPresent(String.self, forKey: .latestVersion)
         isOutdated = try container.decodeIfPresent(Bool.self, forKey: .isOutdated) ?? false

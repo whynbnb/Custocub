@@ -228,6 +228,58 @@ struct DetailRow: View {
     }
 }
 
+/// 详情页里的可点击链接行。
+///
+/// 显示文本可以比完整地址短（例如只显示 `.rb` 路径）；悬停时用 `help`
+/// 展示完整地址，右侧按钮复制完整链接。
+struct DetailLinkRow: View {
+    let label: String
+    let url: URL
+    var text: String? = nil
+    var monospaced = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
+                Text(LocalizedStringKey(label))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Spacer(minLength: 0)
+
+                Button {
+                    BrewExport.copy(url.absoluteString)
+                } label: {
+                    Image(systemName: "doc.on.doc")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help(Text(L.t("复制链接")))
+            }
+
+            Link(destination: url) {
+                Text(text ?? Self.displayText(for: url))
+                    .font(monospaced ? .caption.monospaced() : .callout)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .help(url.absoluteString)
+        }
+    }
+
+    /// 去掉协议，让长地址在窄侧栏里更容易阅读。
+    static func displayText(for url: URL) -> String {
+        var text = url.absoluteString
+        for prefix in ["https://", "http://"] where text.hasPrefix(prefix) {
+            text.removeFirst(prefix.count)
+            break
+        }
+        if text.hasSuffix("/") { text.removeLast() }
+        return text
+    }
+}
+
 struct SectionCard<Content: View>: View {
     let title: String
     var minHeight: CGFloat? = nil

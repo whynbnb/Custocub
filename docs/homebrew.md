@@ -45,6 +45,7 @@ The Homebrew screen has seven sections: **Packages**, **Explore**, **Latest Addi
 - Sort by downloads or name; filter by Formula/Cask; show or hide installed packages; optionally hide deprecated or disabled packages. Installed packages are shown by default.
 - In the **All** view, Formula and Cask share one list and the `#rank` column is a continuous combined ranking; the share column uses the combined downloads of both. Selecting one type switches rank and share to that type's own statistics.
 - Installed packages are badged, and their installed version appears in the detail panel.
+- The detail panel's **Links** card opens the project homepage, the package definition (`.rb`) in the Homebrew tap on GitHub, and the upstream source or download URL. Third-party taps also get a link to the tap repository. Each link can be copied; the same card appears for installed packages.
 - Every row has an Install button; the detail panel also installs. If nothing matches, the empty state offers to run `brew install` with the typed name.
 - The header's outdated count is clickable and jumps to **Upgrade**.
 - The catalog is cached locally: catalog files expire after one day and download counts after one hour. Once cached, opening Explore costs no network request.

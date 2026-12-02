@@ -393,6 +393,14 @@
 "重新读取包列表" = "Reload package list";
 "链接" = "Links";
 
+"主页" = "Homepage";
+"包定义" = "Definition";
+"上游地址" = "Upstream";
+"Tap 仓库" = "Tap repository";
+"复制链接" = "Copy link";
+"查看包定义" = "View definition";
+"查看包定义（.rb）" = "View the .rb definition";
+
 "常规" = "General";
 
 "语言与外观会立即生效，无需重新启动。" = "Language and appearance changes apply immediately, no restart needed.";

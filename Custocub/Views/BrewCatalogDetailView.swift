@@ -55,7 +55,7 @@ struct BrewCatalogDetailView: View {
                     }
                     .help(Text(L.t("复制安装命令")))
 
-                    if let url = entry.homepage.flatMap(URL.init(string:)) {
+                    if let url = entry.homepageLink {
                         Button {
                             NSWorkspace.shared.open(url)
                         } label: {
@@ -63,6 +63,16 @@ struct BrewCatalogDetailView: View {
                                 .labelStyle(.iconOnly)
                         }
                         .help(Text(L.t("打开主页")))
+                    }
+
+                    if let url = entry.definitionLink {
+                        Button {
+                            NSWorkspace.shared.open(url)
+                        } label: {
+                            Label(L.t("查看包定义"), systemImage: "chevron.left.forwardslash.chevron.right")
+                                .labelStyle(.iconOnly)
+                        }
+                        .help(Text(L.t("查看包定义（.rb）")))
                     }
 
                     Spacer()
@@ -90,6 +100,28 @@ struct BrewCatalogDetailView: View {
                     DetailRow(label: "Tap", value: entry.tapText, monospaced: true)
                     if let license = entry.license, !license.isEmpty {
                         DetailRow(label: "许可证", value: license)
+                    }
+                }
+
+                if entry.hasLinks {
+                    SectionCard(title: "链接") {
+                        if let url = entry.homepageLink {
+                            DetailLinkRow(label: "主页", url: url)
+                        }
+                        if let url = entry.definitionLink {
+                            DetailLinkRow(
+                                label: "包定义",
+                                url: url,
+                                text: entry.sourcePath ?? url.lastPathComponent,
+                                monospaced: true
+                            )
+                        }
+                        if entry.showsDownloadLink, let url = entry.downloadLink {
+                            DetailLinkRow(label: "上游地址", url: url)
+                        }
+                        if entry.isThirdPartyTap, let url = entry.tapRepositoryLink {
+                            DetailLinkRow(label: "Tap 仓库", url: url)
+                        }
                     }
                 }
 

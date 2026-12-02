@@ -357,6 +357,7 @@ enum BrewService {
             let installed = (item["installed"] as? [[String: Any]])?.first
             let installedTime = (installed?["time"] as? NSNumber)?.doubleValue
             let versions = item["versions"] as? [String: Any]
+            let stableURL = ((item["urls"] as? [String: Any])?["stable"] as? [String: Any])?["url"] as? String
 
             formulae.append(BrewPackage(
                 kind: .formula,
@@ -366,6 +367,8 @@ enum BrewService {
                 summary: item["desc"] as? String,
                 homepage: item["homepage"] as? String,
                 tap: item["tap"] as? String,
+                sourcePath: item["ruby_source_path"] as? String,
+                downloadURL: stableURL,
                 installedVersion: installed?["version"] as? String,
                 latestVersion: BrewPackage.formulaVersion(
                     stable: versions?["stable"] as? String,
@@ -402,6 +405,8 @@ enum BrewService {
                 summary: item["desc"] as? String,
                 homepage: item["homepage"] as? String,
                 tap: item["tap"] as? String,
+                sourcePath: item["ruby_source_path"] as? String,
+                downloadURL: item["url"] as? String,
                 installedVersion: item["installed"] as? String,
                 latestVersion: item["version"] as? String,
                 isOutdated: item["outdated"] as? Bool ?? false,
