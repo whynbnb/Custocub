@@ -232,6 +232,22 @@ struct DetailRow: View {
     }
 }
 
+/// 徽章悬浮提示：分类 + 完整值，与详情行保持同一套说法。
+func brewBadgeHelp(_ category: String, _ value: String) -> Text {
+    Text(L.t("%@：%@", L.t(category), value))
+}
+
+/// 分类标签对应的悬浮说明。
+func brewTagHelp(_ tag: BrewPackageTag) -> Text {
+    if tag.id.hasPrefix("format:") {
+        return brewBadgeHelp("分发格式", tag.title)
+    }
+    if tag.id.hasPrefix("artifact:") {
+        return brewBadgeHelp("内容", tag.title)
+    }
+    return brewBadgeHelp("功能", tag.title)
+}
+
 /// 详情页里的可点击链接行。
 ///
 /// 显示文本可以比完整地址短（例如只显示 `.rb` 路径）；悬停时用 `help`

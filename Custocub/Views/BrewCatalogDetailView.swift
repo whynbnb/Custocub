@@ -28,35 +28,9 @@ struct BrewCatalogDetailView: View {
     private func detail(for entry: BrewCatalogEntry) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header(entry)
+                summaryCard(entry)
 
                 actionRow(entry)
-
-                SectionCard(title: "基本信息") {
-                    DetailRow(label: "包名", value: entry.name, monospaced: true)
-                    DetailRow(label: "类型", value: entry.kind.title)
-                    if let artifactDescription = entry.artifactDescription {
-                        DetailRow(label: "内容", value: artifactDescription)
-                    }
-                    if let distributionFormat = entry.distributionFormat {
-                        DetailRow(label: "分发格式", value: distributionFormat.title)
-                    }
-                    if let installed = brew.installedPackage(for: entry) {
-                        DetailRow(label: "已安装版本", value: installed.installedVersionText)
-                        if installed.hasVersionDifference {
-                            DetailRow(label: "最新版本", value: installed.latestVersionText)
-                        }
-                        DetailRow(label: "安装时间", value: installed.installedAtText)
-                    } else {
-                        DetailRow(label: "最新版本", value: entry.latestVersion ?? L.t("未知"))
-                    }
-                    if entry.isThirdPartyTap {
-                        DetailRow(label: "Tap", value: entry.tapText, monospaced: true, singleLine: true)
-                    }
-                    if let license = entry.license, !license.isEmpty {
-                        DetailRow(label: "许可证", value: license)
-                    }
-                }
 
                 if let summary = entry.summary, !summary.isEmpty {
                     SectionCard(title: "说明") {
@@ -243,34 +217,68 @@ struct BrewCatalogDetailView: View {
         }
     }
 
-    private func header(_ entry: BrewCatalogEntry) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            headerTitle(entry.title, name: entry.name)
-                .textSelection(.enabled)
+    /// 标题、徽章和基本信息合并成一个面板。
+    private func summaryCard(_ entry: BrewCatalogEntry) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            headerContent(entry)
 
-            // 徽章较多时换行，避免撑宽详情面板后被右侧裁切。
-            FlowLayout(spacing: 7) {
-                BrewStateBadge(text: entry.kind.title, color: entry.kind.color)
-                if entry.isDeprecated {
-                    BrewStateBadge(text: L.t("已弃用"), color: .orange)
+            Divider()
+
+            VStack(alignment: .leading, spacing: 10) {
+                if let installed = brew.installedPackage(for: entry) {
+                    DetailRow(label: "已安装版本", value: installed.installedVersionText)
+                    if installed.hasVersionDifference {
+                        DetailRow(label: "最新版本", value: installed.latestVersionText)
+                    }
+                    DetailRow(label: "安装时间", value: installed.installedAtText)
+                } else {
+                    DetailRow(label: "最新版本", value: entry.latestVersion ?? L.t("未知"))
                 }
-                if entry.isDisabled {
-                    BrewStateBadge(text: L.t("已停用"), color: .red)
+                if entry.isThirdPartyTap {
+                    DetailRow(label: "Tap", value: entry.tapText, monospaced: true, singleLine: true)
                 }
-                if brew.isInstalled(entry) {
-                    BrewStateBadge(text: L.t("已安装"), color: .green)
-                }
-                ForEach(entry.classificationTags) { tag in
-                    BrewCapsuleTag(tag: tag)
+                if let license = entry.license, !license.isEmpty {
+                    DetailRow(label: "许可证", value: license)
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
         .overlay {
             RoundedRectangle(cornerRadius: 14)
                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
         }
+    }
+
+    private func headerContent(_ entry: BrewCatalogEntry) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            headerTitle(entry.title, name: entry.name)
+                .textSelection(.enabled)
+
+            // 徽章较多时换行，避免撑宽详情面板后被右侧裁切。
+            // 悬浮时显示分类和完整含义，和下面的信息行保持一致。
+            FlowLayout(spacing: 7) {
+                BrewStateBadge(text: entry.kind.title, color: entry.kind.color)
+                    .help(brewBadgeHelp("类型", entry.kind.title))
+                if entry.isDeprecated {
+                    BrewStateBadge(text: L.t("已弃用"), color: .orange)
+                        .help(brewBadgeHelp("状态", L.t("已弃用")))
+                }
+                if entry.isDisabled {
+                    BrewStateBadge(text: L.t("已停用"), color: .red)
+                        .help(brewBadgeHelp("状态", L.t("已停用")))
+                }
+                if brew.isInstalled(entry) {
+                    BrewStateBadge(text: L.t("已安装"), color: .green)
+                        .help(brewBadgeHelp("状态", L.t("已安装")))
+                }
+                ForEach(entry.classificationTags) { tag in
+                    BrewCapsuleTag(tag: tag)
+                        .help(brewTagHelp(tag))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -192,6 +192,8 @@
 "版本 %@" = "Version %@";
 "版本：%@" = "Version: %@";
 "状态" = "Status";
+"%@：%@" = "%@: %@";
+"功能" = "Feature";
 "移除" = "Removed";
 "移除 · 版本 %@" = "Removed · version %@";
 "移除前信息" = "Previous Info";

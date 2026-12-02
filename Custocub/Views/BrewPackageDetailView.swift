@@ -44,26 +44,7 @@ struct BrewPackageDetailView: View {
     private func detail(for package: BrewPackage) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header(package)
-
-                SectionCard(title: "基本信息") {
-                    DetailRow(label: "包名", value: package.name, monospaced: true)
-                    DetailRow(label: "类型", value: package.kind.title)
-                    if let artifactDescription = package.artifactDescription {
-                        DetailRow(label: "内容", value: artifactDescription)
-                    }
-                    if let distributionFormat = package.distributionFormat {
-                        DetailRow(label: "分发格式", value: distributionFormat.title)
-                    }
-                    DetailRow(label: "已安装版本", value: package.installedVersionText)
-                    if package.hasVersionDifference {
-                        DetailRow(label: "最新版本", value: package.latestVersionText)
-                    }
-                    if package.isThirdPartyTap {
-                        DetailRow(label: "Tap", value: package.tap ?? L.t("未知"), monospaced: true, singleLine: true)
-                    }
-                    DetailRow(label: "安装时间", value: package.installedAtText)
-                }
+                summaryCard(package)
 
                 if let summary = package.summary, !summary.isEmpty {
                     SectionCard(title: "说明") {
@@ -189,38 +170,66 @@ struct BrewPackageDetailView: View {
             .lineLimit(2)
     }
 
-    private func header(_ package: BrewPackage) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            headerTitle(package.title, name: package.name)
-                .textSelection(.enabled)
+    /// 标题、徽章和基本信息合并成一个面板。
+    private func summaryCard(_ package: BrewPackage) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            headerContent(package)
 
-            // 徽章较多时换行，避免撑宽详情面板后被右侧裁切。
-            FlowLayout(spacing: 7) {
-                BrewStateBadge(text: package.kind.title, color: package.kind.color)
-                if package.isOutdated {
-                    BrewStateBadge(text: L.t("可更新"), color: .red)
+            Divider()
+
+            VStack(alignment: .leading, spacing: 10) {
+                DetailRow(label: "已安装版本", value: package.installedVersionText)
+                if package.hasVersionDifference {
+                    DetailRow(label: "最新版本", value: package.latestVersionText)
                 }
-                if package.isPinned {
-                    BrewStateBadge(text: L.t("固定"), color: .blue)
+                if package.isThirdPartyTap {
+                    DetailRow(label: "Tap", value: package.tap ?? L.t("未知"), monospaced: true, singleLine: true)
                 }
-                if package.isDependency {
-                    BrewStateBadge(text: L.t("依赖"), color: .purple)
-                }
-                ForEach(package.classificationTags) { tag in
-                    BrewCapsuleTag(tag: tag)
-                }
-                ForEach(package.statusTags) { tag in
-                    BrewCapsuleTag(tag: tag)
-                }
+                DetailRow(label: "安装时间", value: package.installedAtText)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
         .overlay {
             RoundedRectangle(cornerRadius: 14)
                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
         }
+    }
+
+    private func headerContent(_ package: BrewPackage) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            headerTitle(package.title, name: package.name)
+                .textSelection(.enabled)
+
+            // 徽章较多时换行，避免撑宽详情面板后被右侧裁切。
+            // 悬浮时显示分类和完整含义，和下面的信息行保持一致。
+            FlowLayout(spacing: 7) {
+                BrewStateBadge(text: package.kind.title, color: package.kind.color)
+                    .help(brewBadgeHelp("类型", package.kind.title))
+                if package.isOutdated {
+                    BrewStateBadge(text: L.t("可更新"), color: .red)
+                        .help(brewBadgeHelp("状态", L.t("可更新")))
+                }
+                if package.isPinned {
+                    BrewStateBadge(text: L.t("固定"), color: .blue)
+                        .help(brewBadgeHelp("状态", L.t("固定")))
+                }
+                if package.isDependency {
+                    BrewStateBadge(text: L.t("依赖"), color: .purple)
+                        .help(brewBadgeHelp("状态", L.t("依赖")))
+                }
+                ForEach(package.classificationTags) { tag in
+                    BrewCapsuleTag(tag: tag)
+                        .help(brewTagHelp(tag))
+                }
+                ForEach(package.statusTags) { tag in
+                    BrewCapsuleTag(tag: tag)
+                        .help(brewBadgeHelp("状态", tag.title))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - 依赖关系
