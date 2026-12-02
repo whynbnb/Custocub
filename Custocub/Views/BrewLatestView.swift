@@ -1,0 +1,287 @@
+import AppKit
+import SwiftUI
+
+/// Homebrew 最新上架：列出首次出现在本地目录历史中的包。
+///
+/// 数据直接来自已缓存的 Homebrew 目录。每次目录更新时对比包名集合，
+/// 把新出现的包记录下来，不额外请求 GitHub 或其他服务。
+struct BrewLatestView: View {
+    @EnvironmentObject private var brew: BrewStore
+
+    @State private var kindFilter: BrewPackageKind?
+    @State private var confirmInstall: BrewCatalogEntry?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            filterBar
+            Divider()
+
+            if !brew.isAvailable {
+                ContentUnavailableView(
+                    L.t("Homebrew 功能当前不可用"),
+                    systemImage: "sparkles",
+                    description: Text(L.t("开启 Homebrew 功能后才能浏览新上架的包。"))
+                )
+            } else if brew.newCatalogEntries.isEmpty {
+                if brew.isLoadingCatalog || !brew.hasAttemptedCatalogLoad {
+                    loadingView
+                } else {
+                    emptyState
+                }
+            } else if filteredEntries.isEmpty {
+                ContentUnavailableView(
+                    L.t("没有符合条件的包"),
+                    systemImage: "sparkles",
+                    description: Text(L.t("请调整筛选条件。"))
+                )
+            } else {
+                table
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .navigationTitle("Homebrew 最新上架")
+        .task {
+            // 目录用于发现新包；下载量只用于右侧详情，可并行读取。
+            async let catalog: Void = brew.loadCatalog()
+            async let popularity: Void = brew.loadPopularity()
+            _ = await (catalog, popularity)
+        }
+        .confirmationDialog(
+            L.t("安装 %@？", confirmInstall?.name ?? ""),
+            isPresented: Binding(
+                get: { confirmInstall != nil },
+                set: { if !$0 { confirmInstall = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            if let entry = confirmInstall {
+                Button(L.t("安装")) {
+                    confirmInstall = nil
+                    Task { await brew.install(entry) }
+                }
+            }
+            Button(L.t("取消"), role: .cancel) { confirmInstall = nil }
+        } message: {
+            Text(L.t("会执行 %@。已安装的包不受影响。", confirmInstall?.installCommand ?? ""))
+        }
+    }
+
+    private var filteredEntries: [BrewCatalogEntry] {
+        guard let kind = kindFilter else { return brew.newCatalogEntries }
+        return brew.newCatalogEntries.filter { $0.kind == kind }
+    }
+
+    // MARK: - 顶部筛选
+
+    private var filterBar: some View {
+        HStack(spacing: 10) {
+            Picker("类型", selection: $kindFilter) {
+                Text(L.t("全部")).tag(BrewPackageKind?.none)
+                ForEach(BrewPackageKind.allCases) { kind in
+                    Text(kind.title).tag(Optional(kind))
+                }
+            }
+            .labelsHidden()
+            .frame(width: 100)
+
+            Text(L.t("日期为首次出现在目录中的时间"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+
+            Spacer(minLength: 0)
+
+            Text(L.t("显示 %d 个", filteredEntries.count))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .fixedSize()
+
+            if brew.isLoadingCatalog {
+                ProgressView().controlSize(.small)
+            }
+
+            Button {
+                Task { await brew.loadCatalog(force: true) }
+            } label: {
+                Label(L.t("刷新目录"), systemImage: "arrow.clockwise")
+                    .labelStyle(.iconOnly)
+            }
+            .buttonStyle(.plain)
+            .help(Text(L.t("重新下载 Homebrew 目录并检查新上架的包。")))
+            .disabled(brew.isLoadingCatalog)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 44)
+        .background(.bar)
+    }
+
+    // MARK: - 状态视图
+
+    private var loadingView: some View {
+        VStack(spacing: 12) {
+            ProgressView()
+            Text(L.t("正在读取 Homebrew 目录…"))
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyState: some View {
+        ContentUnavailableView {
+            Label(L.t("还没有记录到新上架的包"), systemImage: "sparkles")
+        } description: {
+            Text(emptyDescription)
+        } actions: {
+            Button(L.t("刷新目录")) {
+                Task { await brew.loadCatalog(force: true) }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(brew.isLoadingCatalog)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyDescription: String {
+        if let startedAt = brew.newCatalogStartedAt {
+            return L.t(
+                "每次更新 Homebrew 目录时，新出现的包会记录在这里。记录开始于 %@。",
+                startedAt.formatted(date: .abbreviated, time: .omitted)
+            )
+        }
+        return L.t("每次更新 Homebrew 目录时，新出现的包会记录在这里。")
+    }
+
+    // MARK: - 表格
+
+    private var table: some View {
+        Table(of: BrewCatalogEntry.self, selection: $brew.selectedCatalogEntryID) {
+            TableColumn("包") { entry in
+                HStack(spacing: 9) {
+                    Image(systemName: entry.kind.symbol)
+                        .foregroundStyle(entry.kind.color)
+                        .frame(width: 18)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 6) {
+                            Text(entry.title)
+                                .lineLimit(1)
+                            if brew.isInstalled(entry) {
+                                BrewCatalogBadge(text: L.t("已安装"), color: .green)
+                            }
+                            ForEach(entry.classificationTags) { tag in
+                                BrewCapsuleTag(tag: tag)
+                            }
+                            if let tapTag = entry.tapTag {
+                                BrewCapsuleTag(tag: tapTag)
+                            }
+                        }
+                        Text(entry.summary ?? entry.name)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .padding(.vertical, 3)
+                }
+            }
+            .width(min: 260, ideal: 380, max: 560)
+
+            TableColumn("类型") { entry in
+                Text(entry.kind.title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(entry.kind.color)
+                    .padding(.horizontal, 6)
+                    .frame(height: 20)
+                    .background(entry.kind.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
+            }
+            .width(min: 70, ideal: 82, max: 110)
+
+            TableColumn("收录时间") { entry in
+                if let date = brew.firstSeenDate(for: entry) {
+                    Text(date.formatted(date: .abbreviated, time: .omitted))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else {
+                    Text("—")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .width(min: 80, ideal: 105, max: 140)
+
+            TableColumn("版本") { entry in
+                Text(entry.latestVersion ?? "—")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .width(min: 70, ideal: 90, max: 140)
+
+            TableColumn("操作") { entry in
+                if brew.isInstalled(entry) {
+                    Label(L.t("已安装"), systemImage: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                        .lineLimit(1)
+                } else {
+                    Button(L.t("安装")) {
+                        confirmInstall = entry
+                    }
+                    .buttonStyle(.borderless)
+                    .controlSize(.small)
+                    .disabled(brew.isRunningCommand)
+                    .help(Text(L.t("安装 %@", entry.name)))
+                }
+            }
+            .width(min: 58, ideal: 68, max: 88)
+        } rows: {
+            ForEach(filteredEntries) { entry in
+                TableRow(entry)
+            }
+        }
+        .contextMenu(forSelectionType: String.self) { ids in
+            contextMenu(for: ids)
+        } primaryAction: { ids in
+            guard let id = ids.first, let entry = brew.catalogEntry(id: id) else { return }
+            if brew.isInstalled(entry) {
+                brew.revealInstalled(entry)
+            } else {
+                confirmInstall = entry
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private func contextMenu(for ids: Set<String>) -> some View {
+        if let entry = ids.compactMap({ brew.catalogEntry(id: $0) }).first {
+            Button(L.t("复制安装命令")) {
+                brew.copyInstallCommand(entry)
+            }
+            Button(L.t("复制包名")) {
+                BrewExport.copy(entry.name)
+            }
+
+            Divider()
+
+            if brew.isInstalled(entry) {
+                Button(L.t("查看已安装详情")) {
+                    brew.revealInstalled(entry)
+                }
+            } else {
+                Button(L.t("安装")) {
+                    confirmInstall = entry
+                }
+            }
+
+            if let url = entry.homepage.flatMap(URL.init(string:)) {
+                Button(L.t("打开主页")) {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        } else {
+            Text(L.t("未选择包"))
+        }
+    }
+}

@@ -284,10 +284,14 @@ struct ContentView: View {
     @ViewBuilder
     private var detailColumn: some View {
         if store.activeSelection == .brew {
-            if brew.section == .explore {
+            if brew.section == .explore || brew.section == .latest {
                 BrewCatalogDetailView(
                     entry: brew.selectedCatalogEntry,
-                    ranking: brew.selectedCatalogEntry.flatMap { brew.catalogRanking(for: $0) }
+                    ranking: brew.selectedCatalogEntry.flatMap { entry in
+                        brew.section == .latest
+                            ? brew.ranking(for: entry.kind)?.catalogRanking(for: entry)
+                            : brew.catalogRanking(for: entry)
+                    }
                 )
             } else {
                 BrewPackageDetailView(package: brew.selectedPackage)
@@ -305,7 +309,7 @@ struct ContentView: View {
         switch store.activeSelection {
         case .brew:
             switch brew.section {
-            case .packages, .explore, .upgrade:
+            case .packages, .explore, .latest, .upgrade:
                 return true
             case .services, .cleanup, .health:
                 return false

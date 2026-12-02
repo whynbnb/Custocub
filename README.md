@@ -100,7 +100,7 @@ xcodegen generate
 | Document | Contents |
 | --- | --- |
 | [Feature guide](docs/features.md) | Inventory, sources, snapshots, reports, Gallery, App Story, icon history, palette, presentation, share cards |
-| [Homebrew guide](docs/homebrew.md) | Packages, Explore, upgrades, services, cleanup, diagnostics, proxy, command log, snapshots |
+| [Homebrew guide](docs/homebrew.md) | Packages, Explore, latest additions, upgrades, services, cleanup, diagnostics, proxy, command log, snapshots |
 | [Data, performance & privacy](docs/data.md) | Storage paths, snapshot cache, size/icon caches, performance, quitting, backups |
 | [Development guide](docs/development.md) | Build, project structure, localization, snapshot format, design conventions |
 

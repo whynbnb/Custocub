@@ -41,6 +41,8 @@ struct HomebrewView: View {
                         packagesSection
                     case .explore:
                         BrewExploreView()
+                    case .latest:
+                        BrewLatestView()
                     case .upgrade:
                         BrewUpgradeView()
                     case .services:
@@ -127,7 +129,29 @@ struct HomebrewView: View {
     @ViewBuilder
     private func headerStats(compact: Bool) -> some View {
         HStack(spacing: 10) {
-            if brew.section == .explore {
+            if brew.section == .latest {
+                MetricChip(
+                    title: "新增",
+                    value: "\(brew.newCatalogEntries.count)",
+                    symbol: "sparkles",
+                    color: .pink,
+                    showsTitle: !compact
+                )
+                MetricChip(
+                    title: "Formula",
+                    value: "\(brew.newCatalogEntries.count { $0.kind == .formula })",
+                    symbol: "terminal",
+                    color: .mint,
+                    showsTitle: !compact
+                )
+                MetricChip(
+                    title: "Cask",
+                    value: "\(brew.newCatalogEntries.count { $0.kind == .cask })",
+                    symbol: "shippingbox",
+                    color: .orange,
+                    showsTitle: !compact
+                )
+            } else if brew.section == .explore {
                 MetricChip(
                     title: "Formula",
                     value: "\(brew.catalogFormulaCount)",

@@ -12,7 +12,7 @@ Custocub 把自己的数据放在 `~/Library/Application Support/Custocub`。应
 | `size-cache.json` | 应用体积缓存 |
 | `SnapshotCache/` | 派生快照缓存（可重建） |
 | `SnapshotCache/Icons/` | 快照图标的侧车 PNG |
-| `BrewCatalog/` | 探索目录和下载量缓存 |
+| `BrewCatalog/` | 探索目录、下载量缓存和本地首次收录索引 |
 
 所有 JSON 都使用原子写入。崩溃或强制退出不会留下写了一半的快照。
 

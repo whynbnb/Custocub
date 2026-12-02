@@ -100,7 +100,7 @@ xcodegen generate
 | 文档 | 内容 |
 | --- | --- |
 | [功能说明](docs/zh-CN/features.md) | 应用清单、来源识别、快照、报告、展示框、应用档案、图标历史、命令面板、展示模式、分享卡片 |
-| [Homebrew 使用说明](docs/zh-CN/homebrew.md) | 包列表、探索、升级、服务、清理、配置诊断、代理、命令日志、Homebrew 快照 |
+| [Homebrew 使用说明](docs/zh-CN/homebrew.md) | 包列表、探索、最新上架、升级、服务、清理、配置诊断、代理、命令日志、Homebrew 快照 |
 | [数据、性能与隐私](docs/zh-CN/data.md) | 存储路径、快照缓存、体积/图标缓存、性能、退出行为、备份 |
 | [开发说明](docs/zh-CN/development.md) | 构建、工程结构、本地化、快照格式、设计约定 |
 

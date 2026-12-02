@@ -12,7 +12,7 @@ Custocub keeps its own data under `~/Library/Application Support/Custocub`. It i
 | `size-cache.json` | Cached app sizes |
 | `SnapshotCache/` | Derived snapshot cache (rebuildable) |
 | `SnapshotCache/Icons/` | Sidecar PNGs for snapshot icons |
-| `BrewCatalog/` | Explore catalog and download-count cache |
+| `BrewCatalog/` | Explore catalog, download counts, and the local first-seen index |
 
 All JSON writes are atomic. A crash or a forced quit does not leave a half-written snapshot in place.
 

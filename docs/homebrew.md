@@ -22,7 +22,7 @@ For storage paths and performance notes, see [data.md](data.md).
 
 ## Homebrew tabs
 
-The Homebrew screen has six sections: **Packages**, **Explore**, **Upgrade**, **Services**, **Cleanup**, and **Configuration & Diagnostics**.
+The Homebrew screen has seven sections: **Packages**, **Explore**, **Latest Additions**, **Upgrade**, **Services**, **Cleanup**, and **Configuration & Diagnostics**.
 
 ### Packages
 
@@ -48,6 +48,14 @@ The Homebrew screen has six sections: **Packages**, **Explore**, **Upgrade**, **
 - Every row has an Install button; the detail panel also installs. If nothing matches, the empty state offers to run `brew install` with the typed name.
 - The header's outdated count is clickable and jumps to **Upgrade**.
 - The catalog is cached locally: catalog files expire after one day and download counts after one hour. Once cached, opening Explore costs no network request.
+
+### Latest Additions
+
+- Lists packages that were not present the last time Custocub read the Homebrew catalog.
+- Homebrew does not publish a creation date. Custocub compares each catalog update with a local index instead of querying GitHub or another service, so checking for new packages adds no extra network request.
+- The first catalog load only establishes a baseline. After that, new packages appear here on the next catalog update. The date shown is when the package first appeared in Custocub's catalog, not an official upstream date.
+- The catalog cache refreshes at most once a day. Use **Refresh Catalog** to check immediately.
+- The index lives next to the catalog cache and does not touch installed packages or saved snapshots.
 
 ### Upgrade
 

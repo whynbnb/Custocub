@@ -25,6 +25,7 @@ struct BrewLogEntry: Identifiable, Sendable {
 enum BrewSection: String, CaseIterable, Identifiable {
     case packages
     case explore
+    case latest
     case upgrade
     case services
     case cleanup
@@ -36,6 +37,7 @@ enum BrewSection: String, CaseIterable, Identifiable {
         switch self {
         case .packages: L.t("包")
         case .explore: L.t("探索")
+        case .latest: L.t("最新上架")
         case .upgrade: L.t("升级")
         case .services: L.t("服务")
         case .cleanup: L.t("清理")
@@ -47,6 +49,7 @@ enum BrewSection: String, CaseIterable, Identifiable {
         switch self {
         case .packages: "shippingbox"
         case .explore: "safari"
+        case .latest: "sparkles"
         case .upgrade: "arrow.triangle.2.circlepath"
         case .services: "gearshape.2"
         case .cleanup: "trash"
@@ -147,6 +150,13 @@ final class BrewStore: ObservableObject {
     /// 探索列表中选中的包。
     @Published var selectedCatalogEntryID: String?
 
+    /// 本地目录历史中记录的新上架包，按首次出现时间倒序。
+    @Published private(set) var newCatalogEntries: [BrewCatalogEntry] = []
+    /// 开始记录新上架的时间。
+    @Published private(set) var newCatalogStartedAt: Date?
+    private var newCatalogFirstSeen: [String: Date] = [:]
+    private var catalogHistory: BrewCatalogHistory?
+
     /// Homebrew 整体开关。默认开启，关闭后不执行任何 brew 命令。
     /// 只影响 Homebrew 管理功能，应用清单中的 Homebrew 来源保持不变。
     @Published var isEnabled: Bool {
@@ -191,6 +201,8 @@ final class BrewStore: ObservableObject {
         isEnabled = Self.isEnabledPreference
         upgradePolicy = BrewUpgradePolicy.current
         loadSnapshots()
+        catalogHistory = BrewCatalogHistoryStore.load()
+        newCatalogStartedAt = catalogHistory?.startedAt
 
         // 版本检测很轻量（`brew --version` 约 20ms），在 init 中同步完成，
         // 这样首帧就能给出准确的可用性判断，避免先放行再拦截的闪烁。
@@ -440,6 +452,55 @@ final class BrewStore: ObservableObject {
         return ranking(for: entry.kind)?.catalogRanking(for: entry)
     }
 
+    /// 新上架包首次出现在目录中的时间。
+    func firstSeenDate(for entry: BrewCatalogEntry) -> Date? {
+        newCatalogFirstSeen[entry.id]
+    }
+
+    /// 用最新目录更新本地历史，并刷新「最新上架」列表。
+    private func updateCatalogHistory(with entries: [BrewCatalogEntry], at date: Date) {
+        // 空目录不建立基线，避免读取失败后把全部包误判为新增。
+        guard !entries.isEmpty else { return }
+
+        let (history, changed) = BrewCatalogHistoryStore.updating(
+            catalogHistory,
+            entries: entries,
+            at: date
+        )
+        if catalogHistory == nil || changed {
+            catalogHistory = history
+            newCatalogStartedAt = history.startedAt
+            BrewCatalogHistoryStore.save(history)
+        }
+        rebuildNewCatalogEntries()
+    }
+
+    /// 把历史里的新增包映射回当前目录。
+    ///
+    /// 已经下架或改名的包不会出现在列表里，但 ID 仍保留在历史中，
+    /// 避免下次重新出现时被当成新包。
+    private func rebuildNewCatalogEntries() {
+        guard let history = catalogHistory, !history.additions.isEmpty else {
+            newCatalogEntries = []
+            newCatalogFirstSeen = [:]
+            return
+        }
+
+        let entriesByID = Dictionary(
+            catalog.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let sorted = history.additions.sorted { lhs, rhs in
+            if lhs.firstSeen != rhs.firstSeen { return lhs.firstSeen > rhs.firstSeen }
+            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        }
+
+        newCatalogEntries = sorted.compactMap { entriesByID[$0.id] }
+        newCatalogFirstSeen = Dictionary(
+            uniqueKeysWithValues: sorted.map { ($0.id, $0.firstSeen) }
+        )
+    }
+
     /// 缓存合并排名：一次 body 求值里每一行都会读取它。
     private var combinedRankingCache: (range: BrewAnalyticsRange, stamp: Date?, ranking: BrewCombinedPopularity?)?
 
@@ -572,6 +633,23 @@ final class BrewStore: ObservableObject {
             _ = await catalogTask?.value
             return
         }
+
+        // 第一次使用时优先用磁盘上的旧目录建立基线。
+        // 这样即使旧缓存已经过期，本次下载也能把期间新增的包识别出来。
+        if catalogHistory == nil,
+           let previous = BrewCatalogService.cachedCatalog(),
+           previous.version == BrewCatalogCache.currentVersion,
+           !previous.entries.isEmpty {
+            let (history, _) = BrewCatalogHistoryStore.updating(
+                nil,
+                entries: previous.entries,
+                at: Date()
+            )
+            catalogHistory = history
+            newCatalogStartedAt = history.startedAt
+            BrewCatalogHistoryStore.save(history)
+        }
+
         if !force, catalogLoadedRecently {
             return
         }
@@ -589,6 +667,7 @@ final class BrewStore: ObservableObject {
                 self.catalogRevision &+= 1
                 self.lastCatalogLoadedAt = cached.fetchedAt
                 self.hasLoadedCatalog = true
+                self.updateCatalogHistory(with: cached.entries, at: cached.fetchedAt)
             } else {
                 self.errorMessage = L.t("无法读取 Homebrew 目录，请检查网络连接。")
             }
@@ -855,6 +934,8 @@ final class BrewStore: ObservableObject {
         hasAttemptedPopularityLoad = false
         exploreResultsCache = nil
         selectedCatalogEntryID = nil
+        newCatalogEntries = []
+        newCatalogFirstSeen = [:]
 
         appendLog(.info, L.t("Homebrew 功能已关闭，不再执行任何 brew 命令。"))
     }
