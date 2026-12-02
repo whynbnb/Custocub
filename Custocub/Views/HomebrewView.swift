@@ -17,60 +17,13 @@ struct BrewVersionPill: View {
     }
 }
 
-/// Homebrew 独立管理界面：包列表、快照与命令。
-struct HomebrewView: View {
+/// Homebrew 顶部的标题、统计和分区切换。
+///
+/// 单独拆出来后可以放在列表与详情的上方，让整个 header 横向铺满窗口。
+struct HomebrewHeader: View {
     @EnvironmentObject private var brew: BrewStore
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-
-            switch brewState {
-            case .disabled:
-                // 关闭后不显示任何 Homebrew 管理内容。
-                disabledView
-            case .missing:
-                unavailableView
-            case .unsupportedVersion:
-                unsupportedVersionView
-            case .ready:
-                Group {
-                    switch brew.section {
-                    case .packages:
-                        packagesSection
-                    case .explore:
-                        BrewExploreView()
-                    case .latest:
-                        BrewLatestView()
-                    case .upgrade:
-                        BrewUpgradeView()
-                    case .services:
-                        BrewServicesView()
-                    case .cleanup:
-                        BrewCleanupView()
-                    case .health:
-                        BrewHealthView()
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            }
-
-            Divider()
-            if brew.isEnabled {
-                BrewConsolePanel()
-            }
-        }
-        .navigationTitle("Homebrew")
-        .toolbar { toolbarContent }
-        .task {
-            await brew.load()
-        }
-    }
-
-    // MARK: - Header
-
-    private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             // 标题与统计共用一行，统计居右。
             // 语言或窗口宽度导致放不下时，统计会自动退化成「图标 + 数值」。
@@ -254,6 +207,84 @@ struct HomebrewView: View {
             }
             .buttonStyle(.plain)
             .help(Text(L.t("查看可升级的包")))
+        }
+    }
+
+    /// 包列表的 Brewfile 导出菜单。放在标题行说明图标右侧。
+    private var exportMenu: some View {
+        Menu {
+            Button(L.t("导出全部 Brewfile…")) {
+                brew.exportCurrentBrewfile()
+            }
+            Button(L.t("只导出 Formula…")) {
+                brew.exportCurrentFormulae()
+            }
+            Button(L.t("只导出 Cask…")) {
+                brew.exportCurrentCasks()
+            }
+        } label: {
+            Label(L.t("导出 Brewfile"), systemImage: "square.and.arrow.up")
+                .labelStyle(.iconOnly)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(Text(L.t("把当前已安装的包导出为 Brewfile")))
+        .disabled(!brew.hasLoaded)
+    }
+}
+
+/// Homebrew 独立管理界面：包列表、快照与命令。
+struct HomebrewView: View {
+    @EnvironmentObject private var brew: BrewStore
+    var showsHeader = true
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if showsHeader {
+                HomebrewHeader()
+                Divider()
+            }
+
+            switch brewState {
+            case .disabled:
+                // 关闭后不显示任何 Homebrew 管理内容。
+                disabledView
+            case .missing:
+                unavailableView
+            case .unsupportedVersion:
+                unsupportedVersionView
+            case .ready:
+                Group {
+                    switch brew.section {
+                    case .packages:
+                        packagesSection
+                    case .explore:
+                        BrewExploreView()
+                    case .latest:
+                        BrewLatestView()
+                    case .upgrade:
+                        BrewUpgradeView()
+                    case .services:
+                        BrewServicesView()
+                    case .cleanup:
+                        BrewCleanupView()
+                    case .health:
+                        BrewHealthView()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+
+            Divider()
+            if brew.isEnabled {
+                BrewConsolePanel()
+            }
+        }
+        .navigationTitle("Homebrew")
+        .toolbar { toolbarContent }
+        .task {
+            await brew.load()
         }
     }
 
@@ -480,29 +511,6 @@ struct HomebrewView: View {
         .padding(.horizontal, 14)
         .frame(height: 44)
         .background(.bar)
-    }
-
-    /// 包列表的 Brewfile 导出菜单。放在标题行说明图标右侧。
-    private var exportMenu: some View {
-        Menu {
-            Button(L.t("导出全部 Brewfile…")) {
-                brew.exportCurrentBrewfile()
-            }
-            Button(L.t("只导出 Formula…")) {
-                brew.exportCurrentFormulae()
-            }
-            Button(L.t("只导出 Cask…")) {
-                brew.exportCurrentCasks()
-            }
-        } label: {
-            Label(L.t("导出 Brewfile"), systemImage: "square.and.arrow.up")
-                .labelStyle(.iconOnly)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help(Text(L.t("把当前已安装的包导出为 Brewfile")))
-        .disabled(!brew.hasLoaded)
     }
 
     // MARK: - Toolbar

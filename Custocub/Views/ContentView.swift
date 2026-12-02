@@ -223,14 +223,20 @@ struct ContentView: View {
 
     /// Homebrew 的列表与详情。详情宽度可拖动并单独记忆。
     private var brewDetailSplit: some View {
-        ResizableDetailSplit(
-            initialWidth: BrewDetailPaneWidth.load(),
-            clamp: BrewDetailPaneWidth.clamp,
-            save: BrewDetailPaneWidth.save
-        ) {
-            content
-        } detail: {
-            detailColumn
+        VStack(spacing: 0) {
+            // Header 放在分栏外面，横向铺满列表和详情，分隔线从 header 下方开始。
+            HomebrewHeader()
+            Divider()
+
+            ResizableDetailSplit(
+                initialWidth: BrewDetailPaneWidth.load(),
+                clamp: BrewDetailPaneWidth.clamp,
+                save: BrewDetailPaneWidth.save
+            ) {
+                HomebrewView(showsHeader: false)
+            } detail: {
+                detailColumn
+            }
         }
     }
 
@@ -415,9 +421,21 @@ private struct ResizableDetailSplit<Content: View, Detail: View>: View {
 
     var body: some View {
         GeometryReader { geometry in
+            // 详情宽度不能把列表挤到负空间或推到详情下面。
+            // 窗口变窄时先收缩详情，保证列表至少保留一段可用宽度。
+            let dividerWidth: CGFloat = 12
+            // 列表的筛选栏和表格需要这个宽度才能完整显示；不够时先收缩详情。
+            let minimumContentWidth: CGFloat = 620
+            let available = max(0, geometry.size.width - dividerWidth)
+            let detailWidth = min(width, max(0, available - minimumContentWidth))
+            let contentWidth = max(0, available - detailWidth)
+
             HStack(spacing: 0) {
                 content
-                    .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
+                    // 固定列宽并裁切，列表内容不会溢出到详情面板下面。
+                    .frame(width: contentWidth, alignment: .topLeading)
+                    .frame(maxHeight: .infinity, alignment: .topLeading)
+                    .clipped()
 
                 divider
                     // 分隔条始终位于最上层，命中区域不会被相邻内容覆盖。
@@ -426,8 +444,8 @@ private struct ResizableDetailSplit<Content: View, Detail: View>: View {
                 detail
                     // 详情内容比面板宽时只允许向右溢出，并裁切到面板范围内，
                     // 避免内容盖住左侧分隔条、抢走拖动和悬停的命中区域。
-                    .frame(width: width, alignment: .leading)
-                    .frame(maxHeight: .infinity)
+                    .frame(width: detailWidth, alignment: .leading)
+                    .frame(maxHeight: .infinity, alignment: .leading)
                     .clipped()
             }
             .overlay(alignment: .topLeading) {
