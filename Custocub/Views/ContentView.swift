@@ -30,15 +30,15 @@ struct ContentView: View {
             SidebarView()
                 .navigationSplitViewColumnWidth(
                     min: WorkspaceLayoutStore.sidebarMinWidth,
-                    ideal: WorkspaceLayoutStore.sidebarWidth(for: workspaceMode),
+                    ideal: WorkspaceLayoutStore.sidebarWidth(),
                     max: WorkspaceLayoutStore.sidebarMaxWidth
                 )
-                .background(SidebarWidthMemory(mode: workspaceMode))
+                .background(SidebarWidthMemory())
         } detail: {
             detailArea
         }
         .navigationSplitViewStyle(.balanced)
-        .background(WindowWidthMemory(mode: workspaceMode))
+        .background(WindowWidthMemory())
         .toolbar {
             if store.activeSelection != .brew, store.activeSelection != .brewSnapshots {
                 appToolbar
@@ -324,11 +324,6 @@ struct ContentView: View {
         default:
             return true
         }
-    }
-
-    /// 当前工作区：Homebrew 和应用各记一套窗口与侧边栏宽度。
-    private var workspaceMode: WorkspaceLayoutStore.Mode {
-        WorkspaceLayoutStore.Mode.mode(for: store.activeSelection)
     }
 
     /// 报告导出的数据源：优先当前展示的历史快照（含展示框时间机器），

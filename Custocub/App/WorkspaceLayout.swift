@@ -3,24 +3,11 @@ import SwiftUI
 
 /// 工作区布局记忆。
 ///
-/// 侧边栏宽度和窗口宽度按「应用」与「Homebrew」分别保存：
-/// 在两个工作区之间切换时，会恢复各自上次使用的宽度。
+/// 主窗口宽度和左侧边栏宽度是全局的，不随「应用」/「Homebrew」切换。
+/// 右侧详情面板仍按应用和 Homebrew 分别记忆。
 ///
 /// 只影响 Custocub 自己的窗口尺寸，不修改系统或其他应用的设置。
 enum WorkspaceLayoutStore {
-    /// 两种独立的工作区。
-    enum Mode: String, CaseIterable, Sendable {
-        case apps
-        case homebrew
-
-        static func mode(for selection: SidebarSelection) -> Mode {
-            switch selection {
-            case .brew, .brewSnapshots: .homebrew
-            default: .apps
-            }
-        }
-    }
-
     static let sidebarMinWidth: CGFloat = 220
     static let sidebarMaxWidth: CGFloat = 300
     static let sidebarDefaultWidth: CGFloat = 240
@@ -29,41 +16,60 @@ enum WorkspaceLayoutStore {
 
     // MARK: - 侧边栏宽度
 
-    private static func sidebarKey(_ mode: Mode) -> String {
-        "workspace.sidebarWidth.\(mode.rawValue)"
-    }
+    private static let sidebarKey = "workspace.sidebarWidth"
 
-    static func sidebarWidth(for mode: Mode) -> CGFloat {
-        let defaults = UserDefaults.standard
-        guard defaults.object(forKey: sidebarKey(mode)) != nil else {
+    static func sidebarWidth() -> CGFloat {
+        migrateLegacyKeysIfNeeded()
+        guard let value = UserDefaults.standard.object(forKey: sidebarKey) else {
             return sidebarDefaultWidth
         }
-        let width = CGFloat(defaults.double(forKey: sidebarKey(mode)))
-        return min(max(width, sidebarMinWidth), sidebarMaxWidth)
+        return min(max(CGFloat(UserDefaults.standard.double(forKey: sidebarKey)), sidebarMinWidth), sidebarMaxWidth)
     }
 
     /// 保存侧边栏宽度。过窄（例如被折叠）的值会被忽略，避免下次启动只剩一条细边。
-    static func setSidebarWidth(_ width: CGFloat, for mode: Mode) {
+    static func setSidebarWidth(_ width: CGFloat) {
         guard width >= sidebarMinWidth - 1,
               width <= sidebarMaxWidth + 1 else { return }
-        UserDefaults.standard.set(Double(width), forKey: sidebarKey(mode))
+        UserDefaults.standard.set(Double(width), forKey: sidebarKey)
     }
 
     // MARK: - 窗口宽度
 
-    private static func windowKey(_ mode: Mode) -> String {
-        "workspace.windowWidth.\(mode.rawValue)"
+    private static let windowKey = "workspace.windowWidth"
+
+    static func windowWidth() -> CGFloat? {
+        migrateLegacyKeysIfNeeded()
+        guard UserDefaults.standard.object(forKey: windowKey) != nil else { return nil }
+        return CGFloat(UserDefaults.standard.double(forKey: windowKey))
     }
 
-    static func windowWidth(for mode: Mode) -> CGFloat? {
-        let defaults = UserDefaults.standard
-        guard defaults.object(forKey: windowKey(mode)) != nil else { return nil }
-        return CGFloat(defaults.double(forKey: windowKey(mode)))
-    }
-
-    static func setWindowWidth(_ width: CGFloat, for mode: Mode) {
+    static func setWindowWidth(_ width: CGFloat) {
         guard width >= windowMinWidth - 1 else { return }
-        UserDefaults.standard.set(Double(width), forKey: windowKey(mode))
+        UserDefaults.standard.set(Double(width), forKey: windowKey)
+    }
+
+    // MARK: - 旧版本迁移
+
+    /// 旧版本按 apps/homebrew 分别保存。升级后只保留一份全局值，
+    /// 优先沿用应用工作区的宽度，避免首次启动突然回到默认值。
+    private static func migrateLegacyKeysIfNeeded() {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: sidebarKey) == nil,
+           let legacy = legacyValue("workspace.sidebarWidth.apps", defaults)
+            ?? legacyValue("workspace.sidebarWidth.homebrew", defaults) {
+            defaults.set(legacy, forKey: sidebarKey)
+        }
+        if defaults.object(forKey: windowKey) == nil,
+           let legacy = legacyValue("workspace.windowWidth.apps", defaults)
+            ?? legacyValue("workspace.windowWidth.homebrew", defaults) {
+            defaults.set(legacy, forKey: windowKey)
+        }
+    }
+
+    private static func legacyValue(_ key: String, _ defaults: UserDefaults) -> Double? {
+        guard defaults.object(forKey: key) != nil else { return nil }
+        let value = defaults.double(forKey: key)
+        return value > 0 ? value : nil
     }
 }
 
@@ -72,11 +78,9 @@ enum WorkspaceLayoutStore {
 /// 把 `NavigationSplitView` 侧边栏的实际宽度与 `WorkspaceLayoutStore` 双向同步。
 ///
 /// SwiftUI 没有提供侧边栏宽度的绑定，所以这里找到底层的 `NSSplitView`：
-/// 用户拖动时读取宽度并保存，切换工作区或启动时把保存的宽度写回去。
+/// 用户拖动时读取宽度并保存，启动时把保存的宽度写回去。
 struct SidebarWidthMemory: NSViewRepresentable {
-    let mode: WorkspaceLayoutStore.Mode
-
-    func makeCoordinator() -> Coordinator { Coordinator(mode: mode) }
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> NSView {
         let view = ProbeView()
@@ -88,7 +92,6 @@ struct SidebarWidthMemory: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        context.coordinator.update(mode: mode)
         if let view = nsView as? ProbeView {
             context.coordinator.viewDidLayout(view)
         }
@@ -115,42 +118,21 @@ struct SidebarWidthMemory: NSViewRepresentable {
         private weak var splitView: NSSplitView?
         private weak var sidebarContainer: NSView?
         private var observer: NSObjectProtocol?
-        private var mode: WorkspaceLayoutStore.Mode
         private var hasUserResized = false
         private var retries: [DispatchWorkItem] = []
         private var saveTask: Task<Void, Never>?
         /// 程序化设置宽度后会立刻收到 resize 通知，用这个值把它排除掉。
         private var lastAppliedWidth: CGFloat?
-        /// 启动或切换工作区后的一小段时间内不保存宽度，
+        /// 启动后的一小段时间内不保存宽度，
         /// 避免把 SwiftUI 自己恢复的宽度误写成记忆值。
         private var suppressSavesUntil = Date.distantPast
         /// 首次应用记忆宽度时即使侧边栏处于折叠状态也展开一次，
         /// 避免上次意外折叠后再也看不到侧边栏。
         private var isInitialApply = true
 
-        init(mode: WorkspaceLayoutStore.Mode) {
-            self.mode = mode
-        }
-
         func viewDidLayout(_ view: NSView) {
             probe = view
             bindIfNeeded()
-        }
-
-        func update(mode: WorkspaceLayoutStore.Mode) {
-            let changed = mode != self.mode
-            self.mode = mode
-
-            if splitView == nil {
-                if let probe { viewDidLayout(probe) }
-                return
-            }
-            if changed {
-                hasUserResized = false
-                lastAppliedWidth = nil
-                suppressSavesUntil = Date().addingTimeInterval(1.6)
-                scheduleApply()
-            }
         }
 
         private func bindIfNeeded() {
@@ -186,11 +168,10 @@ struct SidebarWidthMemory: NSViewRepresentable {
             hasUserResized = true
             saveTask?.cancel()
 
-            let mode = mode
             saveTask = Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(200))
                 guard !Task.isCancelled else { return }
-                WorkspaceLayoutStore.setSidebarWidth(width, for: mode)
+                WorkspaceLayoutStore.setSidebarWidth(width)
             }
         }
 
@@ -214,11 +195,11 @@ struct SidebarWidthMemory: NSViewRepresentable {
             guard let splitView, let sidebarContainer else { return }
 
             // 启动时恢复一次宽度，即便上次是折叠状态也会展开；
-            // 之后切换工作区时尊重用户当前的折叠选择。
+            // 之后尊重用户当前的折叠选择。
             let collapsed = splitView.isSubviewCollapsed(sidebarContainer)
             if collapsed, !isInitialApply { return }
 
-            let target = WorkspaceLayoutStore.sidebarWidth(for: mode)
+            let target = WorkspaceLayoutStore.sidebarWidth()
             let current = sidebarContainer.frame.width
             // 折叠状态下容器宽度可能仍是旧值，需要显式展开。
             guard collapsed || abs(current - target) >= 1 else {
@@ -262,13 +243,11 @@ struct SidebarWidthMemory: NSViewRepresentable {
 
 // MARK: - 窗口宽度同步
 
-/// 按工作区记住窗口宽度。
+/// 全局记住主窗口宽度。
 ///
-/// 用户拖动窗口时保存当前工作区的宽度；切换工作区时恢复对应宽度。
+/// 用户拖动窗口时保存；切换「应用」/「Homebrew」不会再改变窗口宽度。
 struct WindowWidthMemory: NSViewRepresentable {
-    let mode: WorkspaceLayoutStore.Mode
-
-    func makeCoordinator() -> Coordinator { Coordinator(mode: mode) }
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> NSView {
         let view = WindowProbeView()
@@ -282,7 +261,6 @@ struct WindowWidthMemory: NSViewRepresentable {
         if nsView.window !== context.coordinator.window {
             context.coordinator.attach(nsView.window)
         }
-        context.coordinator.update(mode: mode)
     }
 
     final class WindowProbeView: NSView {
@@ -297,16 +275,11 @@ struct WindowWidthMemory: NSViewRepresentable {
     @MainActor
     final class Coordinator {
         private(set) weak var window: NSWindow?
-        private var mode: WorkspaceLayoutStore.Mode
         private var observers: [NSObjectProtocol] = []
         private var hasUserResized = false
         private var lastAppliedWidth: CGFloat?
         private var saveTask: Task<Void, Never>?
         private var suppressSavesUntil = Date.distantPast
-
-        init(mode: WorkspaceLayoutStore.Mode) {
-            self.mode = mode
-        }
 
         func attach(_ window: NSWindow?) {
             guard let window, window !== self.window else { return }
@@ -355,19 +328,6 @@ struct WindowWidthMemory: NSViewRepresentable {
             }
         }
 
-        func update(mode: WorkspaceLayoutStore.Mode) {
-            let changed = mode != self.mode
-            guard changed else { return }
-
-            // 切换前先记下当前工作区的宽度，再应用新工作区的宽度。
-            saveNow()
-            self.mode = mode
-            hasUserResized = false
-            saveTask?.cancel()
-            suppressSavesUntil = Date().addingTimeInterval(0.5)
-            applyWindowWidth()
-        }
-
         private func scheduleSave() {
             guard Date() >= suppressSavesUntil else { return }
             guard let window else { return }
@@ -377,32 +337,31 @@ struct WindowWidthMemory: NSViewRepresentable {
             hasUserResized = true
             saveTask?.cancel()
 
-            let mode = mode
             let width = window.frame.width
             saveTask = Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
-                WorkspaceLayoutStore.setWindowWidth(width, for: mode)
+                WorkspaceLayoutStore.setWindowWidth(width)
             }
         }
 
         private func saveNow() {
             guard let window else { return }
-            WorkspaceLayoutStore.setWindowWidth(window.frame.width, for: mode)
+            WorkspaceLayoutStore.setWindowWidth(window.frame.width)
         }
 
         private func applyWindowWidth() {
             guard let window else { return }
 
-            let saved = WorkspaceLayoutStore.windowWidth(for: mode)
+            let saved = WorkspaceLayoutStore.windowWidth()
             let visibleWidth = window.screen?.visibleFrame.width ?? 1920
 
             var target = saved ?? window.frame.width
             target = min(max(target, WorkspaceLayoutStore.windowMinWidth), visibleWidth)
 
             var frame = window.frame
-            // 没有保存过这个工作区的宽度时，只在窗口小于最小值时纠正，
-            // 避免每次切换都强行改变用户当前的窗口尺寸。
+            // 没有保存过窗口宽度时，只在窗口小于最小值时纠正，
+            // 避免启动时强行改变用户当前的窗口尺寸。
             if saved == nil, frame.width >= WorkspaceLayoutStore.windowMinWidth {
                 return
             }
