@@ -50,6 +50,13 @@ The 192 px snapshot icon resolution is intentional and should not be reduced.
 - Download counts expire after 1 hour.
 - Once cached, browsing Explore does not make a network request.
 
+**Homebrew Git history** (`~/Library/Caches/Custocub/BrewHistory`)
+
+- Created on demand when reading the 7-day or 30-day latest-additions range.
+- Uses existing Homebrew tap checkouts when present; otherwise keeps blob-less shallow clones.
+- About 80 MB on the first read; later reads only fetch updates.
+- Safe to delete. Removing it only makes the next Git read download the history again.
+
 ## Performance notes
 
 - **Native table** — the app list uses SwiftUI `Table` / `NSTableView` virtualization, native scrollbars, resizable columns, and system selection behavior.

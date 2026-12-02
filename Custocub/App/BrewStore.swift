@@ -154,6 +154,10 @@ final class BrewStore: ObservableObject {
     @Published private(set) var newCatalogEntries: [BrewCatalogEntry] = []
     /// 开始记录新上架的时间。
     @Published private(set) var newCatalogStartedAt: Date?
+    /// 是否正在读取 Git 历史。
+    @Published private(set) var isReadingGitHistory = false
+    /// Git 历史读取失败时的提示。
+    @Published private(set) var gitHistoryError: String?
     private var newCatalogFirstSeen: [String: Date] = [:]
     private var catalogHistory: BrewCatalogHistory?
 
@@ -455,6 +459,40 @@ final class BrewStore: ObservableObject {
     /// 新上架包首次出现在目录中的时间。
     func firstSeenDate(for entry: BrewCatalogEntry) -> Date? {
         newCatalogFirstSeen[entry.id]
+    }
+
+    /// 从本地 Homebrew Git 历史读取最近一段时间新增的包并并入本地索引。
+    ///
+    /// 优先使用已有的 tap 仓库；没有 tap 时由服务创建 blobless 浅克隆。
+    func readGitHistory(days: Int = BrewGitHistoryService.historyDays) async {
+        guard !isReadingGitHistory else { return }
+        isReadingGitHistory = true
+        gitHistoryError = nil
+        defer { isReadingGitHistory = false }
+
+        if catalogHistory == nil {
+            await loadCatalog()
+        }
+        guard var history = catalogHistory else {
+            gitHistoryError = L.t("请先读取 Homebrew 目录。")
+            return
+        }
+
+        let additions = await Task.detached(priority: .userInitiated) {
+            await BrewGitHistoryService.recentAdditions(days: days)
+        }.value
+
+        guard let additions else {
+            gitHistoryError = L.t("无法读取 Git 历史。请检查本地 Homebrew tap 或网络连接。")
+            return
+        }
+
+        if history.merge(additions: additions) {
+            catalogHistory = history
+            BrewCatalogHistoryStore.save(history)
+            newCatalogStartedAt = history.startedAt
+            rebuildNewCatalogEntries()
+        }
     }
 
     /// 读取 Homebrew 本地更新记录，把最近一次 `brew update` 新增的包补进历史。

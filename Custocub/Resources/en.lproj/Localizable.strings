@@ -626,6 +626,14 @@
 "最近 7 天" = "Last 7 days";
 "最近 30 天" = "Last 30 days";
 "按首次收录时间筛选" = "Filter by first-seen date";
+"读取 Git 历史" = "Load Git history";
+"正在读取 Git 历史…" = "Reading Git history…";
+"读取 Git 历史？" = "Load Git history?";
+"下载并读取" = "Download and load";
+"从本地 Homebrew Git 仓库读取最近 30 天的上架记录。没有本地 tap 时首次需要下载约 80 MB。" = "Read the last 30 days of additions from the local Homebrew Git repositories. Without local taps, the first run downloads about 80 MB.";
+"没有找到本地 Homebrew tap。首次需要下载约 80 MB 的仓库历史，之后只做增量更新。" = "No local Homebrew taps were found. The first run downloads about 80 MB of repository history; later runs only update incrementally.";
+"请先读取 Homebrew 目录。" = "Load the Homebrew catalog first.";
+"无法读取 Git 历史。请检查本地 Homebrew tap 或网络连接。" = "Could not read Git history. Check local Homebrew taps or the network connection.";
 "这段时间没有新上架的包。" = "No new packages in this period.";
 "收录时间" = "First seen";
 "日期为首次出现在目录中的时间" = "Dates show when a package first appeared in the catalog";

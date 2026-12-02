@@ -11,6 +11,7 @@ struct BrewLatestView: View {
     @State private var kindFilter: BrewPackageKind?
     @State private var range: BrewLatestRange = .all
     @State private var confirmInstall: BrewCatalogEntry?
+    @State private var confirmGitDownload = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,6 +54,11 @@ struct BrewLatestView: View {
             _ = await (catalog, popularity)
             // 目录缓存未过期时也检查一次 brew 自己的更新记录。
             brew.refreshLocalUpdateIndex()
+
+            // 已有本地 tap 或浅克隆时直接更新，不需要用户再次确认下载。
+            if !BrewGitHistoryService.needsDownload {
+                await brew.readGitHistory()
+            }
         }
         .confirmationDialog(
             L.t("安装 %@？", confirmInstall?.name ?? ""),
@@ -71,6 +77,19 @@ struct BrewLatestView: View {
             Button(L.t("取消"), role: .cancel) { confirmInstall = nil }
         } message: {
             Text(L.t("会执行 %@。已安装的包不受影响。", confirmInstall?.installCommand ?? ""))
+        }
+        .confirmationDialog(
+            L.t("读取 Git 历史？"),
+            isPresented: $confirmGitDownload,
+            titleVisibility: .visible
+        ) {
+            Button(L.t("下载并读取")) {
+                confirmGitDownload = false
+                Task { await brew.readGitHistory() }
+            }
+            Button(L.t("取消"), role: .cancel) { confirmGitDownload = false }
+        } message: {
+            Text(L.t("没有找到本地 Homebrew tap。首次需要下载约 80 MB 的仓库历史，之后只做增量更新。"))
         }
     }
 
@@ -93,23 +112,61 @@ struct BrewLatestView: View {
 
     private var filterBar: some View {
         HStack(spacing: 10) {
-            Picker("类型", selection: $kindFilter) {
-                Text(L.t("全部")).tag(BrewPackageKind?.none)
-                ForEach(BrewPackageKind.allCases) { kind in
-                    Text(kind.title).tag(Optional(kind))
+            HStack(spacing: 5) {
+                Text(L.t("类型"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Picker("类型", selection: $kindFilter) {
+                    Text(L.t("全部")).tag(BrewPackageKind?.none)
+                    ForEach(BrewPackageKind.allCases) { kind in
+                        Text(kind.title).tag(Optional(kind))
+                    }
                 }
+                .labelsHidden()
+                .frame(width: 90)
             }
-            .labelsHidden()
-            .frame(width: 100)
 
-            Picker("时间", selection: $range) {
-                ForEach(BrewLatestRange.allCases) { range in
-                    Text(range.title).tag(range)
+            HStack(spacing: 5) {
+                Text(L.t("时间"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Picker("时间", selection: $range) {
+                    ForEach(BrewLatestRange.allCases) { range in
+                        Text(range.title).tag(range)
+                    }
                 }
+                .labelsHidden()
+                .frame(width: 100)
+                .help(Text(L.t("按首次收录时间筛选")))
             }
-            .labelsHidden()
-            .frame(width: 110)
-            .help(Text(L.t("按首次收录时间筛选")))
+
+            if brew.isReadingGitHistory {
+                ProgressView().controlSize(.small)
+                Text(L.t("正在读取 Git 历史…"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            } else {
+                Button {
+                    if BrewGitHistoryService.needsDownload {
+                        confirmGitDownload = true
+                    } else {
+                        Task { await brew.readGitHistory() }
+                    }
+                } label: {
+                    Label(L.t("读取 Git 历史"), systemImage: "clock.arrow.circlepath")
+                }
+                .buttonStyle(.borderless)
+                .controlSize(.small)
+                .help(Text(L.t("从本地 Homebrew Git 仓库读取最近 30 天的上架记录。没有本地 tap 时首次需要下载约 80 MB。")))
+            }
+
+            if brew.gitHistoryError != nil {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .help(Text(brew.gitHistoryError ?? ""))
+            }
 
             Text(L.t("日期为首次出现在目录中的时间"))
                 .font(.caption)
@@ -235,7 +292,7 @@ struct BrewLatestView: View {
                         .foregroundStyle(.tertiary)
                 }
             }
-            .width(min: 80, ideal: 105, max: 140)
+            .width(min: 100, ideal: 125, max: 160)
 
             TableColumn("版本") { entry in
                 Text(entry.latestVersion ?? "—")

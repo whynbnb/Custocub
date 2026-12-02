@@ -52,10 +52,11 @@ The Homebrew screen has seven sections: **Packages**, **Explore**, **Latest Addi
 ### Latest Additions
 
 - Lists packages that were not present the last time Custocub read the Homebrew catalog.
-- Homebrew does not publish a creation date. Custocub compares each catalog update with a local index instead of querying GitHub or another service, so checking for new packages adds no extra network request.
+- Homebrew does not publish a creation date. Custocub compares each catalog update with a local index instead of querying GitHub search or another service, so the local index adds no extra network request.
 - Custocub also reads Homebrew's own local `formula_names.before.txt` / `cask_names.before.txt` diff. Packages from the most recent `brew update` are included even when Custocub first ran afterwards. These files are read directly and do not run `brew`.
-- The first catalog load establishes a baseline; later additions are recorded whenever the catalog updates. The date is the Homebrew update time or the first time Custocub saw the package, not an official upstream date.
-- Filter by **All**, **Last 7 days**, or **Last 30 days**. The ranges use the local first-seen dates, so a fresh install starts with the most recent Homebrew update and fills in as the app keeps running.
+- For **Last 7 days** and **Last 30 days**, Custocub can read local Homebrew tap Git history. If the taps are missing, it creates a blob-less shallow clone under `~/Library/Caches/Custocub/BrewHistory` (about 80 MB on the first read) and queries added files with `git log`. The first read asks for confirmation; later reads update incrementally.
+- The first catalog load establishes a baseline; later additions are recorded whenever the catalog updates. Git dates are commit or merge dates; other entries use the Homebrew update time or the first time Custocub saw the package. None of these are official upstream dates.
+- Filter by **All**, **Last 7 days**, or **Last 30 days**. The ranges use the recorded dates, so a fresh install starts with the most recent Homebrew update and fills in as the app keeps running.
 - The catalog cache refreshes at most once a day. Use **Refresh Catalog** to check immediately.
 - The index lives next to the catalog cache and does not touch installed packages or saved snapshots.
 

@@ -50,6 +50,13 @@ Custocub 把自己的数据放在 `~/Library/Application Support/Custocub`。应
 - 下载量 1 小时后过期。
 - 有缓存时，浏览探索不会产生网络请求。
 
+**Homebrew Git 历史**（`~/Library/Caches/Custocub/BrewHistory`）
+
+- 在读取 7 天或 30 天最新上架范围时按需创建。
+- 有本地 Homebrew tap 时直接使用；否则维护 blobless 浅克隆。
+- 首次读取约 80 MB；之后只做增量更新。
+- 可以随时删除。删除后下次读取 Git 历史时会重新下载。
+
 ## 性能说明
 
 - **原生表格**：应用列表使用 SwiftUI `Table` / `NSTableView` 虚拟化、系统滚动条、可拖动列宽和系统选择行为。
