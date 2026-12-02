@@ -100,6 +100,11 @@ struct BrewCatalogEntry: Identifiable, Codable, Hashable, Sendable {
 
     var id: String { "\(kind.rawValue):\(name)" }
 
+    /// 与已安装清单匹配的键：类型 + 小写包名。
+    ///
+    /// 目录与已安装清单的包名大小写可能不同，统一转成小写后比较。
+    var installedKey: String { "\(kind.rawValue):\(name.lowercased())" }
+
     /// 列表显示名：Cask 优先使用产品名，例如 `firefox` -> `Mozilla Firefox`。
     var title: String {
         if let displayName, !displayName.isEmpty { return displayName }
@@ -485,19 +490,29 @@ struct BrewCatalogQuery: Sendable, Equatable {
     var sort: BrewCatalogSort = .popularity
     var limit: BrewCatalogLimit = .hundred
     var showsDeprecated = true
+    /// 是否显示已安装的包。默认开启，取消后只看尚未安装的包。
+    var showsInstalled = true
 
     /// 应用筛选并排序。
     ///
     /// 按下载量排序时截断到 `limit`；输入搜索关键词时总是返回全部匹配项，
     /// 因为用户明确在找某个包，不该被条数限制挡住。
-    func apply(to entries: [BrewCatalogEntry], popularity: BrewPopularitySnapshot?) -> [BrewCatalogEntry] {
+    func apply(
+        to entries: [BrewCatalogEntry],
+        popularity: BrewPopularitySnapshot?,
+        installedKeys: Set<String> = []
+    ) -> [BrewCatalogEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let lowercasedQuery = query.lowercased()
 
         let filtered = entries.filter { entry in
             let matchesKind = kind == nil || entry.kind == kind
             let matchesDeprecated = showsDeprecated || !entry.isDeprecatedOrDisabled
-            return matchesKind && matchesDeprecated && entry.matches(lowercasedQuery: lowercasedQuery)
+            let matchesInstalled = showsInstalled || !installedKeys.contains(entry.installedKey)
+            return matchesKind
+                && matchesDeprecated
+                && matchesInstalled
+                && entry.matches(lowercasedQuery: lowercasedQuery)
         }
 
         switch sort {
@@ -588,6 +603,7 @@ struct BrewCatalogQuery: Sendable, Equatable {
     var isActive: Bool {
         kind != nil
             || !showsDeprecated
+            || !showsInstalled
             || sort != .popularity
             || limit != .hundred
             || !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

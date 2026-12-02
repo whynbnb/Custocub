@@ -162,6 +162,12 @@ struct BrewExploreView: View {
                 .labelsHidden()
                 .frame(width: 96)
 
+                Toggle(L.t("已安装"), isOn: $brew.exploreShowsInstalled)
+                    .toggleStyle(.checkbox)
+                    .controlSize(.small)
+                    .help(Text(L.t("显示已安装的包。取消勾选后只看还没安装的包。")))
+                    .fixedSize()
+
                 Toggle(L.t("已弃用"), isOn: $brew.exploreShowsDeprecated)
                     .toggleStyle(.checkbox)
                     .controlSize(.small)

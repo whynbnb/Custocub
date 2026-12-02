@@ -140,6 +140,8 @@ final class BrewStore: ObservableObject {
     @Published var exploreRange: BrewAnalyticsRange = .month
     @Published var exploreSort: BrewCatalogSort = .popularity
     @Published var exploreLimit: BrewCatalogLimit = .hundred
+    /// 探索列表是否显示已安装的包。默认开启。
+    @Published var exploreShowsInstalled = true
     /// 是否显示已弃用（deprecated / disabled）的包。
     @Published var exploreShowsDeprecated = true
     /// 探索列表中选中的包。
@@ -463,24 +465,38 @@ final class BrewStore: ObservableObject {
     var filteredCatalog: [BrewCatalogEntry] {
         let query = catalogQuery
         let revision = catalogRevision
+        let installedRevision = inventoryRevision
         let stamp = popularity?.fetchedAt
 
         if let cached = exploreResultsCache,
            cached.query == query,
            cached.revision == revision,
+           cached.installedRevision == installedRevision,
            cached.stamp == stamp {
             return cached.result
         }
 
-        let result = query.apply(to: catalog, popularity: popularity)
-        exploreResultsCache = (query, revision, stamp, result)
+        let result = query.apply(
+            to: catalog,
+            popularity: popularity,
+            installedKeys: installedCatalogKeys
+        )
+        exploreResultsCache = (query, revision, installedRevision, stamp, result)
         return result
     }
 
     /// 缓存筛选结果：一次 body 求值里 `filteredCatalog` 会被读取多次。
-    private var exploreResultsCache: (query: BrewCatalogQuery, revision: Int, stamp: Date?, result: [BrewCatalogEntry])?
+    private var exploreResultsCache: (
+        query: BrewCatalogQuery,
+        revision: Int,
+        installedRevision: Int,
+        stamp: Date?,
+        result: [BrewCatalogEntry]
+    )?
     /// 目录每次重新载入时递增，用于让筛选缓存失效。
     private var catalogRevision = 0
+    /// 已安装清单每次变化时递增，用于让探索结果与已安装状态同步。
+    private var inventoryRevision = 0
 
     /// 当前的探索筛选条件，供界面与测试共用。
     var catalogQuery: BrewCatalogQuery {
@@ -490,7 +506,8 @@ final class BrewStore: ObservableObject {
             range: exploreRange,
             sort: exploreSort,
             limit: exploreLimit,
-            showsDeprecated: exploreShowsDeprecated
+            showsDeprecated: exploreShowsDeprecated,
+            showsInstalled: exploreShowsInstalled
         )
     }
 
@@ -498,8 +515,20 @@ final class BrewStore: ObservableObject {
     var catalogFormulaCount: Int { catalog.count { $0.kind == .formula } }
     var catalogCaskCount: Int { catalog.count { $0.kind == .cask } }
 
+    /// 已安装包的匹配键集合，供探索过滤与行内状态判断复用。
+    private var installedCatalogKeys: Set<String> {
+        if let cached = installedKeysCache, cached.revision == inventoryRevision {
+            return cached.keys
+        }
+        let keys = Set(packages.map { "\($0.kind.rawValue):\($0.name.lowercased())" })
+        installedKeysCache = (inventoryRevision, keys)
+        return keys
+    }
+
+    private var installedKeysCache: (revision: Int, keys: Set<String>)?
+
     func isInstalled(_ entry: BrewCatalogEntry) -> Bool {
-        packages.contains { $0.kind == entry.kind && $0.name.caseInsensitiveCompare(entry.name) == .orderedSame }
+        installedCatalogKeys.contains(entry.installedKey)
     }
 
     /// 已安装的版本。探索列表里显示出来，方便对比最新版本。
@@ -530,6 +559,7 @@ final class BrewStore: ObservableObject {
         exploreSort = .popularity
         exploreLimit = .hundred
         exploreShowsDeprecated = true
+        exploreShowsInstalled = true
     }
 
     /// 读取 Homebrew 全量目录。
@@ -686,6 +716,7 @@ final class BrewStore: ObservableObject {
 
         if let loaded = await BrewService.loadInventory() {
             inventory = loaded
+            inventoryRevision &+= 1
             lastLoadedAt = Date()
             hasLoaded = true
             let validIDs = Set(loaded.all.map(\.id))
@@ -807,6 +838,7 @@ final class BrewStore: ObservableObject {
         runningProcess?.cancel()
         runningProcess = nil
         inventory = nil
+        inventoryRevision &+= 1
         hasLoaded = false
         hasAttemptedLoad = false
         lastLoadedAt = nil

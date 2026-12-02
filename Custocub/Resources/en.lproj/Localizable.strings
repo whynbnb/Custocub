@@ -102,6 +102,7 @@
 "已卸载的软件" = "Uninstalled Apps";
 "已安装" = "Installed";
 "已安装应用" = "Installed Apps";
+"显示已安装的包。取消勾选后只看还没安装的包。" = "Show installed packages. Uncheck to browse only packages you have not installed yet.";
 "已导入 %d 个快照" = "Imported %d snapshots";
 "已导出快照 · %@" = "Snapshot exported · %@";
 "已找到 %d 个应用" = "Found %d apps";
