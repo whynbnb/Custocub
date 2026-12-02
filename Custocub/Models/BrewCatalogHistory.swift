@@ -51,6 +51,45 @@ struct BrewCatalogHistory: Codable, Equatable, Sendable {
         known.formUnion(currentIDs)
         return true
     }
+
+    /// 合并 Homebrew 本地更新记录里的新增包。
+    ///
+    /// 这些条目可能已经通过目录对比记录过，因此按 ID 去重；
+    /// 时间取更早的一个，因为本地更新文件的时间通常更接近实际上架时间。
+    @discardableResult
+    mutating func merge(additions incoming: [BrewCatalogAddition]) -> Bool {
+        guard !incoming.isEmpty else { return false }
+
+        var index = Dictionary(
+            additions.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        var changed = false
+
+        for addition in incoming {
+            known.insert(addition.id)
+            if let existing = index[addition.id] {
+                if addition.firstSeen < existing.firstSeen {
+                    let updated = BrewCatalogAddition(
+                        kind: existing.kind,
+                        name: existing.name,
+                        firstSeen: addition.firstSeen
+                    )
+                    index[addition.id] = updated
+                    if let position = additions.firstIndex(where: { $0.id == addition.id }) {
+                        additions[position] = updated
+                    }
+                    changed = true
+                }
+            } else {
+                additions.append(addition)
+                index[addition.id] = addition
+                changed = true
+            }
+        }
+
+        return changed
+    }
 }
 
 /// 读写目录历史文件。
@@ -105,5 +144,86 @@ enum BrewCatalogHistoryStore {
         var updated = history
         let changed = updated.record(entries: entries, at: date)
         return (updated, changed)
+    }
+}
+
+/// 读取 Homebrew 本地 API 缓存里的更新记录。
+///
+/// API 模式下，`brew update` 会把上一份包名列表保存为
+/// `formula_names.before.txt` / `cask_names.before.txt`，当前列表保存为
+/// `formula_names.txt` / `cask_names.txt`。两者的差集就是最近一次更新新增的包。
+/// 这里直接读取这些本地文件，不联网，也不启动 `brew`。
+enum BrewLocalUpdateIndex {
+    static func latestAdditions() -> [BrewCatalogAddition] {
+        guard let directory = cacheDirectory else { return [] }
+        return diff(
+            kind: .formula,
+            namesFile: "formula_names.txt",
+            beforeFile: "formula_names.before.txt",
+            in: directory
+        ) + diff(
+            kind: .cask,
+            namesFile: "cask_names.txt",
+            beforeFile: "cask_names.before.txt",
+            in: directory
+        )
+    }
+
+    private static var cacheDirectory: URL? {
+        let fileManager = FileManager.default
+
+        if let custom = ProcessInfo.processInfo.environment["HOMEBREW_CACHE"],
+           !custom.isEmpty {
+            let url = URL(fileURLWithPath: custom, isDirectory: true)
+                .appendingPathComponent("api", isDirectory: true)
+            if fileManager.fileExists(atPath: url.path) {
+                return url
+            }
+        }
+
+        guard let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first else {
+            return nil
+        }
+        let url = caches
+            .appendingPathComponent("Homebrew", isDirectory: true)
+            .appendingPathComponent("api", isDirectory: true)
+        return fileManager.fileExists(atPath: url.path) ? url : nil
+    }
+
+    private static func diff(
+        kind: BrewPackageKind,
+        namesFile: String,
+        beforeFile: String,
+        in directory: URL
+    ) -> [BrewCatalogAddition] {
+        let currentURL = directory.appendingPathComponent(namesFile)
+        let beforeURL = directory.appendingPathComponent(beforeFile)
+
+        guard let current = readNames(currentURL),
+              let before = readNames(beforeURL) else {
+            return []
+        }
+
+        let added = current.subtracting(before)
+        guard !added.isEmpty else { return [] }
+
+        let date = modificationDate(currentURL) ?? Date()
+        return added.sorted().map {
+            BrewCatalogAddition(kind: kind, name: $0, firstSeen: date)
+        }
+    }
+
+    private static func readNames(_ url: URL) -> Set<String>? {
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        let names = text
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            // 第三方 tap 的 full name（形如 user/tap/name）不在主目录里。
+            .filter { !$0.isEmpty && !$0.contains("/") }
+        return Set(names)
+    }
+
+    private static func modificationDate(_ url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 }

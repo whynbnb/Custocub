@@ -53,7 +53,8 @@ The Homebrew screen has seven sections: **Packages**, **Explore**, **Latest Addi
 
 - Lists packages that were not present the last time Custocub read the Homebrew catalog.
 - Homebrew does not publish a creation date. Custocub compares each catalog update with a local index instead of querying GitHub or another service, so checking for new packages adds no extra network request.
-- The first catalog load only establishes a baseline. After that, new packages appear here on the next catalog update. The date shown is when the package first appeared in Custocub's catalog, not an official upstream date.
+- Custocub also reads Homebrew's own local `formula_names.before.txt` / `cask_names.before.txt` diff. Packages from the most recent `brew update` are included even when Custocub first ran afterwards. These files are read directly and do not run `brew`.
+- The first catalog load establishes a baseline; later additions are recorded whenever the catalog updates. The date is the Homebrew update time or the first time Custocub saw the package, not an official upstream date.
 - The catalog cache refreshes at most once a day. Use **Refresh Catalog** to check immediately.
 - The index lives next to the catalog cache and does not touch installed packages or saved snapshots.
 

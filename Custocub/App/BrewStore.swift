@@ -457,16 +457,36 @@ final class BrewStore: ObservableObject {
         newCatalogFirstSeen[entry.id]
     }
 
+    /// 读取 Homebrew 本地更新记录，把最近一次 `brew update` 新增的包补进历史。
+    ///
+    /// 目录缓存可能还没过期，因此打开「最新上架」时单独调用一次，
+    /// 不需要为了发现新包强制下载整个目录。
+    func refreshLocalUpdateIndex() {
+        guard var history = catalogHistory else { return }
+
+        guard history.merge(additions: BrewLocalUpdateIndex.latestAdditions()) else { return }
+        catalogHistory = history
+        BrewCatalogHistoryStore.save(history)
+        rebuildNewCatalogEntries()
+    }
+
     /// 用最新目录更新本地历史，并刷新「最新上架」列表。
     private func updateCatalogHistory(with entries: [BrewCatalogEntry], at date: Date) {
         // 空目录不建立基线，避免读取失败后把全部包误判为新增。
         guard !entries.isEmpty else { return }
 
-        let (history, changed) = BrewCatalogHistoryStore.updating(
+        var (history, changed) = BrewCatalogHistoryStore.updating(
             catalogHistory,
             entries: entries,
             at: date
         )
+
+        // Homebrew 自己的 update 记录能补齐最近一次 brew update 新增的包，
+        // 即使本应用是在那次更新之后才第一次建立目录基线。
+        if history.merge(additions: BrewLocalUpdateIndex.latestAdditions()) {
+            changed = true
+        }
+
         if catalogHistory == nil || changed {
             catalogHistory = history
             newCatalogStartedAt = history.startedAt

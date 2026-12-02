@@ -22,6 +22,7 @@ struct BrewLatestView: View {
                     systemImage: "sparkles",
                     description: Text(L.t("开启 Homebrew 功能后才能浏览新上架的包。"))
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if brew.newCatalogEntries.isEmpty {
                 if brew.isLoadingCatalog || !brew.hasAttemptedCatalogLoad {
                     loadingView
@@ -29,11 +30,13 @@ struct BrewLatestView: View {
                     emptyState
                 }
             } else if filteredEntries.isEmpty {
+                // 空状态必须自己占满剩余空间，否则外层 VStack 会把筛选栏一起居中。
                 ContentUnavailableView(
                     L.t("没有符合条件的包"),
                     systemImage: "sparkles",
                     description: Text(L.t("请调整筛选条件。"))
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 table
             }
@@ -45,6 +48,8 @@ struct BrewLatestView: View {
             async let catalog: Void = brew.loadCatalog()
             async let popularity: Void = brew.loadPopularity()
             _ = await (catalog, popularity)
+            // 目录缓存未过期时也检查一次 brew 自己的更新记录。
+            brew.refreshLocalUpdateIndex()
         }
         .confirmationDialog(
             L.t("安装 %@？", confirmInstall?.name ?? ""),
