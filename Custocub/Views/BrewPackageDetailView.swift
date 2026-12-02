@@ -59,7 +59,9 @@ struct BrewPackageDetailView: View {
                     if package.hasVersionDifference {
                         DetailRow(label: "最新版本", value: package.latestVersionText)
                     }
-                    DetailRow(label: "Tap", value: package.tap ?? L.t("未知"), monospaced: true, singleLine: true)
+                    if package.isThirdPartyTap {
+                        DetailRow(label: "Tap", value: package.tap ?? L.t("未知"), monospaced: true, singleLine: true)
+                    }
                     DetailRow(label: "安装时间", value: package.installedAtText)
                 }
 
@@ -68,25 +70,6 @@ struct BrewPackageDetailView: View {
                         Text(summary)
                             .font(.callout)
                             .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                SectionCard(title: "状态") {
-                    HStack(spacing: 8) {
-                        BrewStateBadge(
-                            text: package.isOutdated ? L.t("可更新") : L.t("已是最新"),
-                            color: package.isOutdated ? .red : .green
-                        )
-                        if package.isPinned {
-                            BrewStateBadge(text: L.t("已固定"), color: .blue)
-                        }
-                        if package.isDependency {
-                            BrewStateBadge(text: L.t("作为依赖安装"), color: .purple)
-                        }
-                        if package.isAutoUpdating {
-                            BrewStateBadge(text: L.t("自动更新"), color: .secondary)
-                        }
-                        Spacer()
                     }
                 }
 
@@ -175,18 +158,35 @@ struct BrewPackageDetailView: View {
 
     /// 产品名和包名不同时把包名附在标题后面，避免多占一行。
     private func headerTitle(_ title: String, name: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
-                .font(.title2.weight(.semibold))
-                .lineLimit(2)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                titleText(title)
+                if name != title {
+                    nameText(name)
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
 
-            if name != title {
-                Text(name)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            VStack(alignment: .leading, spacing: 3) {
+                titleText(title)
+                if name != title {
+                    nameText(name)
+                }
             }
         }
+    }
+
+    private func titleText(_ title: String) -> some View {
+        Text(title)
+            .font(.title2.weight(.semibold))
+            .lineLimit(2)
+    }
+
+    private func nameText(_ name: String) -> some View {
+        Text(name)
+            .font(.caption.monospaced())
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
     }
 
     private func header(_ package: BrewPackage) -> some View {

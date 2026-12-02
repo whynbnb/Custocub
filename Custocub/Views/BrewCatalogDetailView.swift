@@ -41,15 +41,18 @@ struct BrewCatalogDetailView: View {
                     if let distributionFormat = entry.distributionFormat {
                         DetailRow(label: "分发格式", value: distributionFormat.title)
                     }
-                    if let installed = brew.installedVersion(for: entry) {
-                        DetailRow(label: "已安装版本", value: installed)
-                        if installed != entry.latestVersion {
-                            DetailRow(label: "最新版本", value: entry.latestVersion ?? L.t("未知"))
+                    if let installed = brew.installedPackage(for: entry) {
+                        DetailRow(label: "已安装版本", value: installed.installedVersionText)
+                        if installed.hasVersionDifference {
+                            DetailRow(label: "最新版本", value: installed.latestVersionText)
                         }
+                        DetailRow(label: "安装时间", value: installed.installedAtText)
                     } else {
                         DetailRow(label: "最新版本", value: entry.latestVersion ?? L.t("未知"))
                     }
-                    DetailRow(label: "Tap", value: entry.tapText, monospaced: true, singleLine: true)
+                    if entry.isThirdPartyTap {
+                        DetailRow(label: "Tap", value: entry.tapText, monospaced: true, singleLine: true)
+                    }
                     if let license = entry.license, !license.isEmpty {
                         DetailRow(label: "许可证", value: license)
                     }
@@ -135,18 +138,35 @@ struct BrewCatalogDetailView: View {
 
     /// 产品名和包名不同时把包名附在标题后面，避免多占一行。
     private func headerTitle(_ title: String, name: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
-                .font(.title2.weight(.semibold))
-                .lineLimit(2)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                titleText(title)
+                if name != title {
+                    nameText(name)
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
 
-            if name != title {
-                Text(name)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            VStack(alignment: .leading, spacing: 3) {
+                titleText(title)
+                if name != title {
+                    nameText(name)
+                }
             }
         }
+    }
+
+    private func titleText(_ title: String) -> some View {
+        Text(title)
+            .font(.title2.weight(.semibold))
+            .lineLimit(2)
+    }
+
+    private func nameText(_ name: String) -> some View {
+        Text(name)
+            .font(.caption.monospaced())
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
     }
 
     /// 主操作和快捷按钮。面板较窄时自动收成图标，避免文字被截断。

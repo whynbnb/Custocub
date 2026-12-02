@@ -700,11 +700,16 @@ final class BrewStore: ObservableObject {
         installedCatalogKeys.contains(entry.installedKey)
     }
 
-    /// 已安装的版本。探索列表里显示出来，方便对比最新版本。
-    func installedVersion(for entry: BrewCatalogEntry) -> String? {
+    /// 目录条目对应的已安装包。用于在探索详情里补齐安装版本和时间。
+    func installedPackage(for entry: BrewCatalogEntry) -> BrewPackage? {
         packages.first {
             $0.kind == entry.kind && $0.name.caseInsensitiveCompare(entry.name) == .orderedSame
-        }?.installedVersion
+        }
+    }
+
+    /// 已安装的版本。探索列表里显示出来，方便对比最新版本。
+    func installedVersion(for entry: BrewCatalogEntry) -> String? {
+        installedPackage(for: entry)?.installedVersion
     }
 
     var selectedCatalogEntry: BrewCatalogEntry? {
