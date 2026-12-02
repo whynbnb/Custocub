@@ -223,20 +223,14 @@ struct ContentView: View {
 
     /// Homebrew 的列表与详情。详情宽度可拖动并单独记忆。
     private var brewDetailSplit: some View {
-        VStack(spacing: 0) {
-            // Header 放在分栏外面，横向铺满列表和详情，分隔线从 header 下方开始。
-            HomebrewHeader()
-            Divider()
-
-            ResizableDetailSplit(
-                initialWidth: BrewDetailPaneWidth.load(),
-                clamp: BrewDetailPaneWidth.clamp,
-                save: BrewDetailPaneWidth.save
-            ) {
-                HomebrewView(showsHeader: false)
-            } detail: {
-                detailColumn
-            }
+        ResizableDetailSplit(
+            initialWidth: BrewDetailPaneWidth.load(),
+            clamp: BrewDetailPaneWidth.clamp,
+            save: BrewDetailPaneWidth.save
+        ) {
+            content
+        } detail: {
+            detailColumn
         }
     }
 
@@ -446,6 +440,7 @@ private struct ResizableDetailSplit<Content: View, Detail: View>: View {
                     // 避免内容盖住左侧分隔条、抢走拖动和悬停的命中区域。
                     .frame(width: detailWidth, alignment: .leading)
                     .frame(maxHeight: .infinity, alignment: .leading)
+                    .background(Color(nsColor: .windowBackgroundColor))
                     .clipped()
             }
             .overlay(alignment: .topLeading) {
@@ -483,6 +478,7 @@ private struct ResizableDetailSplit<Content: View, Detail: View>: View {
         }
         .frame(width: 12)
         .frame(maxHeight: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
         .contentShape(Rectangle())
         .onHover { hovering in
             isHoveringDivider = hovering
