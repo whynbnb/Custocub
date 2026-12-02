@@ -135,6 +135,7 @@ struct BrewPackageDetailView: View {
             }
             .padding(18)
         }
+        .hidesTopScrollEdgeEffect()
     }
 
     /// 产品名和包名不同时把包名附在标题后面，避免多占一行。

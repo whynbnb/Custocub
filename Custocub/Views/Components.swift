@@ -232,6 +232,18 @@ struct DetailRow: View {
     }
 }
 
+extension View {
+    /// macOS 26 会在滚动内容上方自动叠一层玻璃背景；详情页不需要这条色带。
+    @ViewBuilder
+    func hidesTopScrollEdgeEffect() -> some View {
+        if #available(macOS 26.0, *) {
+            scrollEdgeEffectHidden(true, for: .top)
+        } else {
+            self
+        }
+    }
+}
+
 /// 徽章悬浮提示：分类 + 完整值，与详情行保持同一套说法。
 func brewBadgeHelp(_ category: String, _ value: String) -> Text {
     Text(L.t("%@：%@", L.t(category), value))

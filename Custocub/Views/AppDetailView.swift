@@ -234,6 +234,7 @@ struct AppDetailView: View {
             }
             .padding(18)
         }
+        .hidesTopScrollEdgeEffect()
     }
 
     private func header(app: AppRecord, context: SelectedAppContext, isInstalled: Bool) -> some View {
