@@ -9,6 +9,7 @@ struct BrewLatestView: View {
     @EnvironmentObject private var brew: BrewStore
 
     @State private var kindFilter: BrewPackageKind?
+    @State private var range: BrewLatestRange = .all
     @State private var confirmInstall: BrewCatalogEntry?
 
     var body: some View {
@@ -34,7 +35,9 @@ struct BrewLatestView: View {
                 ContentUnavailableView(
                     L.t("没有符合条件的包"),
                     systemImage: "sparkles",
-                    description: Text(L.t("请调整筛选条件。"))
+                    description: Text(
+                        range == .all ? L.t("请调整筛选条件。") : L.t("这段时间没有新上架的包。")
+                    )
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -72,8 +75,18 @@ struct BrewLatestView: View {
     }
 
     private var filteredEntries: [BrewCatalogEntry] {
-        guard let kind = kindFilter else { return brew.newCatalogEntries }
-        return brew.newCatalogEntries.filter { $0.kind == kind }
+        let cutoff = range.days.flatMap {
+            Calendar.current.date(byAdding: .day, value: -$0, to: Date())
+        }
+
+        return brew.newCatalogEntries.filter { entry in
+            if let kindFilter, entry.kind != kindFilter {
+                return false
+            }
+            guard let cutoff else { return true }
+            guard let firstSeen = brew.firstSeenDate(for: entry) else { return false }
+            return firstSeen >= cutoff
+        }
     }
 
     // MARK: - 顶部筛选
@@ -88,6 +101,15 @@ struct BrewLatestView: View {
             }
             .labelsHidden()
             .frame(width: 100)
+
+            Picker("时间", selection: $range) {
+                ForEach(BrewLatestRange.allCases) { range in
+                    Text(range.title).tag(range)
+                }
+            }
+            .labelsHidden()
+            .frame(width: 110)
+            .help(Text(L.t("按首次收录时间筛选")))
 
             Text(L.t("日期为首次出现在目录中的时间"))
                 .font(.caption)
@@ -287,6 +309,30 @@ struct BrewLatestView: View {
             }
         } else {
             Text(L.t("未选择包"))
+        }
+    }
+}
+
+private enum BrewLatestRange: String, CaseIterable, Identifiable {
+    case all
+    case week
+    case month
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: L.t("全部")
+        case .week: L.t("最近 7 天")
+        case .month: L.t("最近 30 天")
+        }
+    }
+
+    var days: Int? {
+        switch self {
+        case .all: nil
+        case .week: 7
+        case .month: 30
         }
     }
 }
