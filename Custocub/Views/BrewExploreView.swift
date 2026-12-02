@@ -223,6 +223,13 @@ struct BrewExploreView: View {
                     .monospacedDigit()
                     .fixedSize()
 
+                if brew.exploreKindFilter == nil {
+                    Image(systemName: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .help(Text(L.t("选择「全部」时，下载量、排名和占比按 Formula 与 Cask 合并计算；单类型筛选时使用该类型自己的统计。")))
+                }
+
                 if brew.popularity == nil && brew.hasAttemptedPopularityLoad && !brew.isLoadingPopularity {
                     Label(L.t("下载量统计不可用"), systemImage: "exclamationmark.triangle")
                         .font(.caption)
@@ -311,7 +318,7 @@ struct BrewExploreView: View {
         BrewCatalogTable(
             entries: brew.filteredCatalog,
             selection: $brew.selectedCatalogEntryID,
-            rankingProvider: { brew.ranking(for: $0) },
+            rankingProvider: { brew.catalogRanking(for: $0) },
             isInstalledProvider: { brew.isInstalled($0) },
             canInstall: !brew.isRunningCommand,
             onInstall: { confirmInstall = $0 }
@@ -376,15 +383,15 @@ struct BrewExploreView: View {
 private struct BrewCatalogTable: View {
     let entries: [BrewCatalogEntry]
     @Binding var selection: String?
-    let rankingProvider: (BrewPackageKind) -> BrewPopularityRanking?
+    let rankingProvider: (BrewCatalogEntry) -> BrewCatalogRanking?
     let isInstalledProvider: (BrewCatalogEntry) -> Bool
     let canInstall: Bool
     let onInstall: (BrewCatalogEntry) -> Void
 
     var body: some View {
-        Table(entries, selection: $selection) {
+        Table(of: BrewCatalogEntry.self, selection: $selection) {
             TableColumn("排名") { entry in
-                let rank = rankingProvider(entry.kind)?.rank(for: entry)
+                let rank = rankingProvider(entry)?.rank
                 Text(rank.map { "#\($0)" } ?? "—")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -439,17 +446,17 @@ private struct BrewCatalogTable: View {
             .width(min: 70, ideal: 82, max: 110)
 
             TableColumn("下载量") { entry in
-                let ranking = rankingProvider(entry.kind)
-                Text(ranking?.countText(for: entry) ?? "—")
+                let ranking = rankingProvider(entry)
+                Text(ranking?.countText ?? "—")
                     .monospacedDigit()
-                    .foregroundStyle(ranking?.count(for: entry) ?? 0 > 0 ? .primary : .tertiary)
+                    .foregroundStyle(ranking?.count ?? 0 > 0 ? .primary : .tertiary)
                     .lineLimit(1)
             }
             .width(min: 90, ideal: 110, max: 150)
 
             TableColumn("占比") { entry in
-                let ranking = rankingProvider(entry.kind)
-                Text(ranking?.percentText(for: entry) ?? "—")
+                let ranking = rankingProvider(entry)
+                Text(ranking?.percentText ?? "—")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -481,6 +488,10 @@ private struct BrewCatalogTable: View {
                 }
             }
             .width(min: 58, ideal: 68, max: 88)
+        } rows: {
+            ForEach(entries) { entry in
+                TableRow(entry)
+            }
         }
     }
 }

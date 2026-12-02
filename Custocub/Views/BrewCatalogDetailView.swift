@@ -8,7 +8,7 @@ import SwiftUI
 struct BrewCatalogDetailView: View {
     @EnvironmentObject private var brew: BrewStore
     let entry: BrewCatalogEntry?
-    let ranking: BrewPopularityRanking?
+    let ranking: BrewCatalogRanking?
 
     var body: some View {
         Group {
@@ -113,10 +113,10 @@ struct BrewCatalogDetailView: View {
 
                 SectionCard(title: "下载量") {
                     if let ranking {
-                        DetailRow(label: "统计范围", value: ranking.dateRangeText ?? brew.exploreRange.title)
-                        DetailRow(label: "下载量", value: ranking.countText(for: entry))
-                        DetailRow(label: "占比", value: ranking.percentText(for: entry))
-                        if let rank = ranking.rank(for: entry) {
+                        DetailRow(label: "统计范围", value: ranking.rangeText ?? brew.exploreRange.title)
+                        DetailRow(label: "下载量", value: ranking.countText)
+                        DetailRow(label: "占比", value: ranking.percentText)
+                        if let rank = ranking.rank {
                             DetailRow(label: "排名", value: "#\(rank)")
                         }
                     } else {

@@ -43,7 +43,7 @@ The Homebrew screen has six sections: **Packages**, **Explore**, **Upgrade**, **
 - By default it shows the most downloaded packages in the last 30 days. Switch the range between 30, 90, and 365 days, and the list size between 50, 100, 200, 500, or all.
 - Search covers names, display names, aliases, descriptions, taps, and versions. While searching, every match is shown regardless of the list limit.
 - Sort by downloads or name; filter by Formula/Cask; optionally hide deprecated or disabled packages.
-- The `#rank` column shows the package's position in its own category, and the share column shows its percentage of downloads in the selected range.
+- In the **All** view, Formula and Cask share one list and the `#rank` column is a continuous combined ranking; the share column uses the combined downloads of both. Selecting one type switches rank and share to that type's own statistics.
 - Installed packages are badged, and their installed version appears in the detail panel.
 - Every row has an Install button; the detail panel also installs. If nothing matches, the empty state offers to run `brew install` with the typed name.
 - The header's outdated count is clickable and jumps to **Upgrade**.

@@ -287,7 +287,7 @@ struct ContentView: View {
             if brew.section == .explore {
                 BrewCatalogDetailView(
                     entry: brew.selectedCatalogEntry,
-                    ranking: brew.selectedCatalogEntry.flatMap { brew.ranking(for: $0.kind) }
+                    ranking: brew.selectedCatalogEntry.flatMap { brew.catalogRanking(for: $0) }
                 )
             } else {
                 BrewPackageDetailView(package: brew.selectedPackage)

@@ -633,6 +633,7 @@
 "开启 Homebrew 功能后才能浏览和安装仓库中的包。" = "Turn on Homebrew features to browse and install packages from the repository.";
 "总下载量" = "Total downloads";
 "排名" = "Rank";
+"选择「全部」时，下载量、排名和占比按 Formula 与 Cask 合并计算；单类型筛选时使用该类型自己的统计。" = "With All selected, downloads, rank, and share combine Formula and Cask; filtering to one type uses that type's own statistics.";
 "排序" = "Sort";
 "探索" = "Explore";
 "搜索全部包名、别名或描述" = "Search all package names, aliases or descriptions";

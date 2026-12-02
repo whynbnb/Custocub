@@ -335,19 +335,70 @@ struct BrewPopularityRanking: Codable, Sendable, Hashable {
         return Double(count(for: entry)) / Double(totalCount)
     }
 
-    /// 下载量文本，带千分位。
-    func countText(for entry: BrewCatalogEntry) -> String {
-        count(for: entry).formatted(.number.grouping(.automatic))
+    var dateRangeText: String? {
+        guard let startDate, let endDate else { return nil }
+        return L.t("%@ 至 %@", startDate, endDate)
     }
 
-    func percentText(for entry: BrewCatalogEntry) -> String {
-        let value = percent(for: entry) * 100
+    /// 该类型自己的排名与占比，用于单类型筛选和详情面板。
+    func catalogRanking(for entry: BrewCatalogEntry) -> BrewCatalogRanking {
+        BrewCatalogRanking(
+            rank: rank(for: entry),
+            count: count(for: entry),
+            percent: percent(for: entry),
+            rangeText: dateRangeText
+        )
+    }
+}
+
+/// 探索列表一行展示的下载量信息。
+///
+/// 「全部」使用 Formula 与 Cask 合并后的全局排名；单类型筛选时使用
+/// 该类型自己的统计。两种模式共用同一套展示逻辑。
+struct BrewCatalogRanking: Sendable, Hashable {
+    var rank: Int?
+    var count: Int
+    var percent: Double
+    var rangeText: String?
+
+    /// 下载量文本，带千分位。
+    var countText: String {
+        count.formatted(.number.grouping(.automatic))
+    }
+
+    var percentText: String {
+        let value = percent * 100
         if value == 0 { return "—" }
         if value < 0.01 { return "<0.01%" }
         return String(format: "%.2f%%", value)
     }
+}
 
-    var dateRangeText: String? {
+/// 「全部」列表使用的合并下载量统计。
+///
+/// Homebrew 只提供 Formula 与 Cask 分开的下载量。这里把两类数据合并后
+/// 重新排序，让混合列表拥有连续的全局排名与占比。
+struct BrewCombinedPopularity: Sendable, Hashable {
+    /// `类型:包名` -> 下载量，键与 `BrewCatalogEntry.id` 一致。
+    var counts: [String: Int]
+    /// `类型:包名` -> 全局排名。
+    var ranks: [String: Int]
+    /// 两类包的总下载量，用于计算全局占比。
+    var totalCount: Int
+    var startDate: String?
+    var endDate: String?
+
+    func catalogRanking(for entry: BrewCatalogEntry) -> BrewCatalogRanking {
+        let count = counts[entry.id] ?? 0
+        return BrewCatalogRanking(
+            rank: ranks[entry.id],
+            count: count,
+            percent: totalCount > 0 ? Double(count) / Double(totalCount) : 0,
+            rangeText: dateRangeText
+        )
+    }
+
+    private var dateRangeText: String? {
         guard let startDate, let endDate else { return nil }
         return L.t("%@ 至 %@", startDate, endDate)
     }
@@ -374,6 +425,44 @@ struct BrewPopularitySnapshot: Codable, Sendable {
     }
 
     var isEmpty: Bool { rankings.isEmpty }
+
+    /// 把 Formula 与 Cask 的下载量合并，生成「全部」列表的全局排名。
+    ///
+    /// 两类包的下载量原本分别统计，直接混排会出现两个 #1。这里先按
+    /// 下载量重新排序，再给出连续排名，让混合列表有一个统一的先后顺序。
+    func combinedRanking(for range: BrewAnalyticsRange) -> BrewCombinedPopularity? {
+        let formula = ranking(for: range, kind: .formula)
+        let cask = ranking(for: range, kind: .cask)
+        guard formula != nil || cask != nil else { return nil }
+
+        var counts: [String: Int] = [:]
+        counts.reserveCapacity((formula?.counts.count ?? 0) + (cask?.counts.count ?? 0))
+        for (name, count) in formula?.counts ?? [:] {
+            counts["\(BrewPackageKind.formula.rawValue):\(name)"] = count
+        }
+        for (name, count) in cask?.counts ?? [:] {
+            counts["\(BrewPackageKind.cask.rawValue):\(name)"] = count
+        }
+
+        let ordered = counts.sorted { lhs, rhs in
+            if lhs.value != rhs.value { return lhs.value > rhs.value }
+            return lhs.key < rhs.key
+        }
+
+        var ranks: [String: Int] = [:]
+        ranks.reserveCapacity(ordered.count)
+        for (index, item) in ordered.enumerated() {
+            ranks[item.key] = index + 1
+        }
+
+        return BrewCombinedPopularity(
+            counts: counts,
+            ranks: ranks,
+            totalCount: (formula?.totalCount ?? 0) + (cask?.totalCount ?? 0),
+            startDate: formula?.startDate ?? cask?.startDate,
+            endDate: formula?.endDate ?? cask?.endDate
+        )
+    }
 }
 
 /// 磁盘上的目录缓存。

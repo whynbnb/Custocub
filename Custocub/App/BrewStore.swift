@@ -407,13 +407,41 @@ final class BrewStore: ObservableObject {
 
     /// 当前时间范围、指定包类型的下载量统计。
     ///
-    /// Homebrew 把 Formula 与 Cask 分开统计，所以同一列表里两类包的
-    /// 下载量不能直接比较大小，排序时按各自的统计分别取排名。
+    /// 用于单类型筛选：排名与占比都在该类型内部计算。
     func ranking(for kind: BrewPackageKind) -> BrewPopularityRanking? {
         popularity?.ranking(for: exploreRange, kind: kind)
     }
 
-    /// 当前筛选类型对应的下载量统计，用于顶部指标与详情面板。
+    /// 当前时间范围、Formula 与 Cask 合并后的全局统计。
+    ///
+    /// 「全部」列表用它在混合排列中给出连续的排名与占比。
+    var combinedRanking: BrewCombinedPopularity? {
+        guard let popularity else { return nil }
+        let stamp = popularity.fetchedAt
+        if let cached = combinedRankingCache,
+           cached.range == exploreRange,
+           cached.stamp == stamp {
+            return cached.ranking
+        }
+        let ranking = popularity.combinedRanking(for: exploreRange)
+        combinedRankingCache = (exploreRange, stamp, ranking)
+        return ranking
+    }
+
+    /// 一行包在当前筛选模式下应展示的下载量信息。
+    ///
+    /// 「全部」使用合并后的全局排名；单类型筛选使用该类型自己的统计。
+    func catalogRanking(for entry: BrewCatalogEntry) -> BrewCatalogRanking? {
+        if exploreKindFilter == nil {
+            return combinedRanking?.catalogRanking(for: entry)
+        }
+        return ranking(for: entry.kind)?.catalogRanking(for: entry)
+    }
+
+    /// 缓存合并排名：一次 body 求值里每一行都会读取它。
+    private var combinedRankingCache: (range: BrewAnalyticsRange, stamp: Date?, ranking: BrewCombinedPopularity?)?
+
+    /// 当前筛选类型对应的下载量统计，用于顶部指标与时间范围说明。
     var activeRanking: BrewPopularityRanking? {
         ranking(for: exploreKindFilter ?? .formula)
     }
