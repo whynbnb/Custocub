@@ -38,8 +38,8 @@ xcodegen generate
 Version numbers live in `project.yml`:
 
 ```yaml
-MARKETING_VERSION: "1.5"
-CURRENT_PROJECT_VERSION: "5"
+MARKETING_VERSION: "1.6"
+CURRENT_PROJECT_VERSION: "6"
 ```
 
 - `MARKETING_VERSION` is the user-facing version.
