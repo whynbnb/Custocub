@@ -65,7 +65,7 @@ Custocub gives you a clear view of every app on your Mac: where it came from, wh
 - **App Story** — per-app retrospective with first/last appearance, version timeline, source changes, icon history, and current app details.
 - **Favorites and collections** — curate installed and uninstalled apps; multiple variants with the same Bundle ID stay independent.
 - **Insights, ⌘K palette, share cards** — read-only charts, keyboard-driven navigation, and 1200 × 760 PNG cards.
-- **Optional Homebrew management** — packages, catalog exploration, upgrades, services, cleanup, diagnostics, proxy support, command log, and independent Homebrew snapshots.
+- **Optional Homebrew management** — packages, catalog exploration, third-party taps, upgrades, services, cleanup, diagnostics, proxy support, command log, and independent Homebrew snapshots.
 - **Native macOS experience** — virtualized table, resizable columns, remembered layout, light/dark appearance, and instant English/Chinese switching.
 - **Localized app names** — show the name the app uses in your language, the original bundle name, or the file name.
 
@@ -100,7 +100,7 @@ xcodegen generate
 | Document | Contents |
 | --- | --- |
 | [Feature guide](docs/features.md) | Inventory, sources, snapshots, reports, Gallery, App Story, icon history, palette, presentation, share cards |
-| [Homebrew guide](docs/homebrew.md) | Packages, Explore, latest additions, upgrades, services, cleanup, diagnostics, proxy, command log, snapshots |
+| [Homebrew guide](docs/homebrew.md) | Packages, Explore, taps, latest additions, upgrades, services, cleanup, diagnostics, proxy, command log, snapshots |
 | [Data, performance & privacy](docs/data.md) | Storage paths, snapshot cache, size/icon caches, performance, quitting, backups |
 | [Development guide](docs/development.md) | Build, project structure, localization, snapshot format, design conventions |
 

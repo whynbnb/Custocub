@@ -27,6 +27,7 @@ enum BrewSection: String, CaseIterable, Identifiable {
     case explore
     case latest
     case upgrade
+    case taps
     case services
     case cleanup
     case health
@@ -39,6 +40,7 @@ enum BrewSection: String, CaseIterable, Identifiable {
         case .explore: L.t("探索")
         case .latest: L.t("最新上架")
         case .upgrade: L.t("升级")
+        case .taps: L.t("Tap")
         case .services: L.t("服务")
         case .cleanup: L.t("清理")
         case .health: L.t("配置与诊断")
@@ -51,6 +53,7 @@ enum BrewSection: String, CaseIterable, Identifiable {
         case .explore: "safari"
         case .latest: "sparkles"
         case .upgrade: "arrow.triangle.2.circlepath"
+        case .taps: "link.badge.plus"
         case .services: "gearshape.2"
         case .cleanup: "trash"
         case .health: "stethoscope"
@@ -158,6 +161,24 @@ final class BrewStore: ObservableObject {
     @Published var exploreShowsDeprecated = true
     /// 探索列表中选中的包。
     @Published var selectedCatalogEntryID: String?
+
+    // MARK: - Tap
+
+    /// 已经通过 `brew tap` 安装到本机的 Tap。
+    @Published private(set) var taps: [BrewTapInfo] = []
+    @Published private(set) var isLoadingTaps = false
+    @Published private(set) var hasLoadedTaps = false
+    @Published private(set) var lastTapsLoadedAt: Date?
+    /// Tap 列表或操作失败时的提示。
+    @Published private(set) var tapError: String?
+    /// 当前选中的 Tap。
+    @Published var selectedTapName: String?
+    /// 每个 Tap 的本地目录，添加后读一次即可反复展示。
+    @Published private(set) var tapPackages: [String: [BrewCatalogEntry]] = [:]
+    /// 正在读取目录的 Tap 名称。
+    @Published private(set) var loadingTapPackageNames: Set<String> = []
+    private var tapsTask: Task<Void, Never>?
+    private var tapPackageTasks: [String: Task<Void, Never>] = [:]
 
     /// 本地目录历史中记录的新上架包，按首次出现时间倒序。
     @Published private(set) var newCatalogEntries: [BrewCatalogEntry] = []
@@ -877,6 +898,181 @@ final class BrewStore: ObservableObject {
         await loadPopularity(force: true)
     }
 
+    // MARK: - Tap
+
+    var selectedTap: BrewTapInfo? {
+        guard let selectedTapName else { return nil }
+        return taps.first { $0.name == selectedTapName }
+    }
+
+    var selectedTapPackages: [BrewCatalogEntry] {
+        guard let selectedTapName else { return [] }
+        return tapPackages[selectedTapName] ?? []
+    }
+
+    var hasLoadedSelectedTapPackages: Bool {
+        guard let selectedTapName else { return false }
+        return tapPackages[selectedTapName] != nil
+    }
+
+    var isLoadingSelectedTapPackages: Bool {
+        guard let selectedTapName else { return false }
+        return loadingTapPackageNames.contains(selectedTapName)
+    }
+
+    /// 读取已安装的 Tap 列表。Tap 的目录只在选中时读取。
+    func loadTaps(force: Bool = false) async {
+        guard isAvailable else { return }
+
+        if isLoadingTaps {
+            _ = await tapsTask?.value
+            return
+        }
+
+        if !force,
+           hasLoadedTaps,
+           let lastTapsLoadedAt,
+           Date().timeIntervalSince(lastTapsLoadedAt) < 15 {
+            return
+        }
+
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.isLoadingTaps = true
+            defer { self.isLoadingTaps = false }
+
+            let result = await BrewTapService.loadTaps()
+            guard !result.failed else {
+                self.tapError = L.t("无法读取 Tap 列表，请检查 Homebrew 是否正常。")
+                return
+            }
+
+            self.tapError = nil
+            self.taps = result.taps
+            self.hasLoadedTaps = true
+            self.lastTapsLoadedAt = Date()
+
+            let names = Set(result.taps.map(\.name))
+            self.tapPackages = self.tapPackages.filter { names.contains($0.key) }
+            if let selected = self.selectedTapName, names.contains(selected) {
+                // 保留用户当前的选中项。
+            } else {
+                self.selectedTapName = result.taps.first?.name
+            }
+
+            if let name = self.selectedTapName {
+                await self.loadTapPackages(for: name, force: force)
+            }
+        }
+
+        tapsTask = task
+        await task.value
+    }
+
+    /// 读取指定 Tap 的本地 Formula / Cask 目录。
+    func loadTapPackages(for name: String, force: Bool = false) async {
+        guard let tap = taps.first(where: { $0.name == name }) else { return }
+        if !force, tapPackages[name] != nil { return }
+        if let running = tapPackageTasks[name] {
+            _ = await running.value
+            return
+        }
+
+        loadingTapPackageNames.insert(name)
+        let task = Task { @MainActor [weak self] in
+            let entries = await BrewTapService.loadPackages(for: tap)
+            guard let self else { return }
+            self.tapPackages[name] = entries
+            self.loadingTapPackageNames.remove(name)
+            self.tapPackageTasks[name] = nil
+        }
+        tapPackageTasks[name] = task
+        await task.value
+    }
+
+    /// 添加第三方 Tap。支持 `user/repo` 与 GitHub 仓库地址。
+    @discardableResult
+    func addTap(_ input: String) async -> Bool {
+        guard let request = BrewTapRequest.parse(input) else {
+            tapError = L.t("请输入 user/repo，或 GitHub 上的 Tap 仓库地址。")
+            return false
+        }
+        guard isAvailable else {
+            tapError = L.t("Homebrew 当前不可用。")
+            return false
+        }
+
+        let succeeded = await runCommand(
+            request.arguments,
+            title: L.t("添加 Tap %@", request.name),
+            refreshAfter: false
+        )
+        guard succeeded else {
+            tapError = L.t("添加 Tap 失败。请检查名称、网络或代理设置。")
+            return false
+        }
+
+        tapError = nil
+        await loadTaps(force: true)
+        if taps.contains(where: { $0.name == request.name }) {
+            selectedTapName = request.name
+            await loadTapPackages(for: request.name, force: true)
+        }
+        return true
+    }
+
+    /// 移除第三方 Tap。官方 Tap 不允许在这里移除。
+    func removeTap(_ tap: BrewTapInfo) async {
+        guard !tap.isOfficial else {
+            tapError = L.t("不能移除 Homebrew 官方 Tap。")
+            return
+        }
+
+        let succeeded = await runCommand(
+            ["untap", tap.name],
+            title: L.t("移除 Tap %@", tap.name),
+            refreshAfter: false
+        )
+        guard succeeded else {
+            tapError = L.t("无法移除 Tap，请查看命令日志了解原因。")
+            return
+        }
+
+        tapPackages[tap.name] = nil
+        tapError = nil
+        await loadTaps(force: true)
+    }
+
+    /// 信任或取消信任一个第三方 Tap。
+    ///
+    /// Homebrew 7 默认拒绝加载未信任 Tap 中的 Formula / Cask；
+    /// 信任只写入 Homebrew 自己的 trust.json，不执行 Tap 里的代码。
+    func setTapTrust(_ tap: BrewTapInfo, trusted: Bool) async {
+        guard !tap.isOfficial else { return }
+
+        let arguments = trusted
+            ? ["trust", "--tap", tap.name]
+            : ["untrust", "--tap", tap.name]
+        let title = trusted
+            ? L.t("信任 Tap %@", tap.name)
+            : L.t("取消信任 Tap %@", tap.name)
+
+        let succeeded = await runCommand(arguments, title: title, refreshAfter: false)
+        guard succeeded else {
+            tapError = trusted
+                ? L.t("无法信任该 Tap。")
+                : L.t("无法取消信任该 Tap。")
+            return
+        }
+
+        tapError = nil
+        await loadTaps(force: true)
+    }
+
+    func clearTapError() {
+        tapError = nil
+    }
+
     /// 跳到「包」分区并选中指定包。
     func revealPackage(_ package: BrewPackage) {
         section = .packages
@@ -1073,6 +1269,14 @@ final class BrewStore: ObservableObject {
         selectedCatalogEntryID = nil
         newCatalogEntries = []
         newCatalogFirstSeen = [:]
+
+        taps = []
+        hasLoadedTaps = false
+        lastTapsLoadedAt = nil
+        tapError = nil
+        selectedTapName = nil
+        tapPackages = [:]
+        loadingTapPackageNames = []
 
         appendLog(.info, L.t("Homebrew 功能已关闭，不再执行任何 brew 命令。"))
     }

@@ -45,6 +45,8 @@ struct HomebrewView: View {
                         BrewLatestView()
                     case .upgrade:
                         BrewUpgradeView()
+                    case .taps:
+                        BrewTapsView()
                     case .services:
                         BrewServicesView()
                     case .cleanup:

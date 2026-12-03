@@ -22,7 +22,7 @@ Custocub 在侧边栏提供独立的 **Homebrew** 界面，与应用清单分开
 
 ## Homebrew 分区
 
-Homebrew 界面分为七个分区：**包**、**探索**、**最新上架**、**升级**、**服务**、**清理** 和 **配置与诊断**。
+Homebrew 界面分为八个分区：**包**、**探索**、**最新上架**、**升级**、**Tap**、**服务**、**清理** 和 **配置与诊断**。
 
 ### 包
 
@@ -49,6 +49,17 @@ Homebrew 界面分为七个分区：**包**、**探索**、**最新上架**、**
 - 每行都有安装按钮，详情面板也可以安装。没有匹配项时，空状态会提供用输入名称执行 `brew install` 的入口。
 - 标题栏的可更新数量可以点击，直接跳到 **升级** 分区。
 - 目录会缓存在本地：目录 1 天过期，下载量 1 小时过期。缓存有效时，打开探索不会产生网络请求。
+
+### Tap
+
+**Tap** 管理第三方 Homebrew 仓库，并列出其中的包。
+
+- 输入 `user/repo` 或 GitHub 仓库地址（例如 `https://github.com/user/homebrew-repo`）添加 Tap。Custocub 会执行 `brew tap`，把仓库克隆到 Homebrew 的 `Library/Taps` 目录。
+- 已安装的 Tap 通过 `brew tap-info --json --installed` 读取。Formula 与 Cask 的名称来自 `formula_names`、`cask_tokens`、`formula_files` 和 `cask_files`。
+- Tap 目录直接解析本地 `.rb` 文件。描述、版本、主页、内容标签和下载格式都能显示，不需要额外联网，也不需要先信任 Tap。
+- Homebrew 7 默认拒绝加载未信任的 Tap。详情面板会显示信任状态；**信任** 和 **取消信任** 会在确认后执行 `brew trust --tap` / `brew untrust --tap`。信任只写入 Homebrew 的信任记录，不会执行 Tap 中的脚本。
+- **移除 Tap** 会执行 `brew untap`，但不会卸载已经安装的包。官方 Tap 不能在这里移除。
+- 刷新会重新读取 Tap 列表和当前 Tap 的本地目录。Tap 目录不单独缓存，每次都直接读取克隆下来的仓库。
 
 ### 最新上架
 

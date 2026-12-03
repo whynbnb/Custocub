@@ -311,7 +311,7 @@ struct ContentView: View {
             switch brew.section {
             case .packages, .explore, .latest, .upgrade:
                 return true
-            case .services, .cleanup, .health:
+            case .taps, .services, .cleanup, .health:
                 return false
             }
         case .brewSnapshots:

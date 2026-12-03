@@ -22,7 +22,7 @@ For storage paths and performance notes, see [data.md](data.md).
 
 ## Homebrew tabs
 
-The Homebrew screen has seven sections: **Packages**, **Explore**, **Latest Additions**, **Upgrade**, **Services**, **Cleanup**, and **Configuration & Diagnostics**.
+The Homebrew screen has eight sections: **Packages**, **Explore**, **Latest Additions**, **Upgrade**, **Tap**, **Services**, **Cleanup**, and **Configuration & Diagnostics**.
 
 ### Packages
 
@@ -49,6 +49,17 @@ The Homebrew screen has seven sections: **Packages**, **Explore**, **Latest Addi
 - Every row has an Install button; the detail panel also installs. If nothing matches, the empty state offers to run `brew install` with the typed name.
 - The header's outdated count is clickable and jumps to **Upgrade**.
 - The catalog is cached locally: catalog files expire after one day and download counts after one hour. Once cached, opening Explore costs no network request.
+
+### Tap
+
+**Tap** manages third-party Homebrew repositories and lists the packages they contain.
+
+- Add a tap with `user/repo` or a GitHub URL such as `https://github.com/user/homebrew-repo`. Custocub runs `brew tap`, which clones the repository into Homebrew's `Library/Taps` directory.
+- Installed taps are read with `brew tap-info --json --installed`. Formula and Cask names come from `formula_names`, `cask_tokens`, `formula_files`, and `cask_files`.
+- The tap catalog is parsed from the local `.rb` files. Descriptions, versions, homepages, artifact tags, and download formats appear without another network request and without trusting the tap first.
+- Homebrew 7 refuses to load untrusted taps. The detail pane shows the trust state; **Trust** and **Untrust** run `brew trust --tap` / `brew untrust --tap` after confirmation. Trusting only writes Homebrew's trust record; it does not execute scripts from the tap.
+- **Remove Tap** runs `brew untap`. Installed packages are not uninstalled. Official taps cannot be removed here.
+- Refresh re-reads the tap list and the selected tap's local catalog. Tap catalogs are not cached separately; they are read directly from the cloned repository.
 
 ### Latest Additions
 
