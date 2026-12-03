@@ -180,6 +180,14 @@ final class BrewStore: ObservableObject {
     private var tapsTask: Task<Void, Never>?
     private var tapPackageTasks: [String: Task<Void, Never>] = [:]
 
+    /// 通过 Homebrew 安装统计发现的第三方 Tap。
+    @Published private(set) var discoveredTaps: [BrewDiscoveredTap] = []
+    @Published private(set) var isLoadingDiscoveredTaps = false
+    @Published private(set) var hasLoadedDiscoveredTaps = false
+    @Published private(set) var tapDiscoveryError: String?
+    @Published private(set) var tapDiscoveryFetchedAt: Date?
+    private var tapDiscoveryTask: Task<Void, Never>?
+
     /// 本地目录历史中记录的新上架包，按首次出现时间倒序。
     @Published private(set) var newCatalogEntries: [BrewCatalogEntry] = []
     /// 开始记录新上架的时间。
@@ -1073,6 +1081,60 @@ final class BrewStore: ObservableObject {
         tapError = nil
     }
 
+    // MARK: - Tap 发现
+
+    /// 读取按最近 30 天安装量排序的第三方 Tap 列表。
+    ///
+    /// 数据来自 Homebrew 官方匿名统计，包含 Tap 级别的下载量汇总；
+    /// 没有安装记录的 Tap 不会出现，可以在 GitHub 的 homebrew-tap
+    /// 主题里继续查找。
+    func loadDiscoveredTaps(force: Bool = false) async {
+        guard isAvailable else { return }
+
+        if isLoadingDiscoveredTaps {
+            _ = await tapDiscoveryTask?.value
+            return
+        }
+
+        if !force,
+           hasLoadedDiscoveredTaps,
+           let tapDiscoveryFetchedAt,
+           Date().timeIntervalSince(tapDiscoveryFetchedAt) < BrewTapDiscoveryService.ttl {
+            return
+        }
+
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.isLoadingDiscoveredTaps = true
+            defer { self.isLoadingDiscoveredTaps = false }
+
+            guard let snapshot = await BrewTapDiscoveryService.load(force: force) else {
+                self.tapDiscoveryError = L.t("无法读取 Tap 发现列表，请检查网络连接。")
+                return
+            }
+
+            self.tapDiscoveryError = nil
+            self.discoveredTaps = snapshot.taps
+            self.tapDiscoveryFetchedAt = snapshot.fetchedAt
+            self.hasLoadedDiscoveredTaps = true
+        }
+
+        tapDiscoveryTask = task
+        await task.value
+    }
+
+    func clearTapDiscoveryError() {
+        tapDiscoveryError = nil
+    }
+
+    /// 清除 Tap 发现列表的内存缓存；磁盘缓存由设置页一起删除。
+    func clearTapDiscoveryCache() {
+        discoveredTaps = []
+        hasLoadedDiscoveredTaps = false
+        tapDiscoveryError = nil
+        tapDiscoveryFetchedAt = nil
+    }
+
     /// 跳到「包」分区并选中指定包。
     func revealPackage(_ package: BrewPackage) {
         section = .packages
@@ -1277,6 +1339,11 @@ final class BrewStore: ObservableObject {
         selectedTapName = nil
         tapPackages = [:]
         loadingTapPackageNames = []
+
+        discoveredTaps = []
+        hasLoadedDiscoveredTaps = false
+        tapDiscoveryError = nil
+        tapDiscoveryFetchedAt = nil
 
         appendLog(.info, L.t("Homebrew 功能已关闭，不再执行任何 brew 命令。"))
     }

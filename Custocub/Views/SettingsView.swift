@@ -530,13 +530,15 @@ private struct DataSettingsTab: View {
                 HStack {
                     Button("清除目录缓存") {
                         BrewCatalogService.clearCache()
+                        BrewTapDiscoveryService.clearCache()
                         brew.clearCatalogCache()
+                        brew.clearTapDiscoveryCache()
                     }
 
                     Spacer()
                 }
 
-                Text(L.t("探索目录缓存在 ~/Library/Application Support/Custocub/BrewCatalog，目录 1 天、下载量 1 小时后过期。"))
+                Text(L.t("探索目录缓存在 ~/Library/Application Support/Custocub/BrewCatalog，目录 1 天、下载量 1 小时后过期。Tap 发现列表也缓存在这里，1 天后过期。"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

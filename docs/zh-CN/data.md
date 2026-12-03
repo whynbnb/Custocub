@@ -12,7 +12,7 @@ Custocub 把自己的数据放在 `~/Library/Application Support/Custocub`。应
 | `size-cache.json` | 应用体积缓存 |
 | `SnapshotCache/` | 派生快照缓存（可重建） |
 | `SnapshotCache/Icons/` | 快照图标的侧车 PNG |
-| `BrewCatalog/` | 探索目录、下载量缓存和本地首次收录索引 |
+| `BrewCatalog/` | 探索目录、下载量缓存、本地首次收录索引和 Tap 发现缓存 |
 
 所有 JSON 都使用原子写入。崩溃或强制退出不会留下写了一半的快照。
 
@@ -48,6 +48,7 @@ Custocub 把自己的数据放在 `~/Library/Application Support/Custocub`。应
 
 - 目录信息 1 天后过期。
 - 下载量 1 小时后过期。
+- Tap 发现列表由 30 天下载量汇总而来，1 天后过期。
 - 有缓存时，浏览探索不会产生网络请求。
 
 **Homebrew Git 历史**（`~/Library/Caches/Custocub/BrewHistory`）
@@ -81,7 +82,7 @@ macOS 不会因为父进程退出就自动结束子进程。Custocub 会登记�
 ## 网络与隐私
 
 - Custocub 不会上传你的应用清单。
-- 网络访问只用于下载 Homebrew 探索目录及其匿名下载量，以及你主动执行的 Homebrew 命令。
+- 网络访问只用于下载 Homebrew 探索目录、匿名下载量、Tap 发现列表，以及你主动执行的 Homebrew 命令。
 - 不会修改 Git 和 Homebrew 配置文件。代理覆盖只传递给 brew 子进程。
 - 应用只读取应用包、`Info.plist` 和 Mach-O 头，不读取个人文档或用户数据。
 

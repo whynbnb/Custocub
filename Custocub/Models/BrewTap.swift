@@ -87,6 +87,32 @@ struct BrewTapInfo: Identifiable, Hashable, Sendable {
     }
 }
 
+/// 从 Homebrew 官方安装统计里发现的第三方 Tap。
+///
+/// 匿名统计里的第三方包名形如 `user/tap/name`，按前两段汇总
+/// 就能得到 Tap 级别的下载量。它比 GitHub topic 更能反映
+/// 实际仍在使用的 Tap，而且复用了 Homebrew 自己的数据源。
+struct BrewDiscoveredTap: Identifiable, Codable, Hashable, Sendable {
+    var name: String
+    var downloads: Int
+    var formulaCount: Int
+    var caskCount: Int
+    /// 下载量最高的几个包，用于在列表里补充上下文。
+    var topPackages: [String]
+
+    var id: String { name }
+    var packageCount: Int { formulaCount + caskCount }
+}
+
+/// 发现列表的磁盘缓存。
+struct BrewTapDiscoverySnapshot: Codable, Sendable {
+    static let currentVersion = 1
+
+    var version: Int
+    var fetchedAt: Date
+    var taps: [BrewDiscoveredTap]
+}
+
 /// 添加 Tap 时解析出来的命令。
 struct BrewTapRequest: Sendable {
     /// `user/repo` 形式的标准 Tap 名。

@@ -699,7 +699,7 @@
 
 "%@ 期间的下载量统计。" = "%@ 期间的下载量统计。";
 "Homebrew 探索目录" = "Homebrew 探索目录";
-"探索目录缓存在 ~/Library/Application Support/Custocub/BrewCatalog，目录 1 天、下载量 1 小时后过期。" = "探索目录缓存在 ~/Library/Application Support/Custocub/BrewCatalog，目录 1 天、下载量 1 小时后过期。";
+"探索目录缓存在 ~/Library/Application Support/Custocub/BrewCatalog，目录 1 天、下载量 1 小时后过期。Tap 发现列表也缓存在这里，1 天后过期。" = "探索目录缓存在 ~/Library/Application Support/Custocub/BrewCatalog，目录 1 天、下载量 1 小时后过期。Tap 发现列表也缓存在这里，1 天后过期。";
 "清除目录缓存" = "清除目录缓存";
 
 
@@ -1027,3 +1027,18 @@
 "无法取消信任该 Tap。" = "Could not untrust this tap.";
 
 "Homebrew Tap" = "Homebrew Tap";
+
+"发现 Tap" = "Discover Taps";
+"在 GitHub 浏览更多" = "Browse More on GitHub";
+"执行 brew tap %@" = "Run brew tap %@";
+"按最近 30 天安装量排序。数据来自 Homebrew 官方统计。" = "Sorted by installs in the last 30 days, using Homebrew's official statistics.";
+"按最近 30 天安装量查找可添加的第三方 Tap。" = "Find third-party taps to add by installs in the last 30 days.";
+"搜索 Tap 或包名" = "Search taps or package names";
+"无法读取 Tap 发现列表，请检查网络连接。" = "Could not read the tap discovery list. Check your network connection.";
+"正在读取 Tap 发现列表…" = "Reading tap discovery…";
+"没有匹配的 Tap，请调整搜索内容。" = "No taps match. Adjust your search.";
+"没有找到 Tap" = "No Taps Found";
+"添加" = "Add";
+"统计中还没有可添加的第三方 Tap。" = "No third-party taps are available in the statistics yet.";
+"统计只包含最近 30 天有安装记录的第三方 Tap。没有记录的 Tap 可以手动添加，或在 GitHub 上浏览。" = "Statistics only include third-party taps with installs in the last 30 days. You can add other taps manually or browse GitHub.";
+"近 30 天下载量：%@" = "Downloads in the last 30 days: %@";

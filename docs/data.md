@@ -12,7 +12,7 @@ Custocub keeps its own data under `~/Library/Application Support/Custocub`. It i
 | `size-cache.json` | Cached app sizes |
 | `SnapshotCache/` | Derived snapshot cache (rebuildable) |
 | `SnapshotCache/Icons/` | Sidecar PNGs for snapshot icons |
-| `BrewCatalog/` | Explore catalog, download counts, and the local first-seen index |
+| `BrewCatalog/` | Explore catalog, download counts, the local first-seen index, and the Tap discovery cache |
 
 All JSON writes are atomic. A crash or a forced quit does not leave a half-written snapshot in place.
 
@@ -48,6 +48,7 @@ The 192 px snapshot icon resolution is intentional and should not be reduced.
 
 - Catalog entries expire after 1 day.
 - Download counts expire after 1 hour.
+- The Tap discovery list is derived from the 30-day download counts and expires after 1 day.
 - Once cached, browsing Explore does not make a network request.
 
 **Homebrew Git history** (`~/Library/Caches/Custocub/BrewHistory`)
@@ -81,7 +82,7 @@ Snapshot saves get a grace period of up to 5 seconds before the app terminates. 
 ## Network and privacy
 
 - Custocub never uploads your inventory.
-- Network access is used only to download the Homebrew Explore catalog and its anonymous download counts, and when you explicitly run Homebrew commands.
+- Network access is used only to download the Homebrew Explore catalog, its anonymous download counts, the Tap discovery list, and when you explicitly run Homebrew commands.
 - Git and Homebrew configuration files are not modified. Proxy overrides are passed only to brew's child processes.
 - The app reads application bundles, their `Info.plist`, and their Mach-O headers. It does not inspect personal documents or user data.
 

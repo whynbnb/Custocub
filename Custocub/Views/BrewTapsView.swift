@@ -11,6 +11,7 @@ struct BrewTapsView: View {
     @State private var selectedPackageID: String?
     @State private var pendingAction: TapAction?
     @State private var showsTerminal = false
+    @State private var showsDiscovery = false
 
     private enum TapAction: Identifiable {
         case install(BrewCatalogEntry)
@@ -141,6 +142,10 @@ struct BrewTapsView: View {
             BrewConsoleView()
                 .environmentObject(brew)
         }
+        .sheet(isPresented: $showsDiscovery) {
+            BrewTapDiscoveryView()
+                .environmentObject(brew)
+        }
         .confirmationDialog(
             pendingAction?.title ?? "",
             isPresented: Binding(
@@ -202,6 +207,15 @@ struct BrewTapsView: View {
             .controlSize(.small)
             .disabled(brew.isLoadingTaps || brew.isRunningCommand)
             .help(Text(L.t("重新读取已安装的 Tap 列表和本地目录。")))
+
+            Button {
+                showsDiscovery = true
+            } label: {
+                Label(L.t("发现 Tap"), systemImage: "sparkles")
+            }
+            .controlSize(.small)
+            .disabled(!brew.isAvailable || brew.isRunningCommand)
+            .help(Text(L.t("按最近 30 天安装量查找可添加的第三方 Tap。")))
 
             Button {
                 showsTerminal = true

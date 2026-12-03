@@ -58,8 +58,10 @@ The Homebrew screen has eight sections: **Packages**, **Explore**, **Latest Addi
 - Installed taps are read with `brew tap-info --json --installed`. Formula and Cask names come from `formula_names`, `cask_tokens`, `formula_files`, and `cask_files`.
 - The tap catalog is parsed from the local `.rb` files. Descriptions, versions, homepages, artifact tags, and download formats appear without another network request and without trusting the tap first.
 - Homebrew 7 refuses to load untrusted taps. The detail pane shows the trust state; **Trust** and **Untrust** run `brew trust --tap` / `brew untrust --tap` after confirmation. Trusting only writes Homebrew's trust record; it does not execute scripts from the tap.
+- **Discover Taps** aggregates Homebrew's official anonymous 30-day install statistics by tap. Third-party package names in that data look like `user/tap/name`, so Custocub can rank taps by real installs and show their formula/cask counts and busiest packages. The list can be searched by tap or package name and added directly.
+- Discovery only includes taps with recent install activity; it is not an exhaustive registry. The footer links to GitHub's `homebrew-tap` topic for broader browsing, and any tap can still be added by name.
 - **Remove Tap** runs `brew untap`. Installed packages are not uninstalled. Official taps cannot be removed here.
-- Refresh re-reads the tap list and the selected tap's local catalog. Tap catalogs are not cached separately; they are read directly from the cloned repository.
+- Refresh re-reads the tap list and the selected tap's local catalog. Tap catalogs are not cached separately; they are read directly from the cloned repository. The discovery list is cached for one day in the Explore catalog folder.
 
 ### Latest Additions
 

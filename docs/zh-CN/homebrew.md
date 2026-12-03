@@ -58,8 +58,10 @@ Homebrew 界面分为八个分区：**包**、**探索**、**最新上架**、**
 - 已安装的 Tap 通过 `brew tap-info --json --installed` 读取。Formula 与 Cask 的名称来自 `formula_names`、`cask_tokens`、`formula_files` 和 `cask_files`。
 - Tap 目录直接解析本地 `.rb` 文件。描述、版本、主页、内容标签和下载格式都能显示，不需要额外联网，也不需要先信任 Tap。
 - Homebrew 7 默认拒绝加载未信任的 Tap。详情面板会显示信任状态；**信任** 和 **取消信任** 会在确认后执行 `brew trust --tap` / `brew untrust --tap`。信任只写入 Homebrew 的信任记录，不会执行 Tap 中的脚本。
+- **发现 Tap** 会把 Homebrew 官方的匿名安装统计按 Tap 汇总。第三方包名形如 `user/tap/name`，因此可以按最近 30 天的真实安装量排序，并显示 Formula / Cask 数量和下载量最高的包。列表支持按 Tap 名或包名搜索，并可直接添加。
+- 发现列表只包含最近有安装记录的 Tap，并不是完整注册表。底部提供 GitHub `homebrew-tap` 主题入口，方便继续浏览；也可以随时手动输入 Tap 名添加。
 - **移除 Tap** 会执行 `brew untap`，但不会卸载已经安装的包。官方 Tap 不能在这里移除。
-- 刷新会重新读取 Tap 列表和当前 Tap 的本地目录。Tap 目录不单独缓存，每次都直接读取克隆下来的仓库。
+- 刷新会重新读取 Tap 列表和当前 Tap 的本地目录。Tap 目录不单独缓存，每次都直接读取克隆下来的仓库。发现列表会缓存一天，位置与探索目录缓存相同。
 
 ### 最新上架
 

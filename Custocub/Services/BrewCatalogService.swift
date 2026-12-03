@@ -137,7 +137,8 @@ enum BrewCatalogService {
 
     // MARK: - 网络
 
-    private static func fetch(_ endpoint: String) async -> Data? {
+    /// 下载 `/api` 下的 JSON。探索和 Tap 发现共用同一套代理与超时设置。
+    static func fetch(_ endpoint: String) async -> Data? {
         guard let url = URL(string: "https://formulae.brew.sh/api/\(endpoint)") else { return nil }
 
         var request = URLRequest(url: url)
