@@ -1002,7 +1002,7 @@ final class BrewStore: ObservableObject {
     @discardableResult
     func addTap(_ input: String) async -> Bool {
         guard let request = BrewTapRequest.parse(input) else {
-            tapError = L.t("请输入 user/repo，或 GitHub 上的 Tap 仓库地址。")
+            tapError = L.t("请输入 user/repo、GitHub 地址，或「Tap 名 + Git 地址」。")
             return false
         }
         guard isAvailable else {
@@ -1109,7 +1109,7 @@ final class BrewStore: ObservableObject {
             defer { self.isLoadingDiscoveredTaps = false }
 
             guard let snapshot = await BrewTapDiscoveryService.load(force: force) else {
-                self.tapDiscoveryError = L.t("无法读取 Tap 发现列表，请检查网络连接。")
+                self.tapDiscoveryError = L.t("无法加载可添加的 Tap，请检查网络连接。")
                 return
             }
 

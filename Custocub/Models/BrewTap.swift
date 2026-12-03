@@ -71,6 +71,41 @@ struct BrewTapInfo: Identifiable, Hashable, Sendable {
         return remote
     }
 
+    /// `brew tap-info` 的 `last_commit` 是 Git 生成的英文相对时间。
+    /// 中文界面里直接替换时间单位，保留 Git 原本的粒度，
+    /// 例如 “8 weeks ago” → “8 周前”。英文界面保持原样。
+    func localizedLastCommit(locale: Locale) -> String? {
+        guard let lastCommit, !lastCommit.isEmpty else { return nil }
+        guard locale.identifier.lowercased().hasPrefix("zh") else { return lastCommit }
+
+        var text = lastCommit.lowercased()
+        let replacements: [(String, String)] = [
+            ("less than a minute", "不到 1 分钟"),
+            ("today", "今天"),
+            ("yesterday", "昨天"),
+            ("seconds", "秒"),
+            ("second", "秒"),
+            ("minutes", "分钟"),
+            ("minute", "分钟"),
+            ("hours", "小时"),
+            ("hour", "小时"),
+            ("days", "天"),
+            ("day", "天"),
+            ("weeks", "周"),
+            ("week", "周"),
+            ("months", "个月"),
+            ("month", "个月"),
+            ("years", "年"),
+            ("year", "年"),
+            (" ago", "前"),
+            (", ", " ")
+        ]
+        for (english, chinese) in replacements {
+            text = text.replacingOccurrences(of: english, with: chinese)
+        }
+        return text
+    }
+
     static func shortName(_ fullName: String) -> String {
         fullName.split(separator: "/").last.map(String.init) ?? fullName
     }

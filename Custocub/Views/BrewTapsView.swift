@@ -44,16 +44,16 @@ struct BrewTapsView: View {
             case .remove(let tap):
                 L.t("会执行 brew untap %@，删除本地克隆的 Tap 仓库。已安装的包不会被卸载。", tap.name)
             case .trust(let tap):
-                L.t("信任后 Homebrew 会允许加载「%@」中的 Formula、Cask 和命令。只写入 Homebrew 的信任记录，不会执行其中的脚本。", tap.name)
+                L.t("信任「%@」后，Homebrew 会允许加载其中的 Formula、Cask 和命令。此操作只写入 Homebrew 的信任记录，不会执行 Tap 中的脚本。", tap.name)
             case .untrust(let tap):
-                L.t("取消信任后，Homebrew 7 将拒绝加载「%@」中的包。已经安装的包不受影响。", tap.name)
+                L.t("取消信任后，Homebrew 7 将拒绝加载「%@」中的包。已安装的包不受影响。", tap.name)
             }
         }
 
         var buttonTitle: String {
             switch self {
             case .install: L.t("安装")
-            case .remove: L.t("移除")
+            case .remove: L.t("移除 Tap")
             case .trust: L.t("信任")
             case .untrust: L.t("取消信任")
             }
@@ -193,7 +193,7 @@ struct BrewTapsView: View {
             .controlSize(.small)
             .buttonStyle(.borderedProminent)
             .disabled(!canAdd)
-            .help(Text(L.t("添加后会克隆 Tap 仓库，并在右侧列出其中的 Formula 与 Cask。也可以输入「user/repo 仓库地址」使用自定义远端。")))
+            .help(Text(L.t("添加后会克隆 Tap 仓库，并在右侧列出其中的 Formula 与 Cask。需要使用自定义远端时，输入 Tap 名和 Git 地址（用空格分隔）。")))
 
             if brew.isLoadingTaps {
                 ProgressView().controlSize(.small)
@@ -329,9 +329,10 @@ struct BrewTapsView: View {
             HStack(spacing: 6) {
                 Image(systemName: "info.circle")
                     .font(.caption2)
-                Text(L.t("第三方 Tap 需要信任后才能安装其中的包。"))
+                Text(L.t("第三方 Tap 需要先信任，才能安装其中的包。"))
                     .font(.caption2)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
             }
             .foregroundStyle(.secondary)
@@ -343,7 +344,7 @@ struct BrewTapsView: View {
 
     @ViewBuilder
     private func contextMenu(for tap: BrewTapInfo) -> some View {
-        Button(L.t("复制 Tap 名")) {
+        Button(L.t("复制 Tap 名称")) {
             BrewExport.copy(tap.name)
         }
 
@@ -429,7 +430,7 @@ struct BrewTapsView: View {
                 Spacer(minLength: 8)
 
                 Menu {
-                    Button(L.t("复制 Tap 名")) {
+                    Button(L.t("复制 Tap 名称")) {
                         BrewExport.copy(tap.name)
                     }
 
@@ -485,7 +486,7 @@ struct BrewTapsView: View {
                 }
 
                 DetailRow(
-                    label: "路径",
+                    label: "本地路径",
                     value: tap.path ?? L.t("未知"),
                     monospaced: true,
                     singleLine: true
@@ -493,12 +494,15 @@ struct BrewTapsView: View {
 
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 8) {
-                        DetailRow(label: "Formula", value: L.t("%d 个", tap.formulaCount))
-                        DetailRow(label: "Cask", value: L.t("%d 个", tap.caskCount))
+                        DetailRow(label: "Formula", value: "\(tap.formulaCount)")
+                        DetailRow(label: "Cask", value: "\(tap.caskCount)")
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         DetailRow(label: "分支", value: tap.branch ?? "—")
-                        DetailRow(label: "最近提交", value: tap.lastCommit ?? "—")
+                        DetailRow(
+                            label: "最近提交",
+                            value: tap.localizedLastCommit(locale: LocalizationManager.shared.locale) ?? "—"
+                        )
                         if let head = tap.headShort {
                             DetailRow(label: "HEAD", value: head, monospaced: true, singleLine: true)
                         }
@@ -511,9 +515,9 @@ struct BrewTapsView: View {
                     Image(systemName: "exclamationmark.shield.fill")
                         .foregroundStyle(.orange)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(L.t("此 Tap 尚未信任"))
+                        Text(L.t("此 Tap 未受信任"))
                             .font(.callout.weight(.medium))
-                        Text(L.t("Homebrew 7 默认拒绝加载未信任 Tap 中的包。信任后才能在下方安装。"))
+                        Text(L.t("Homebrew 7 默认拒绝加载未受信任 Tap 中的包。信任后才能安装下方的包。"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -580,7 +584,7 @@ struct BrewTapsView: View {
                 ProgressView().controlSize(.small)
             }
 
-            Text(L.t("%d 个", filteredPackages.count))
+            Text(L.t("显示 %d / %d", filteredPackages.count, brew.selectedTapPackages.count))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
         }

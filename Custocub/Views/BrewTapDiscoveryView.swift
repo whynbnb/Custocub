@@ -63,7 +63,7 @@ struct BrewTapDiscoveryView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L.t("发现 Tap"))
                         .font(.title3.weight(.semibold))
-                    Text(L.t("按最近 30 天安装量排序。数据来自 Homebrew 官方统计。"))
+                    Text(L.t("按最近 30 天安装量排序，数据来自 Homebrew 官方统计。"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -156,7 +156,7 @@ struct BrewTapDiscoveryView: View {
     private var loadingView: some View {
         VStack(spacing: 12) {
             ProgressView()
-            Text(L.t("正在读取 Tap 发现列表…"))
+            Text(L.t("正在查找可添加的 Tap…"))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -167,7 +167,7 @@ struct BrewTapDiscoveryView: View {
             Label(L.t("没有找到 Tap"), systemImage: "globe")
         } description: {
             Text(searchText.isEmpty
-                ? L.t("统计中还没有可添加的第三方 Tap。")
+                ? L.t("统计中暂时没有可添加的第三方 Tap。")
                 : L.t("没有匹配的 Tap，请调整搜索内容。"))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -203,18 +203,18 @@ struct BrewTapDiscoveryView: View {
 
             TableColumn("包") { tap in
                 HStack(spacing: 4) {
-                    BrewCatalogBadge(text: "\(tap.formulaCount) Formula", color: .mint)
-                    BrewCatalogBadge(text: "\(tap.caskCount) Cask", color: .orange)
+                    BrewCatalogBadge(text: packageCountText(tap.formulaCount, kind: .formula), color: .mint)
+                    BrewCatalogBadge(text: packageCountText(tap.caskCount, kind: .cask), color: .orange)
                 }
             }
             .width(min: 150, ideal: 180, max: 220)
 
-            TableColumn("下载量") { tap in
+            TableColumn("安装量") { tap in
                 Text(tap.downloads.formatted(.number.notation(.compactName)))
                     .monospacedDigit()
                     .foregroundStyle(tap.downloads > 0 ? .primary : .tertiary)
                     .lineLimit(1)
-                    .help(Text(L.t("近 30 天下载量：%@", tap.downloads.formatted())))
+                    .help(Text(L.t("近 30 天安装量：%@", tap.downloads.formatted())))
             }
             .width(min: 90, ideal: 110, max: 140)
 
@@ -242,13 +242,23 @@ struct BrewTapDiscoveryView: View {
         }
     }
 
+    /// 英文需要区分 1 formula / 4 formulas，中文统一为「4 个 Formula」。
+    private func packageCountText(_ count: Int, kind: BrewPackageKind) -> String {
+        switch kind {
+        case .formula:
+            return count == 1 ? L.t("1 个 Formula") : L.t("%d 个 Formula", count)
+        case .cask:
+            return count == 1 ? L.t("1 个 Cask") : L.t("%d 个 Cask", count)
+        }
+    }
+
     // MARK: - Footer
 
     private var footer: some View {
         HStack(spacing: 8) {
             Image(systemName: "info.circle")
                 .font(.caption2)
-            Text(L.t("统计只包含最近 30 天有安装记录的第三方 Tap。没有记录的 Tap 可以手动添加，或在 GitHub 上浏览。"))
+            Text(L.t("列表只包含最近 30 天有安装记录的第三方 Tap。其他 Tap 可以手动添加，或在 GitHub 上浏览。"))
                 .font(.caption2)
                 .lineLimit(2)
                 .foregroundStyle(.secondary)
@@ -256,7 +266,7 @@ struct BrewTapDiscoveryView: View {
             Spacer(minLength: 8)
 
             Link(
-                L.t("在 GitHub 浏览更多"),
+                L.t("在 GitHub 上浏览更多"),
                 destination: URL(string: "https://github.com/topics/homebrew-tap")!
             )
             .font(.caption2)

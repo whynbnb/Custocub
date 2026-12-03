@@ -282,7 +282,7 @@
 "在这里集中管理 Formula 和 Cask，并保存独立的 Homebrew 快照。" = "Manage formulae and casks here, and keep standalone Homebrew snapshots.";
 "复制" = "Copy";
 "复制 Brewfile" = "Copy Brewfile";
-"复制包名" = "Copy package names";
+"复制包名" = "Copy package name";
 "复制命令" = "Copy command";
 "复制安装命令" = "Copy install command";
 "安装" = "Install";
@@ -424,7 +424,6 @@
 "检测结果" = "Detection";
 "重新检测" = "Detect again";
 "重新检测 Homebrew" = "Detect Homebrew again";
-
 
 "%d 个 formula 可以安全移除：" = "%d formulae can be safely removed:";
 "%d 个无用依赖" = "%d unneeded dependencies";
@@ -702,7 +701,6 @@
 "探索目录缓存在 ~/Library/Application Support/Custocub/BrewCatalog，目录 1 天、下载量 1 小时后过期。Tap 发现列表也缓存在这里，1 天后过期。" = "The explore catalog is cached in ~/Library/Application Support/Custocub/BrewCatalog. The catalog expires after 1 day and download counts after 1 hour. The tap discovery list is also cached here and expires after 1 day.";
 "清除目录缓存" = "Clear Catalog Cache";
 
-
 "正在下载 Homebrew 目录，首次需要下载数 MB，可能需要十几秒…" = "Downloading the Homebrew catalog. The first run downloads a few MB and may take a few seconds…";
 "正在读取本地 Homebrew 目录…" = "Reading the local Homebrew catalog…";
 "正在更新 Homebrew 目录…" = "Updating the Homebrew catalog…";
@@ -974,47 +972,39 @@
 "Cask" = "Cask";
 "Formula" = "Formula";
 "HEAD" = "HEAD";
-"Homebrew 7 默认拒绝加载未信任 Tap 中的包。信任后才能在下方安装。" = "Homebrew 7 refuses to load packages from an untrusted tap by default. Trust it before installing below.";
 "从左侧选择 Tap，查看信任状态、仓库位置与其中的包。" = "Select a tap on the left to view its trust status, repository, and packages.";
 "仓库" = "Repository";
 "会执行 brew untap %@，删除本地克隆的 Tap 仓库。已安装的包不会被卸载。" = "This runs brew untap %@ and deletes the local tap clone. Installed packages are not removed.";
 "信任" = "Trust";
 "信任 Tap %@？" = "Trust tap %@?";
-"信任后 Homebrew 会允许加载「%@」中的 Formula、Cask 和命令。只写入 Homebrew 的信任记录，不会执行其中的脚本。" = "Trusting allows Homebrew to load formulae, casks, and commands from “%@”. This only writes Homebrew's trust record; it does not execute scripts from the tap.";
-"信任此 Tap" = "Trust This Tap";
+"信任此 Tap" = "Trust this tap";
 "信任此 Tap 后才能安装。" = "Trust this tap before installing.";
 "分支" = "Branch";
 "刷新列表" = "Refresh List";
-"刷新此 Tap 的目录" = "Refresh This Tap's Catalog";
+"刷新此 Tap 的目录" = "Refresh this tap's catalog";
 "取消信任" = "Untrust";
 "取消信任 Tap %@？" = "Untrust tap %@?";
-"取消信任后，Homebrew 7 将拒绝加载「%@」中的包。已经安装的包不受影响。" = "After untrusting, Homebrew 7 will refuse to load packages from “%@”. Installed packages are unaffected.";
-"在顶部输入 user/repo 或 GitHub 仓库地址。添加后会克隆仓库，并在这里列出其中的 Formula 与 Cask。" = "Enter user/repo or a GitHub repository URL above. Adding a tap clones the repository and lists its formulae and casks here.";
-"复制 Tap 名" = "Copy Tap Name";
+"在顶部输入 user/repo 或 GitHub 仓库地址。添加后会克隆仓库，并在这里列出其中的 Formula 与 Cask。" = "Enter user/repo or a GitHub repository URL above. Adding a tap clones the repository and lists its Formula and Cask packages here.";
 "官方" = "Official";
 "已信任" = "Trusted";
 "开启 Homebrew 功能后才能添加和管理 Tap。" = "Enable Homebrew to add and manage taps.";
-"打开仓库" = "Open Repository";
+"打开仓库" = "Open repository";
 "搜索此 Tap 中的包" = "Search this tap";
 "最近提交" = "Last Commit";
 "未信任" = "Untrusted";
 "正在读取「%@」的本地目录…" = "Reading the local catalog for “%@”…";
 "正在读取已安装的 Tap…" = "Reading installed taps…";
-"此 Tap 尚未信任" = "This Tap Is Not Trusted";
 "没有找到包" = "No Packages Found";
 "添加 Tap" = "Add Tap";
-"添加后会克隆 Tap 仓库，并在右侧列出其中的 Formula 与 Cask。也可以输入「user/repo 仓库地址」使用自定义远端。" = "Adding a tap clones its repository and lists its formulae and casks on the right. You can also enter “user/repo repository URL” for a custom remote.";
-"移除 Tap" = "Remove Tap";
+"移除 Tap" = "Remove tap";
 "移除 Tap %@？" = "Remove tap %@?";
-"第三方 Tap 需要信任后才能安装其中的包。" = "Third-party taps must be trusted before their packages can be installed.";
 "请调整搜索内容或类型筛选。" = "Adjust the search or type filter.";
 "输入 user/repo 或 GitHub 仓库地址" = "Enter user/repo or a GitHub repository URL";
 "还没有添加 Tap" = "No Taps Yet";
-"这个 Tap 的本地目录里没有 Formula 或 Cask。" = "This tap's local catalog contains no formulae or casks.";
+"这个 Tap 的本地目录里没有 Formula 或 Cask。" = "This tap's local catalog contains no Formula or Cask packages.";
 "选择一个 Tap" = "Select a Tap";
 "重新读取已安装的 Tap 列表和本地目录。" = "Reload installed taps and their local catalogs.";
 "无法读取 Tap 列表，请检查 Homebrew 是否正常。" = "Could not read the tap list. Check that Homebrew is working.";
-"请输入 user/repo，或 GitHub 上的 Tap 仓库地址。" = "Enter user/repo or a GitHub tap repository URL.";
 "Homebrew 当前不可用。" = "Homebrew is currently unavailable.";
 "添加 Tap %@" = "Add Tap %@";
 "添加 Tap 失败。请检查名称、网络或代理设置。" = "Could not add the tap. Check the name, network, or proxy settings.";
@@ -1029,16 +1019,35 @@
 "Homebrew Tap" = "Homebrew Tap";
 
 "发现 Tap" = "Discover Taps";
-"在 GitHub 浏览更多" = "Browse More on GitHub";
 "执行 brew tap %@" = "Run brew tap %@";
-"按最近 30 天安装量排序。数据来自 Homebrew 官方统计。" = "Sorted by installs in the last 30 days, using Homebrew's official statistics.";
-"按最近 30 天安装量查找可添加的第三方 Tap。" = "Find third-party taps to add by installs in the last 30 days.";
+"按最近 30 天安装量查找可添加的第三方 Tap。" = "Find third-party taps to add, ranked by installs over the last 30 days.";
 "搜索 Tap 或包名" = "Search taps or package names";
-"无法读取 Tap 发现列表，请检查网络连接。" = "Could not read the tap discovery list. Check your network connection.";
-"正在读取 Tap 发现列表…" = "Reading tap discovery…";
-"没有匹配的 Tap，请调整搜索内容。" = "No taps match. Adjust your search.";
+"没有匹配的 Tap，请调整搜索内容。" = "No taps match. Try a different search.";
 "没有找到 Tap" = "No Taps Found";
 "添加" = "Add";
-"统计中还没有可添加的第三方 Tap。" = "No third-party taps are available in the statistics yet.";
-"统计只包含最近 30 天有安装记录的第三方 Tap。没有记录的 Tap 可以手动添加，或在 GitHub 上浏览。" = "Statistics only include third-party taps with installs in the last 30 days. You can add other taps manually or browse GitHub.";
-"近 30 天下载量：%@" = "Downloads in the last 30 days: %@";
+
+"本地路径" = "Local Path";
+"安装量" = "Installs";
+"1 个 Formula" = "1 formula";
+"%d 个 Formula" = "%d formulas";
+"1 个 Cask" = "1 cask";
+"%d 个 Cask" = "%d casks";
+"复制 Tap 名称" = "Copy tap name";
+"此 Tap 未受信任" = "Tap Not Trusted";
+"Homebrew 7 默认拒绝加载未受信任 Tap 中的包。信任后才能安装下方的包。" = "Homebrew 7 refuses to load packages from an untrusted tap by default. Trust it before installing packages below.";
+"第三方 Tap 需要先信任，才能安装其中的包。" = "Third-party taps must be trusted before their packages can be installed.";
+"取消信任后，Homebrew 7 将拒绝加载「%@」中的包。已安装的包不受影响。" = "After untrusting, Homebrew 7 will refuse to load packages from “%@”. Installed packages are unaffected.";
+"信任「%@」后，Homebrew 会允许加载其中的 Formula、Cask 和命令。此操作只写入 Homebrew 的信任记录，不会执行 Tap 中的脚本。" = "Trusting “%@” allows Homebrew to load its Formula, Cask, and command definitions. This only writes Homebrew's trust record; it does not execute scripts from the tap.";
+"在 GitHub 上浏览更多" = "Browse more on GitHub";
+"按最近 30 天安装量排序，数据来自 Homebrew 官方统计。" = "Sorted by installs over the last 30 days, using Homebrew's official statistics.";
+"列表只包含最近 30 天有安装记录的第三方 Tap。其他 Tap 可以手动添加，或在 GitHub 上浏览。" = "The list only includes third-party taps with installs in the last 30 days. You can add other taps manually or browse GitHub.";
+"统计中暂时没有可添加的第三方 Tap。" = "No third-party taps are available in the statistics yet.";
+"正在查找可添加的 Tap…" = "Finding taps to add…";
+"无法加载可添加的 Tap，请检查网络连接。" = "Could not load available taps. Check your network connection.";
+"近 30 天安装量：%@" = "Installs in the last 30 days: %@";
+
+"添加后会克隆 Tap 仓库，并在右侧列出其中的 Formula 与 Cask。需要使用自定义远端时，输入 Tap 名和 Git 地址（用空格分隔）。" = "Adding a tap clones its repository and lists its Formula and Cask packages on the right. For a custom remote, enter the tap name and Git URL separated by a space.";
+
+"显示 %d 个" = "Showing %d";
+
+"请输入 user/repo、GitHub 地址，或「Tap 名 + Git 地址」。" = "Enter user/repo, a GitHub URL, or a tap name plus a Git URL.";
