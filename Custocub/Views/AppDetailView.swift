@@ -161,6 +161,12 @@ struct AppDetailView: View {
                         Spacer()
                     }
                     DetailRow(label: "来源", value: app.source.title)
+                    if let previousSource = context.previousSource {
+                        DetailRow(
+                            label: "安装来源变化",
+                            value: "\(previousSource.title) → \(app.source.title)"
+                        )
+                    }
                     DetailRow(label: "类型", value: app.isSystemApp ? L.t("系统内置应用") : L.t("第三方应用"))
                     DetailRow(label: "架构", value: app.architectureText, monospaced: true)
                     if let steamAppID = app.steamAppID {

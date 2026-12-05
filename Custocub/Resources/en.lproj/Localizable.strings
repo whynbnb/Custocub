@@ -780,15 +780,15 @@
 "%d 个可更新的 Formula" = "%d upgradable formulae";
 "%d 个可更新的 Cask" = "%d upgradable casks";
 "已更新" = "Updated";
-"版本与最近快照不同的应用" = "Apps whose version differs from the latest snapshot";
+"版本或安装来源与最近快照不同的应用" = "Apps whose version or install source differs from the latest snapshot";
 "最近快照里有、但当前没有安装的应用" = "Apps in the latest snapshot that are no longer installed";
 "对比快照「%@」" = "Compared with “%@”";
-"没有版本变化的应用" = "No apps with version changes";
+"没有版本或来源变化的应用" = "No apps with version or source changes";
 "最近快照里的应用都还装着" = "Every app in the latest snapshot is still installed";
 "还没有快照" = "No snapshots yet";
 "保存一个快照后，才能对比出已更新和已卸载的应用。" = "Save a snapshot to see which apps were updated or uninstalled.";
 "版本变化" = "Version change";
-"与最近一次快照对比，版本发生变化的应用" = "Apps whose version changed since the latest snapshot";
+"与最近一次快照对比，版本或安装来源发生变化的应用" = "Apps whose version or install source changed since the latest snapshot";
 "最近一次快照里记录过、但当前没有安装的应用" = "Apps recorded in the latest snapshot that are no longer installed";
 "新安装" = "New";
 "最近快照之后新安装的应用" = "Apps installed since the latest snapshot";
@@ -1051,3 +1051,4 @@
 "显示 %d 个" = "Showing %d";
 
 "请输入 user/repo、GitHub 地址，或「Tap 名 + Git 地址」。" = "Enter user/repo, a GitHub URL, or a tap name plus a Git URL.";
+"安装来源变化" = "Install source change";

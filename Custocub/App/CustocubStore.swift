@@ -47,6 +47,8 @@ struct SelectedAppContext {
     let snapshot: AppSnapshot?
     /// 「已更新」列表里，这个应用在最近快照中的旧版本号。
     var previousVersion: String? = nil
+    /// 「已更新」列表里，安装来源发生变化时最近快照中的旧来源。
+    var previousSource: AppSource? = nil
 }
 
 /// 侧边栏计数缓存：启动时先用上一次扫描的结果完整显示，
@@ -338,8 +340,14 @@ final class CustocubStore: ObservableObject {
 
         case .updated:
             guard let app = updatedApps.first(where: { $0.id == selectedAppID }) else { return nil }
-            let oldVersion = latestSnapshot?.apps.first { comparisonKey(for: $0) == comparisonKey(for: app) }?.version
-            return SelectedAppContext(app: app, galleryItem: nil, snapshot: nil, previousVersion: oldVersion)
+            let old = latestSnapshot?.apps.first { comparisonKey(for: $0) == comparisonKey(for: app) }
+            return SelectedAppContext(
+                app: app,
+                galleryItem: nil,
+                snapshot: nil,
+                previousVersion: old.flatMap { Self.versionChanged(from: $0, to: app) ? $0.version : nil },
+                previousSource: old.flatMap { Self.sourceChanged(from: $0, to: app) ? $0.source : nil }
+            )
 
         case .uninstalled:
             guard let snapshot = latestSnapshot,
@@ -750,7 +758,7 @@ final class CustocubStore: ObservableObject {
         return apps.filter { !snapshotKeys.contains(comparisonKey(for: $0)) }
     }
 
-    /// 最近快照里记录过、版本已经变化、且当前仍在的应用。
+    /// 最近快照里记录过、版本或安装来源已经变化、且当前仍在的应用。
     var updatedApps: [AppRecord] {
         guard hasScanned, let snapshot = latestSnapshot else { return [] }
         var previous: [String: AppRecord] = [:]
@@ -760,6 +768,7 @@ final class CustocubStore: ObservableObject {
         return apps.filter { app in
             guard let old = previous[comparisonKey(for: app)] else { return false }
             return Self.versionChanged(from: old, to: app)
+                || Self.sourceChanged(from: old, to: app)
         }
     }
 
@@ -924,6 +933,11 @@ final class CustocubStore: ObservableObject {
     private static func iconSignature(for app: AppRecord) -> String {
         let updated = app.updatedAt?.timeIntervalSince1970 ?? 0
         return "\(app.version ?? "")|\(app.build ?? "")|\(updated)"
+    }
+
+    /// 安装来源（App Store、Homebrew、Steam 等）是否发生变化。
+    private static func sourceChanged(from old: AppRecord, to new: AppRecord) -> Bool {
+        old.source != new.source
     }
 
     private static func versionChanged(from old: AppRecord, to new: AppRecord) -> Bool {
