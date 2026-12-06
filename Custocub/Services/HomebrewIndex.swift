@@ -46,32 +46,43 @@ struct HomebrewIndex: Sendable {
                 includingPropertiesForKeys: [],
                 options: [.skipsHiddenFiles]
             ) {
-                for case let url as URL in enumerator where url.pathExtension.lowercased() == "app" {
-                    appNames.insert(url.lastPathComponent.lowercased())
-                    enumerator.skipDescendants()
+                // Drain temporary URL objects while walking large Caskroom trees.
+                var finished = false
+                while !finished {
+                    finished = autoreleasepool {
+                        for _ in 0..<256 {
+                            guard let entry = enumerator.nextObject() else { return true }
+                            guard let url = entry as? URL, url.pathExtension.lowercased() == "app" else { continue }
+                            appNames.insert(url.lastPathComponent.lowercased())
+                            enumerator.skipDescendants()
+                        }
+                        return false
+                    }
                 }
             }
 
             // pkg 安装型 cask 的 .app 不在 Caskroom 里，需要通过安装收据反查。
             for cask in casks {
-                let receiptURL = cask
-                    .appendingPathComponent(".metadata", isDirectory: true)
-                    .appendingPathComponent("INSTALL_RECEIPT.json")
-                guard let data = try? Data(contentsOf: receiptURL),
-                      let receipt = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+                autoreleasepool {
+                    let receiptURL = cask
+                        .appendingPathComponent(".metadata", isDirectory: true)
+                        .appendingPathComponent("INSTALL_RECEIPT.json")
+                    guard let data = try? Data(contentsOf: receiptURL),
+                          let receipt = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
 
-                let appPaths = appArtifactPaths(in: receipt) {
-                    let configURL = receiptURL.deletingLastPathComponent().appendingPathComponent("config.json")
-                    return try? Data(contentsOf: configURL)
-                }
-                installedAppPaths.formUnion(appPaths)
+                    let appPaths = appArtifactPaths(in: receipt) {
+                        let configURL = receiptURL.deletingLastPathComponent().appendingPathComponent("config.json")
+                        return try? Data(contentsOf: configURL)
+                    }
+                    installedAppPaths.formUnion(appPaths)
 
-                if receiptIndex == nil {
-                    receiptIndex = ReceiptIndex()
+                    if receiptIndex == nil {
+                        receiptIndex = ReceiptIndex()
+                    }
+                    installedAppPaths.formUnion(
+                        receiptIndex?.appPaths(inReceipt: receipt) ?? []
+                    )
                 }
-                installedAppPaths.formUnion(
-                    receiptIndex?.appPaths(inReceipt: receipt) ?? []
-                )
             }
         }
 
