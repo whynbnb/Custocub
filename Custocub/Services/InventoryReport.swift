@@ -14,6 +14,14 @@ struct InventoryReportSource: Sendable {
     let osVersion: String
     let note: String
     let isSnapshot: Bool
+    let unreadableScanPaths: [String]?
+
+    var coverageText: String {
+        guard let unreadableScanPaths else { return L.t("未记录扫描覆盖状态") }
+        return unreadableScanPaths.isEmpty
+            ? L.t("已完成预定范围的扫描")
+            : L.t("扫描不完整：%d 个位置无法读取。", unreadableScanPaths.count)
+    }
 
     static func snapshot(_ snapshot: AppSnapshot) -> InventoryReportSource {
         InventoryReportSource(
@@ -24,11 +32,12 @@ struct InventoryReportSource: Sendable {
             hostName: snapshot.hostName,
             osVersion: snapshot.osVersion,
             note: snapshot.note,
-            isSnapshot: true
+            isSnapshot: true,
+            unreadableScanPaths: snapshot.unreadableScanPaths
         )
     }
 
-    static func currentScan(apps: [AppRecord], lastScanAt: Date?) -> InventoryReportSource {
+    static func currentScan(apps: [AppRecord], lastScanAt: Date?, unreadableScanPaths: [String]) -> InventoryReportSource {
         InventoryReportSource(
             title: L.t("当前扫描"),
             apps: apps,
@@ -37,7 +46,8 @@ struct InventoryReportSource: Sendable {
             hostName: Host.current().localizedName ?? "Mac",
             osVersion: ProcessInfo.processInfo.operatingSystemVersionString,
             note: "",
-            isSnapshot: false
+            isSnapshot: false,
+            unreadableScanPaths: unreadableScanPaths
         )
     }
 }
@@ -164,7 +174,8 @@ enum InventoryReport {
 
         var metaLines = [
             meta.prefix(2).joined(separator: " · "),
-            meta.dropFirst(2).joined(separator: " · ")
+            meta.dropFirst(2).joined(separator: " · "),
+            L.t("扫描覆盖：%@", source.coverageText)
         ]
         if !source.note.isEmpty {
             metaLines.append(L.t("备注：%@", source.note))
@@ -316,7 +327,8 @@ enum InventoryReport {
             L.t("类型"),
             L.t("大小（字节）"),
             L.t("更新于"),
-            L.t("应用路径")
+            L.t("应用路径"),
+            L.t("扫描覆盖")
         ]
 
         var lines = [header.map(csvField).joined(separator: ",")]
@@ -332,8 +344,14 @@ enum InventoryReport {
                 app.typeTitle,
                 app.sizeInBytes.map(String.init) ?? "",
                 app.updatedAt.map { isoDate($0) } ?? "",
-                app.path
+                app.path,
+                source.coverageText
             ]
+            lines.append(row.map(csvField).joined(separator: ","))
+        }
+        // Keep scan coverage visible even when no apps were found, without changing the CSV schema.
+        if apps.isEmpty {
+            let row = Array(repeating: "", count: header.count - 1) + [source.coverageText]
             lines.append(row.map(csvField).joined(separator: ","))
         }
 
@@ -342,7 +360,7 @@ enum InventoryReport {
     }
 
     private static func csvField(_ value: String) -> String {
-        guard value.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" }) else {
+        guard value.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else {
             return value
         }
         return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
@@ -361,7 +379,7 @@ enum InventoryReport {
     private static let margin: CGFloat = 36
     private static let rowHeight: CGFloat = 20
     private static let tableHeaderHeight: CGFloat = 22
-    private static let firstTableTop: CGFloat = 164
+    private static let firstTableTop: CGFloat = 180
     private static let continuationTableTop: CGFloat = 64
     private static let footerReserved: CGFloat = 44
 
@@ -538,6 +556,15 @@ enum InventoryReport {
                     context: context
                 )
             }
+            drawText(
+                L.t("扫描覆盖：%@", source.coverageText),
+                font: bodyFont,
+                color: secondary,
+                x: margin,
+                top: 162,
+                maxWidth: pageWidth - margin * 2,
+                context: context
+            )
         } else {
             tableTop = continuationTableTop
             drawText(

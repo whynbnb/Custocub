@@ -325,8 +325,8 @@ struct ContentView: View {
         if let snapshot = store.selectedSnapshot {
             return .snapshot(snapshot)
         }
-        if !store.apps.isEmpty {
-            return .currentScan(apps: store.apps, lastScanAt: store.lastScanAt)
+        if store.hasScanned {
+            return .currentScan(apps: store.apps, lastScanAt: store.lastScanAt, unreadableScanPaths: store.unreadableScanPaths)
         }
         if let latest = store.latestSnapshot {
             return .snapshot(latest)

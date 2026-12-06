@@ -189,6 +189,11 @@
 "没有确认卸载的应用" = "No confirmed uninstalls";
 "扫描不完整，暂不判断卸载。" = "The scan is incomplete; uninstalls cannot be determined.";
 "扫描不完整，部分目录无法读取。" = "The scan is incomplete because some directories could not be read.";
+"扫描覆盖" = "Scan Coverage";
+"扫描覆盖：%@" = "Scan Coverage: %@";
+"未记录扫描覆盖状态" = "Scan coverage was not recorded";
+"已完成预定范围的扫描" = "Planned scan scope completed";
+"扫描不完整：%d 个位置无法读取。" = "Incomplete scan: %d locations could not be read.";
 "部分目录未完成扫描，新增或移除结果可能不完整。" = "Some directories were not scanned; additions or removals may be incomplete.";
 "%d 条应用记录因扫描覆盖范围无法确认新增或移除。" = "Scan coverage did not allow additions or removals to be verified for %d app records.";
 "未发现可确认的应用变化" = "No Confirmed App Changes";

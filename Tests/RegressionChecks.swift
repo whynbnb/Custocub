@@ -1,4 +1,5 @@
 import Foundation
+import PDFKit
 
 @main
 struct RegressionChecks {
@@ -7,6 +8,7 @@ struct RegressionChecks {
         let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try await checkSnapshots(in: directory)
         try checkBrewSnapshotMetadata(in: directory)
+        checkInventoryReportCoverage()
         checkAppMatching()
         checkCaskComparison()
         checkSourceInference()
@@ -16,6 +18,30 @@ struct RegressionChecks {
         try await checkSteamScan(in: directory)
         await checkBrewOutput()
         print("Custocub regression checks passed")
+    }
+
+    private static func checkInventoryReportCoverage() {
+        let app = record(name: "Example")
+        let live = InventoryReportSource.currentScan(apps: [app], lastScanAt: nil, unreadableScanPaths: ["/Applications/Private"])
+        let legacy = InventoryReportSource.snapshot(AppSnapshot(name: "Legacy", apps: [app]))
+        var snapshot = AppSnapshot(name: "Empty", apps: [])
+        snapshot.unreadableScanPaths = []
+        let empty = InventoryReportSource.snapshot(snapshot)
+
+        for (source, status) in [
+            (live, L.t("扫描不完整：%d 个位置无法读取。", 1)),
+            (legacy, L.t("未记录扫描覆盖状态")),
+            (empty, L.t("已完成预定范围的扫描"))
+        ] {
+            precondition(InventoryReport.html(source).contains(status))
+            precondition(InventoryReport.csv(source).contains(status))
+            let pdf = PDFDocument(data: InventoryReport.pdf(source))
+            let pdfText = pdf?.page(at: 0)?.string ?? ""
+            let normalized = { (text: String) in text.filter { !$0.isWhitespace } }
+            precondition(normalized(pdfText).contains(normalized(status)), "PDF text: \(pdfText)")
+        }
+        let csvLines = InventoryReport.csv(empty).components(separatedBy: "\r\n")
+        precondition(csvLines.count == 3 && csvLines[0].split(separator: ",").count == csvLines[1].split(separator: ",", omittingEmptySubsequences: false).count)
     }
 
     private static func checkBrewSnapshotMetadata(in directory: URL) throws {

@@ -141,6 +141,8 @@ Use **More → Export Report** in the toolbar to export the current scan or the 
 | PDF | A paginated A4 report with the same summary and table |
 | CSV | UTF-8 with BOM, including Bundle ID, build, architecture, raw size, update time, and install path |
 
+All three formats indicate whether the planned scan completed, how many locations could not be read, or whether an older snapshot did not record scan coverage. In CSV this appears in the **Scan Coverage** column.
+
 The source breakdown follows the **Show Developer Apps** setting: manually installed developer apps appear under Developer Apps when enabled, and under Manual when disabled.
 
 ## Gallery
