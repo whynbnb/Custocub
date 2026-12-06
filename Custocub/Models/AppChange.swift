@@ -374,7 +374,7 @@ enum ComparisonReport {
                 if let steamAppID = change.app.steamAppID {
                     lines.append(L.t("- Steam App ID：%@", steamAppID))
                 }
-                lines.append(L.t("- 来源：%@", change.app.source.title))
+                lines.append(L.t("- 来源：%@", change.app.sourceDisplayTitle))
                 lines.append(L.t("- 类型：%@", change.app.typeTitle))
                 lines.append(L.t("- 架构：%@", change.app.architectureText))
 

@@ -234,7 +234,7 @@ private struct PresentationCard: View {
                 }
             }
 
-            SourceBadge(source: item.app.source, compact: true)
+            SourceBadge(app: item.app, compact: true)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 20)

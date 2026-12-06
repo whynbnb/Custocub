@@ -92,7 +92,7 @@ struct AppStorySheet: View {
             StoryMetric(
                 title: "当前状态",
                 value: story.installationStatus.title,
-                detail: app.source.title
+                detail: app.sourceDisplayTitle
             )
         }
     }
@@ -104,7 +104,7 @@ struct AppStorySheet: View {
             DetailRow(label: "构建号", value: app.build ?? L.t("无"))
             DetailRow(label: "Bundle ID", value: app.displayBundleIdentifier, monospaced: true)
             DetailRow(label: "大小", value: app.displaySize)
-            DetailRow(label: "来源", value: app.source.title)
+            DetailRow(label: "来源", value: app.sourceDisplayTitle)
             DetailRow(label: "平台", value: app.platform.title)
             DetailRow(label: "架构", value: app.architectureText, monospaced: true)
             DetailRow(label: "最低系统", value: app.minimumSystemVersion ?? L.t("未声明"))
@@ -196,7 +196,7 @@ struct AppStorySheet: View {
 
             Spacer()
 
-            SourceBadge(source: entry.source, compact: true)
+            SourceBadge(source: entry.source, compact: true, displayTitle: entry.sourceDisplayTitle)
 
             Text(entry.sizeInBytes?.formatted(.byteCount(style: .file)) ?? "—")
                 .font(.caption.monospacedDigit())

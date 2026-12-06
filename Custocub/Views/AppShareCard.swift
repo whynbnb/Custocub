@@ -73,7 +73,7 @@ struct AppShareCard: View {
                             .textSelection(.enabled)
 
                         HStack(spacing: 8) {
-                            SourceBadge(source: app.source)
+                            SourceBadge(app: app)
                             PlatformBadge(platform: app.platform)
                             TypeBadge(isSystem: app.isSystemApp)
                         }
@@ -126,7 +126,7 @@ struct AppShareCard: View {
 
                     Spacer()
 
-                    Text(app.source.title)
+                    Text(app.sourceDisplayTitle)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.55))
                 }

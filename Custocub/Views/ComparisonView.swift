@@ -492,7 +492,7 @@ private struct ChangeRow: View {
                 Spacer()
 
                 PlatformBadge(platform: change.app.platform)
-                SourceBadge(source: change.app.source, compact: true)
+                SourceBadge(app: change.app, compact: true)
             }
             .padding(.vertical, 5)
         }
@@ -541,7 +541,7 @@ private struct MetadataDetails: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             HStack(spacing: 8) {
-                SourceBadge(source: app.source)
+                SourceBadge(app: app)
                 PlatformBadge(platform: app.platform)
                 TypeBadge(isSystem: app.isSystemApp)
                 if app.isOwn {

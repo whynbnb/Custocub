@@ -159,7 +159,7 @@ struct AppDetailView: View {
 
                 SectionCard(title: "来源与平台") {
                     HStack(spacing: 8) {
-                        SourceBadge(source: app.source)
+                        SourceBadge(app: app)
                         PlatformBadge(platform: app.platform)
                         TypeBadge(isSystem: app.isSystemApp)
                         Spacer()

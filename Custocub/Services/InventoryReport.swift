@@ -180,7 +180,7 @@ enum InventoryReport {
             <tr>
               <td><div class="name">\(escape(app.displayName))</div>\(subtitle)</td>
               <td>\(escape(app.displayVersion))</td>
-              <td>\(escape(app.source.title))</td>
+              <td>\(escape(app.sourceDisplayTitle))</td>
               <td>\(escape(app.platform.shortTitle))</td>
               <td>\(escape(app.typeTitle))</td>
               <td class="num">\(escape(size))</td>
@@ -326,7 +326,7 @@ enum InventoryReport {
                 app.bundleIdentifier ?? "",
                 app.version ?? "",
                 app.build ?? "",
-                app.source.title,
+                app.sourceDisplayTitle,
                 app.platform.shortTitle,
                 app.architectureText,
                 app.typeTitle,
@@ -668,7 +668,7 @@ enum InventoryReport {
             let values = [
                 app.displayName,
                 app.displayVersion,
-                app.source.shortTitle,
+                app.hasSourceEvidence ? app.source.shortTitle : "\(app.source.shortTitle) ?",
                 app.platform.shortTitle,
                 app.typeTitle,
                 sizeText,

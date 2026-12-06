@@ -9,6 +9,7 @@ struct AppStory: Sendable {
         let version: String?
         let build: String?
         let source: AppSource
+        let sourceDisplayTitle: String
         let sizeInBytes: Int64?
 
         var id: String {

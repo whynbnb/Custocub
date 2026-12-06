@@ -126,15 +126,30 @@ struct AppIconView: View {
 struct SourceBadge: View {
     let source: AppSource
     var compact = false
+    private var displayTitle: String? = nil
+
+    init(source: AppSource, compact: Bool = false, displayTitle: String? = nil) {
+        self.source = source
+        self.compact = compact
+        self.displayTitle = displayTitle
+    }
+
+    init(app: AppRecord, compact: Bool = false) {
+        self.init(source: app.source, compact: compact, displayTitle: app.sourceDisplayTitle)
+    }
 
     var body: some View {
-        Label(compact ? source.shortTitle : source.title, systemImage: source.symbol)
+        let title = displayTitle ?? source.title
+        let showsUncertainty = title != source.title
+        Label(compact ? source.shortTitle : source.title, systemImage: showsUncertainty ? "questionmark.circle" : source.symbol)
             .font(.caption.weight(.medium))
             .lineLimit(1)
             .foregroundStyle(source.color)
             .padding(.horizontal, compact ? 6 : 8)
             .frame(height: 22)
             .background(source.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+            .help(Text("\(L.t("来源")): \(title)"))
+            .accessibilityLabel(Text(title))
     }
 }
 

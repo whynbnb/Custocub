@@ -759,7 +759,7 @@ private struct AppTable: View {
             .width(min: 60, ideal: 80, max: 110)
 
             TableColumn("来源") { app in
-                SourceBadge(source: app.source, compact: true)
+                SourceBadge(app: app, compact: true)
             }
             .width(min: 90, ideal: 112, max: 150)
 

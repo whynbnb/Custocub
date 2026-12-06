@@ -557,7 +557,7 @@ private struct GalleryCard: View {
             .frame(maxWidth: .infinity)
 
             HStack(spacing: 5) {
-                SourceBadge(source: app.source, compact: true)
+                SourceBadge(app: app, compact: true)
                 Spacer(minLength: 0)
                 Text(app.displaySize)
                     .font(.caption2)

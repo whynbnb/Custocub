@@ -971,6 +971,7 @@ final class CustocubStore: ObservableObject {
                         version: item.version,
                         build: item.build,
                         source: item.source,
+                        sourceDisplayTitle: item.sourceDisplayTitle,
                         sizeInBytes: item.sizeInBytes
                     )
                 )
