@@ -9,6 +9,7 @@ struct RegressionChecks {
         checkAppMatching()
         checkCaskComparison()
         checkSourceInference()
+        checkSteamShortcuts()
         try await checkIOSScan(in: directory)
         await checkBrewOutput()
         print("Custocub regression checks passed")
@@ -159,6 +160,13 @@ struct RegressionChecks {
         task.cancel()
         let cancelled = await task.value
         precondition(cancelled.result.wasCancelled)
+    }
+
+    private static func checkSteamShortcuts() {
+        precondition(SteamDetector.shortcutAppID(in: "#!/bin/sh\nopen steam://run/42\n") == "42")
+        precondition(SteamDetector.shortcutAppID(in: "exec /usr/bin/open -a Steam 'steam://run/123'\n") == "123")
+        precondition(SteamDetector.shortcutAppID(in: "# open steam://run/42\necho steam://run/43\n") == nil)
+        precondition(SteamDetector.shortcutAppID(in: "open steam://run/42other\n") == nil)
     }
 
     private static func checkIOSScan(in directory: URL) async throws {

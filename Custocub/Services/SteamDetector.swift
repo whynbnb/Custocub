@@ -10,20 +10,28 @@ import Foundation
 ///
 /// 这组特征比按游戏名称或 Bundle ID 判断可靠得多。
 enum SteamDetector {
+    private static let launchCommand = try? NSRegularExpression(
+        pattern: #"^[\t ]*(?:exec[\t ]+)?(?:/usr/bin/)?open[\t ]+(?:[^#\r\n]*?[\t ]+)?["']?steam://run/([0-9]+)["']?(?=[\t ;]|$)"#,
+        options: .anchorsMatchLines
+    )
+
     static func shortcutAppID(for appURL: URL, info: [String: Any]) -> String? {
         guard (info["CFBundleExecutable"] as? String) == "run.sh" else { return nil }
 
         let scriptURL = appURL.appendingPathComponent("Contents/MacOS/run.sh")
         guard let data = try? Data(contentsOf: scriptURL),
               data.count <= 64 * 1024,
-              let script = String(data: data, encoding: .utf8),
-              let marker = script.range(of: "steam://run/") else {
+              let script = String(data: data, encoding: .utf8) else {
             return nil
         }
 
-        let appID = script[marker.upperBound...].prefix { $0.isNumber }
-        guard !appID.isEmpty else { return nil }
-        return String(appID)
+        return shortcutAppID(in: script)
+    }
+
+    static func shortcutAppID(in script: String) -> String? {
+        guard let match = launchCommand?.firstMatch(in: script, range: NSRange(script.startIndex..., in: script)),
+              let id = Range(match.range(at: 1), in: script) else { return nil }
+        return String(script[id])
     }
 }
 
