@@ -1,0 +1,11 @@
+name: Build and regression checks
+
+on: [push, pull_request]
+
+jobs:
+  macos:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -project Custocub.xcodeproj -scheme Custocub -configuration Debug -destination 'generic/platform=macOS' ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO -quiet build
+      - run: bash Tests/run.sh

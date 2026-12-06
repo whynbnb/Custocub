@@ -1415,7 +1415,7 @@ final class CustocubStore: ObservableObject {
             TerminationCoordinator.shared.endSave()
             isSavingSnapshot = false
         }
-        await snapshotLoadTask?.value
+        await waitForSnapshots()
 
         // Homebrew 功能关闭时不读取，避免执行 brew 命令。
         // 与体积计算并行执行，不增加保存快照的等待时间。
@@ -1555,7 +1555,7 @@ final class CustocubStore: ObservableObject {
             TerminationCoordinator.shared.endSave()
             isImportingSnapshots = false
         }
-        await snapshotLoadTask?.value
+        await waitForSnapshots()
         do {
             let existingIDs = Set(snapshots.map(\.id))
             let (count, saved) = try await Task.detached(priority: .userInitiated) { [repository] in
@@ -1598,6 +1598,10 @@ final class CustocubStore: ObservableObject {
     }
 
     // MARK: - Persistence
+
+    func waitForSnapshots() async {
+        await snapshotLoadTask?.value
+    }
 
     private func loadSnapshots() async {
         defer {

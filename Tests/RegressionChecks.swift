@@ -1,0 +1,110 @@
+import Foundation
+
+@main
+struct RegressionChecks {
+    @MainActor
+    static func main() async throws {
+        let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        try await checkSnapshots(in: directory)
+        checkAppMatching()
+        checkCaskComparison()
+        checkSourceInference()
+        print("Custocub regression checks passed")
+    }
+
+    @MainActor
+    private static func checkSnapshots(in directory: URL) async throws {
+        let repo = SnapshotRepository(directoryURL: directory.appendingPathComponent("Snapshots"))
+        var app = record(name: "Example")
+        app.iconData = Data([1, 2, 3])
+        let local = AppSnapshot(name: "Local", createdAt: Date(timeIntervalSince1970: 100), apps: [app])
+        let light = try repo.save(local)
+        let localURL = repo.directoryURL.appendingPathComponent("\(local.id).json")
+        let original = try Data(contentsOf: localURL)
+
+        var conflict = local
+        conflict.apps[0].version = "9.9"
+        // Simulate an import from a different machine with the same Mac name.
+        let remote = AppSnapshot(name: "Imported", createdAt: Date(timeIntervalSince1970: 200), apps: [app])
+        let imported = try repo.importNew([conflict, remote, remote], excluding: [])
+        precondition(imported.map(\.id) == [remote.id])
+        let afterImport = try Data(contentsOf: localURL)
+        precondition(afterImport == original)
+
+        var edited = light
+        edited.name = "Renamed"
+        edited.note = "A note"
+        try repo.updateMetadata(for: edited)
+        let afterMetadataEdit = try Data(contentsOf: localURL)
+        precondition(afterMetadataEdit == original)
+        let export = directory.appendingPathComponent("export.json")
+        try repo.export(edited, to: export)
+        let exported = try repo.decodeImport(from: export).first
+        precondition(exported?.name == edited.name && exported?.note == edited.note)
+        precondition(exported?.apps.first?.iconData == app.iconData)
+
+        let badFile = repo.directoryURL.appendingPathComponent("broken.json")
+        try Data("{".utf8).write(to: badFile)
+        let loadResult = try repo.loadWithIssues()
+        precondition(loadResult.unreadableFiles == ["broken.json"])
+        precondition(loadResult.snapshots.first { $0.id == local.id }?.name == edited.name)
+        let store = CustocubStore(repository: repo, sizeCache: SizeCache(fileURL: nil))
+        await store.waitForSnapshots()
+        precondition(store.latestSnapshot?.id == local.id)
+        precondition(store.snapshots.count == 2)
+    }
+
+    private static func checkAppMatching() {
+        let app = record(name: "Example")
+        var rc = app
+        rc.path = "/Applications/Example RC.app"
+        var moved = app
+        moved.path = "/Applications/Utilities/Example.app"
+        moved.build = "2"
+        let matches = AppChange.match([app, rc], [moved, rc])
+        precondition(matches.previousByPath[moved.path]?.path == app.path)
+        precondition(matches.added.isEmpty && matches.removed.isEmpty)
+        var incomplete = AppSnapshot(name: "Incomplete", apps: [rc])
+        incomplete.unreadableScanPaths = ["/Applications/Utilities"]
+        let old = AppSnapshot(name: "Old", apps: [moved, rc])
+        precondition(AppChange.compare(old, incomplete).isEmpty)
+        precondition(AppChange.compare(incomplete, old).isEmpty)
+    }
+
+    private static func checkCaskComparison() {
+        let cask = BrewCaskRecord(token: "example", version: "1", tap: "example/tools")
+        let recorded = AppSnapshot(name: "Casks", apps: [], casks: [cask])
+        var unrecorded = AppSnapshot(name: "Not captured", apps: [])
+        precondition(BrewCaskChange.compare(recorded, unrecorded).isEmpty)
+        unrecorded.casksCaptured = true
+        precondition(BrewCaskChange.compare(recorded, unrecorded).map(\.kind) == [.removed])
+        precondition(recorded.brewfileText.contains("tap \"example/tools\""))
+        precondition(recorded.brewfileText.contains("cask \"example/tools/example\""))
+        precondition(BrewService.decodeInventory(Data("{}".utf8)) == nil)
+        precondition(BrewTapService.decodeTapInfo(Data("[]".utf8))?.isEmpty == true)
+        precondition(BrewTapService.decodeTapInfo(Data("{}".utf8)) == nil)
+    }
+
+    private static func checkSourceInference() {
+        let app = record(name: "Example")
+        let index = HomebrewIndex(appNames: [], caskNames: ["example"], installedAppPaths: [])
+        precondition(index.match(appURL: URL(fileURLWithPath: app.path), resolvedPath: app.path) == .nameOnly)
+        var inferred = app
+        inferred.source = .homebrew
+        inferred.isSourceInferred = true
+        precondition(!inferred.hasSourceChange(from: app))
+        inferred.isSourceInferred = false
+        precondition(inferred.hasSourceChange(from: app))
+    }
+
+    private static func record(name: String) -> AppRecord {
+        let path = "/Applications/\(name).app"
+        return AppRecord(
+            path: path, resolvedPath: path, name: name, bundleIdentifier: "org.example.app",
+            version: "1", build: "1", executablePath: nil, source: .appStore,
+            isSystemApp: false, architectures: ["arm64"], isIOSApp: false,
+            wrappedAppPath: nil, sizeInBytes: nil, installedAt: nil, updatedAt: nil,
+            minimumSystemVersion: nil, iconData: nil, lastSeenAt: Date(timeIntervalSince1970: 100)
+        )
+    }
+}
