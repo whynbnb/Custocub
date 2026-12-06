@@ -26,6 +26,7 @@ struct SizeCache: Sendable {
     }()
 
     private(set) var entries: [String: CachedAppSize]
+    private var needsSave = false
     let fileURL: URL?
 
     init(fileURL: URL? = SizeCache.defaultFileURL, entries: [String: CachedAppSize] = [:]) {
@@ -71,14 +72,17 @@ struct SizeCache: Sendable {
             installedAt: app.installedAt?.timeIntervalSince1970,
             cachedAt: now.timeIntervalSince1970
         )
+        needsSave = true
     }
 
     mutating func prune(validPaths: Set<String>) {
+        guard entries.keys.contains(where: { !validPaths.contains($0) }) else { return }
         entries = entries.filter { validPaths.contains($0.key) }
+        needsSave = true
     }
 
-    func save() {
-        guard let fileURL else { return }
+    mutating func save() {
+        guard needsSave, let fileURL else { return }
         do {
             try FileManager.default.createDirectory(
                 at: fileURL.deletingLastPathComponent(),
@@ -86,6 +90,7 @@ struct SizeCache: Sendable {
             )
             let data = try JSONEncoder().encode(Document(version: Self.formatVersion, entries: entries))
             try data.write(to: fileURL, options: [.atomic])
+            needsSave = false
         } catch {
             print("[Custocub] 无法保存体积缓存: \(error)")
         }

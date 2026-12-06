@@ -67,7 +67,17 @@ struct RegressionChecks {
         app.resolvedPath = file.path
         cache.update(app: app, size: 0)
         cache.save()
-        precondition(SizeCache.load(fileURL: cacheURL).size(for: app) == 0)
+        let fixedDate = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: fixedDate], ofItemAtPath: cacheURL.path)
+        var loaded = SizeCache.load(fileURL: cacheURL)
+        precondition(loaded.size(for: app) == 0)
+        loaded.prune(validPaths: [app.resolvedPath])
+        loaded.save()
+        let unchangedDate = try cacheURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        precondition(unchangedDate == fixedDate)
+        loaded.prune(validPaths: [])
+        loaded.save()
+        precondition(SizeCache.load(fileURL: cacheURL).entries.isEmpty)
     }
 
     private static func checkInventoryReportCoverage() {
