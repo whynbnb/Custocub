@@ -15,9 +15,9 @@ struct BrewSnapshotRepository: Sendable {
         }
     }
 
-    func load() throws -> [BrewSnapshot] {
+    func load() throws -> (snapshots: [BrewSnapshot], unreadableFiles: [String]) {
         let fileManager = FileManager.default
-        guard fileManager.fileExists(atPath: directoryURL.path) else { return [] }
+        guard fileManager.fileExists(atPath: directoryURL.path) else { return ([], []) }
 
         let files = try fileManager.contentsOfDirectory(
             at: directoryURL,
@@ -26,15 +26,17 @@ struct BrewSnapshotRepository: Sendable {
         )
 
         var snapshots: [BrewSnapshot] = []
+        var unreadableFiles: [String] = []
         for file in files where file.pathExtension.lowercased() == "json" {
             do {
                 let data = try Data(contentsOf: file)
                 snapshots.append(try Self.decoder.decode(BrewSnapshot.self, from: data))
             } catch {
                 print("[Custocub] 跳过无法读取的 Homebrew 快照 \(file.lastPathComponent): \(error)")
+                unreadableFiles.append(file.lastPathComponent)
             }
         }
-        return snapshots
+        return (snapshots, unreadableFiles)
     }
 
     func save(_ snapshot: BrewSnapshot) throws {

@@ -13,7 +13,7 @@ enum FileActions {
         panel.prompt = L.t("导入")
 
         if panel.runModal() == .OK, let url = panel.url {
-            store.importSnapshots(from: url)
+            Task { await store.importSnapshots(from: url) }
         }
     }
 
@@ -32,7 +32,7 @@ enum FileActions {
         panel.prompt = L.t("导出")
 
         if panel.runModal() == .OK, let url = panel.url {
-            store.exportSnapshot(snapshot, to: url)
+            Task { await store.exportSnapshot(snapshot, to: url) }
         }
     }
 

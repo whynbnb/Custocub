@@ -20,7 +20,7 @@ enum WorkspaceLayoutStore {
 
     static func sidebarWidth() -> CGFloat {
         migrateLegacyKeysIfNeeded()
-        guard let value = UserDefaults.standard.object(forKey: sidebarKey) else {
+        guard UserDefaults.standard.object(forKey: sidebarKey) != nil else {
             return sidebarDefaultWidth
         }
         return min(max(CGFloat(UserDefaults.standard.double(forKey: sidebarKey)), sidebarMinWidth), sidebarMaxWidth)

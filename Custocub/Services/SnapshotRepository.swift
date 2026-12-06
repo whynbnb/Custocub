@@ -23,6 +23,16 @@ struct SnapshotRepository: Sendable {
         var iconCount: Int
     }
 
+    private struct Metadata: Codable {
+        var name: String
+        var note: String
+    }
+
+    struct LoadResult: Sendable {
+        var snapshots: [AppSnapshot] = []
+        var unreadableFiles: [String] = []
+    }
+
     init(directoryURL: URL? = nil) {
         if let directoryURL {
             self.directoryURL = directoryURL
@@ -49,9 +59,11 @@ struct SnapshotRepository: Sendable {
         cacheDirectoryURL.appendingPathComponent("Icons", isDirectory: true)
     }
 
-    func load() throws -> [AppSnapshot] {
+    func load() throws -> [AppSnapshot] { try loadWithIssues().snapshots }
+
+    func loadWithIssues() throws -> LoadResult {
         let fileManager = FileManager.default
-        guard fileManager.fileExists(atPath: directoryURL.path) else { return [] }
+        guard fileManager.fileExists(atPath: directoryURL.path) else { return LoadResult() }
 
         let files = try fileManager.contentsOfDirectory(
             at: directoryURL,
@@ -59,7 +71,7 @@ struct SnapshotRepository: Sendable {
             options: [.skipsHiddenFiles]
         )
 
-        var snapshots: [AppSnapshot] = []
+        var result = LoadResult()
         for file in files where file.pathExtension.lowercased() == "json" {
             autoreleasepool {
                 do {
@@ -69,7 +81,7 @@ struct SnapshotRepository: Sendable {
                         sourceSize: attributes.size,
                         sourceModified: attributes.modified
                     ) {
-                        snapshots.append(cached)
+                        result.snapshots.append(applyingMetadata(to: cached, issues: &result.unreadableFiles))
                         return
                     }
 
@@ -81,20 +93,21 @@ struct SnapshotRepository: Sendable {
                             sourceSize: attributes.size,
                             sourceModified: attributes.modified
                         )
-                        snapshots.append(light)
+                        result.snapshots.append(applyingMetadata(to: light, issues: &result.unreadableFiles))
                     } catch {
                         // 缓存写入失败不应让快照从界面消失；回退到完整数据，
                         // 下次启动会继续尝试构建缓存。
                         print("[Custocub] 快照缓存构建失败 \(file.lastPathComponent): \(error)")
-                        snapshots.append(full)
+                        result.snapshots.append(applyingMetadata(to: full, issues: &result.unreadableFiles))
                     }
                 } catch {
                     // 单个损坏的快照文件不应阻止其他历史快照加载。
                     print("[Custocub] 跳过无法读取的快照 \(file.lastPathComponent): \(error)")
+                    result.unreadableFiles.append(file.lastPathComponent)
                 }
             }
         }
-        return snapshots
+        return result
     }
 
     /// 保存完整快照，同时刷新派生缓存，返回可直接放进内存的轻量快照。
@@ -175,17 +188,35 @@ struct SnapshotRepository: Sendable {
         return published.map { cachedSnapshot($0, at: fileURL(for: $0.id)) }
     }
 
-    /// 重命名或更新备注：必须先读回原始完整数据，避免把图标写丢。
-    @discardableResult
-    func updateMetadata(id: UUID, name: String? = nil, note: String? = nil) throws -> AppSnapshot {
-        var snapshot = try decodeSource(fileURL(for: id))
-        if let name {
-            snapshot.name = name
+    func updateMetadata(for snapshot: AppSnapshot) throws {
+        guard FileManager.default.fileExists(atPath: fileURL(for: snapshot.id).path) else {
+            throw CocoaError(.fileNoSuchFile)
         }
-        if let note {
-            snapshot.note = note
+        let url = metadataURL(for: snapshot.id)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let data = try JSONEncoder().encode(Metadata(name: snapshot.name, note: snapshot.note))
+        try data.write(to: url, options: [.atomic])
+    }
+
+    private func applyingMetadata(to snapshot: AppSnapshot, issues: inout [String]) -> AppSnapshot {
+        let url = metadataURL(for: snapshot.id)
+        do {
+            let metadata = try JSONDecoder().decode(Metadata.self, from: Data(contentsOf: url))
+            var updated = snapshot
+            updated.name = metadata.name
+            updated.note = metadata.note
+            return updated
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return snapshot
+        } catch {
+            issues.append("\(url.deletingLastPathComponent().lastPathComponent)/\(url.lastPathComponent)")
+            return snapshot
         }
-        return try save(snapshot)
+    }
+
+    private func metadataURL(for id: UUID) -> URL {
+        directoryURL.appendingPathComponent("Metadata", isDirectory: true)
+            .appendingPathComponent("\(id.uuidString).json")
     }
 
     func delete(id: UUID) throws {
@@ -194,6 +225,7 @@ struct SnapshotRepository: Sendable {
             try FileManager.default.removeItem(at: url)
         }
         try? FileManager.default.removeItem(at: cacheFileURL(for: id))
+        try? FileManager.default.removeItem(at: metadataURL(for: id))
         try? FileManager.default.removeItem(at: manifestURL(for: id))
         SnapshotIconStore.remove(snapshotID: id, root: iconsDirectoryURL)
     }
@@ -207,7 +239,9 @@ struct SnapshotRepository: Sendable {
     }
 
     func export(_ snapshot: AppSnapshot, to url: URL) throws {
-        let full = (try? decodeSource(fileURL(for: snapshot.id))) ?? fullSnapshot(from: snapshot)
+        var full = (try? decodeSource(fileURL(for: snapshot.id))) ?? fullSnapshot(from: snapshot)
+        full.name = snapshot.name
+        full.note = snapshot.note
         try Self.exportEncoder.encode(full).write(to: url, options: [.atomic])
     }
 

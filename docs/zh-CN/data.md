@@ -7,6 +7,7 @@ Custocub 把自己的数据放在 `~/Library/Application Support/Custocub`。应
 | 路径 | 内容 |
 | --- | --- |
 | `Snapshots/<UUID>.json` | 应用快照，不可变的源数据 |
+| `Snapshots/Metadata/<UUID>.json` | 保存后修改的快照名称和备注 |
 | `BrewSnapshots/<UUID>.json` | Homebrew Formula + Cask 快照 |
 | `collections.json` | 收藏和自定义合集 |
 | `size-cache.json` | 应用体积缓存 |
@@ -18,12 +19,12 @@ Custocub 把自己的数据放在 `~/Library/Application Support/Custocub`。应
 
 ## 快照与派生缓存
 
-- 每个快照单独存为一个 JSON 文件。重命名或修改备注只会重写该文件。
+- 重命名或修改备注只写入小型元数据文件。导出 JSON 仍包含当前名称、备注以及原始应用清单和图标。
 - 原始快照 JSON 保留完整图标数据，因此可以单独携带和迁移。
 - 启动时 Custocub 会读取 `SnapshotCache` 中的轻量副本。副本去掉 PNG 数据，只保留图标指纹和侧车位置；卡片、对比、应用档案或分享卡片真正显示图标时才读取像素。
 - 缓存可以随时删除。删除 `SnapshotCache` 只会在下次启动时触发重建。
 - 缓存格式带版本号。升级 Custocub 后可能重建一次，之后继续复用。
-- 单个快照无法读取时会被跳过，不影响其他快照加载。缓存写入失败时会回退为本次会话使用完整快照数据。
+- 快照页面会提示无法读取的文件，其他快照仍可加载。缓存写入失败时会回退为本次会话使用完整快照数据。
 
 快照图标保持 192px 分辨率是刻意设计，不应降低。
 

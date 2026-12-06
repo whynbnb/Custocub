@@ -173,15 +173,19 @@ private struct NoSnapshotPrompt: View {
     @EnvironmentObject private var store: CustocubStore
 
     var body: some View {
-        ContentUnavailableView {
-            Label("还没有本机快照", systemImage: "camera.badge.ellipsis")
-        } description: {
-            Text("保存本机快照后即可查看应用变化。导入的快照可在快照比较中手动选择。")
-        } actions: {
-            Button("保存快照") {
-                Task { await store.saveSnapshot() }
+        if store.isLoadingSnapshots {
+            ProgressView("正在读取快照…").frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ContentUnavailableView {
+                Label("还没有本机快照", systemImage: "camera.badge.ellipsis")
+            } description: {
+                Text("保存本机快照后即可查看应用变化。导入的快照可在快照比较中手动选择。")
+            } actions: {
+                Button("保存快照") {
+                    Task { await store.saveSnapshot() }
+                }
+                .disabled(store.isScanning || store.isSavingSnapshot || !store.hasScanned || store.apps.isEmpty)
             }
-            .disabled(store.isScanning || store.isSavingSnapshot || !store.hasScanned || store.apps.isEmpty)
         }
     }
 }

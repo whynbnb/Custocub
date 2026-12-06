@@ -33,6 +33,13 @@ struct BrewSnapshotListView: View {
         VStack(spacing: 0) {
             header
             Divider()
+            if !brew.unreadableSnapshotFiles.isEmpty {
+                Label(L.t("无法读取 %d 个快照文件", brew.unreadableSnapshotFiles.count), systemImage: "exclamationmark.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(8)
+                    .help(brew.unreadableSnapshotFiles.joined(separator: "\n"))
+            }
 
             // HSplitView 不会自动铺满剩余高度，用 GeometryReader 明确撑满。
             GeometryReader { geometry in
@@ -102,7 +109,10 @@ struct BrewSnapshotListView: View {
 
     private var list: some View {
         VStack(spacing: 0) {
-            if brew.snapshots.isEmpty {
+            if brew.isLoadingSnapshots {
+                ProgressView("正在读取快照…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if brew.snapshots.isEmpty {
                 ContentUnavailableView(
                     L.t("尚无 Homebrew 快照"),
                     systemImage: "camera",

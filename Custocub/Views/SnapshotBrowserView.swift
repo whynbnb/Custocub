@@ -8,6 +8,13 @@ struct SnapshotsView: View {
         VStack(spacing: 0) {
             header
             Divider()
+            if !store.unreadableSnapshotFiles.isEmpty {
+                Label(L.t("无法读取 %d 个快照文件", store.unreadableSnapshotFiles.count), systemImage: "exclamationmark.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(8)
+                    .help(store.unreadableSnapshotFiles.joined(separator: "\n"))
+            }
 
             GeometryReader { geometry in
                 HSplitView {
@@ -17,6 +24,8 @@ struct SnapshotsView: View {
                     Group {
                         if let snapshot = store.selectedSnapshot {
                             SnapshotAppsView(snapshot: snapshot)
+                        } else if store.isLoadingSnapshots {
+                            ProgressView("正在读取快照…")
                         } else if store.snapshots.isEmpty {
                             emptyState
                         } else {
@@ -65,7 +74,10 @@ struct SnapshotsView: View {
 
     @ViewBuilder
     private var snapshotList: some View {
-        if store.snapshots.isEmpty {
+        if store.isLoadingSnapshots {
+            ProgressView().controlSize(.small)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if store.snapshots.isEmpty {
             Text(L.t("尚未保存快照"))
                 .font(.caption)
                 .foregroundStyle(.tertiary)

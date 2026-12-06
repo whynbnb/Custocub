@@ -95,6 +95,10 @@ final class CustocubStore: ObservableObject {
             }
         }
     }
+    @Published private(set) var isLoadingSnapshots = true
+    @Published private(set) var unreadableSnapshotFiles: [String] = []
+    private var snapshotLoadTask: Task<Void, Never>?
+    private var isImportingSnapshots = false
     /// 图标历史按应用缓存；快照列表变化时清空。
     private var iconHistoryCache: [String: [AppIconHistoryEntry]] = [:]
     /// 只记录图标版本数量的轻量缓存。卡片和洞察页只需要知道
@@ -173,9 +177,11 @@ final class CustocubStore: ObservableObject {
         self.repository = repository
         self.scanner = scanner
         self.sizeCache = sizeCache
-        loadSnapshots()
         loadSidebarCache()
         loadCollections()
+        snapshotLoadTask = Task { [weak self] in
+            await self?.loadSnapshots()
+        }
     }
 
 
@@ -649,7 +655,7 @@ final class CustocubStore: ObservableObject {
     /// 把旧的 Bundle ID / 裸路径键迁移为 "path:<安装路径>"。
     /// 同一 Bundle ID 的多个变体会各自获得一个键，之后可以独立收藏和移出。
     private func migrateCollectionsIfNeeded() {
-        guard needsCollectionsMigration, hasScanned else { return }
+        guard needsCollectionsMigration, hasScanned, !isLoadingSnapshots else { return }
 
         var livePathsByBundle: [String: Set<String>] = [:]
         for app in apps {
@@ -1409,6 +1415,7 @@ final class CustocubStore: ObservableObject {
             TerminationCoordinator.shared.endSave()
             isSavingSnapshot = false
         }
+        await snapshotLoadTask?.value
 
         // Homebrew 功能关闭时不读取，避免执行 brew 命令。
         // 与体积计算并行执行，不增加保存快照的等待时间。
@@ -1436,8 +1443,12 @@ final class CustocubStore: ObservableObject {
         snapshot.casksCaptured = inventory?.caskListComplete ?? false
 
         do {
-            let light = try repository.save(snapshot)
-            snapshots.insert(light, at: 0)
+            let captured = snapshot
+            let light = try await Task.detached(priority: .userInitiated) { [repository] in
+                try repository.save(captured)
+            }.value
+            snapshots.append(light)
+            snapshots.sort { $0.createdAt > $1.createdAt }
             browserSnapshotID = snapshot.id
             sidebarSelection = .snapshots
             selectedAppID = nil
@@ -1515,33 +1526,49 @@ final class CustocubStore: ObservableObject {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
               let index = snapshots.firstIndex(where: { $0.id == id }) else { return }
-        do {
-            snapshots[index] = try repository.updateMetadata(id: id, name: trimmed)
-            iconHistoryCache.removeAll()
-        } catch {
-            errorMessage = L.t("无法保存快照：%@", error.localizedDescription)
-        }
+        var updated = snapshots[index]
+        updated.name = trimmed
+        updateSnapshotMetadata(updated, at: index)
     }
 
     func updateSnapshotNote(id: UUID, note: String) {
         guard let index = snapshots.firstIndex(where: { $0.id == id }) else { return }
+        var updated = snapshots[index]
+        updated.note = note
+        updateSnapshotMetadata(updated, at: index)
+    }
+
+    private func updateSnapshotMetadata(_ updated: AppSnapshot, at index: Int) {
         do {
-            snapshots[index] = try repository.updateMetadata(id: id, note: note)
+            try repository.updateMetadata(for: updated)
+            snapshots[index] = updated
         } catch {
             errorMessage = L.t("无法保存快照：%@", error.localizedDescription)
         }
     }
 
-    func importSnapshots(from url: URL) {
+    func importSnapshots(from url: URL) async {
+        guard !isImportingSnapshots else { return }
+        isImportingSnapshots = true
+        TerminationCoordinator.shared.beginSave()
+        defer {
+            TerminationCoordinator.shared.endSave()
+            isImportingSnapshots = false
+        }
+        await snapshotLoadTask?.value
         do {
-            let imported = try repository.decodeImport(from: url)
-            guard !imported.isEmpty else {
+            let existingIDs = Set(snapshots.map(\.id))
+            let (count, saved) = try await Task.detached(priority: .userInitiated) { [repository] in
+                let imported = try repository.decodeImport(from: url)
+                let saved = try repository.importNew(imported, excluding: existingIDs)
+                return (imported.count, saved)
+            }.value
+            guard count > 0 else {
                 errorMessage = L.t("所选文件中没有可导入的快照。")
                 return
             }
 
-            let saved = try repository.importNew(imported, excluding: Set(snapshots.map(\.id)))
-            let skipped = imported.count - saved.count
+            let skipped = count - saved.count
             snapshots.append(contentsOf: saved)
             snapshots.sort { $0.createdAt > $1.createdAt }
             iconHistoryCache.removeAll()
@@ -1555,14 +1582,15 @@ final class CustocubStore: ObservableObject {
                 ? L.t("已导入 %d 个快照", saved.count)
                 : L.t("已导入 %d 个快照，跳过 %d 个重复快照", saved.count, skipped)
         } catch {
-            loadSnapshots()
             errorMessage = L.t("无法导入快照：%@", error.localizedDescription)
         }
     }
 
-    func exportSnapshot(_ snapshot: AppSnapshot, to url: URL) {
+    func exportSnapshot(_ snapshot: AppSnapshot, to url: URL) async {
         do {
-            try repository.export(snapshot, to: url)
+            try await Task.detached(priority: .userInitiated) { [repository] in
+                try repository.export(snapshot, to: url)
+            }.value
             statusMessage = L.t("已导出快照 · %@", snapshot.name)
         } catch {
             errorMessage = L.t("无法导出快照：%@", error.localizedDescription)
@@ -1571,17 +1599,20 @@ final class CustocubStore: ObservableObject {
 
     // MARK: - Persistence
 
-    private func loadSnapshots() {
+    private func loadSnapshots() async {
+        defer {
+            isLoadingSnapshots = false
+            if hasScanned { migrateCollectionsIfNeeded() }
+        }
         do {
-            var loaded = try repository.load().sorted { $0.createdAt > $1.createdAt }
-            // 缓存正常时 apps 已不带 PNG；只有缓存构建失败回退到原始快照时
-            // 才需要按内容合并图标 Data。
-            Self.deduplicateSnapshotIcons(in: &loaded)
-            snapshots = loaded
-            if let id = browserSnapshotID,
-               !loaded.contains(where: { $0.id == id }) {
-                browserSnapshotID = nil
-            }
+            let result = try await Task.detached(priority: .userInitiated) { [repository] in
+                var result = try repository.loadWithIssues()
+                result.snapshots.sort { $0.createdAt > $1.createdAt }
+                Self.deduplicateSnapshotIcons(in: &result.snapshots)
+                return result
+            }.value
+            snapshots = result.snapshots
+            unreadableSnapshotFiles = result.unreadableFiles.sorted()
         } catch {
             errorMessage = L.t("无法读取快照：%@", error.localizedDescription)
         }
@@ -1590,7 +1621,7 @@ final class CustocubStore: ObservableObject {
     /// 多个快照里未变化的图标通常是同一份 PNG 数据。JSON 解码会为
     /// 每个快照各生成一份 Data；这里按内容合并成同一个存储，四个快照
     /// 的 40MB 图标数据通常可以降到十几 MB，同时保留 192px 清晰度。
-    private static func deduplicateSnapshotIcons(in snapshots: inout [AppSnapshot]) {
+    nonisolated private static func deduplicateSnapshotIcons(in snapshots: inout [AppSnapshot]) {
         guard snapshots.count > 1 else { return }
         var canonical: [Data: Data] = [:]
         canonical.reserveCapacity(1024)

@@ -7,6 +7,7 @@ Custocub keeps its own data under `~/Library/Application Support/Custocub`. It i
 | Path | Contents |
 | --- | --- |
 | `Snapshots/<UUID>.json` | App snapshots — the immutable source of truth |
+| `Snapshots/Metadata/<UUID>.json` | Snapshot names and notes edited after capture |
 | `BrewSnapshots/<UUID>.json` | Homebrew formula + cask snapshots |
 | `collections.json` | Favorites and custom collections |
 | `size-cache.json` | Cached app sizes |
@@ -18,12 +19,12 @@ All JSON writes are atomic. A crash or a forced quit does not leave a half-writt
 
 ## Snapshots and the derived cache
 
-- Each snapshot is stored as its own JSON file. Renaming a snapshot or editing its note only rewrites that file.
+- Renaming a snapshot or editing its note only writes a small metadata file. JSON export includes the current name and note together with the original app records and icons.
 - The original snapshot JSON keeps the full icon data, so it is portable and self-contained.
 - On startup Custocub reads a lightweight derived copy in `SnapshotCache`. It strips the PNG payload, stores only the icon fingerprint and a sidecar location, and loads icon pixels when a card, comparison, App Story, or share card needs them.
 - The cache is disposable. Deleting `SnapshotCache` only triggers a rebuild on the next launch.
 - The cache format is versioned. Upgrading Custocub may rebuild the cache once; later launches reuse it.
-- A single unreadable snapshot is skipped instead of preventing other snapshots from loading. A cache write failure falls back to the full snapshot data for that session.
+- The snapshot browser lists unreadable files without blocking other snapshots. A cache write failure falls back to the full snapshot data for that session.
 
 The 192 px snapshot icon resolution is intentional and should not be reduced.
 

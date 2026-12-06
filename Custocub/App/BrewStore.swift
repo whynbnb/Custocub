@@ -90,6 +90,9 @@ final class BrewStore: ObservableObject {
     @Published private(set) var lastLoadedAt: Date?
 
     @Published private(set) var snapshots: [BrewSnapshot] = []
+    @Published private(set) var isLoadingSnapshots = true
+    @Published private(set) var unreadableSnapshotFiles: [String] = []
+    private var snapshotLoadTask: Task<Void, Never>?
     @Published private(set) var isSavingSnapshot = false
 
     @Published private(set) var isRunningCommand = false
@@ -291,9 +294,11 @@ final class BrewStore: ObservableObject {
             }
         }
 
-        loadSnapshots()
         catalogHistory = BrewCatalogHistoryStore.load()
         newCatalogStartedAt = catalogHistory?.startedAt
+        snapshotLoadTask = Task { [weak self] in
+            await self?.loadSnapshots()
+        }
 
     }
 
@@ -1438,9 +1443,14 @@ final class BrewStore: ObservableObject {
 
     // MARK: - 快照
 
-    func loadSnapshots() {
+    private func loadSnapshots() async {
+        defer { isLoadingSnapshots = false }
         do {
-            snapshots = try snapshotRepository.load().sorted { $0.createdAt > $1.createdAt }
+            let result = try await Task.detached(priority: .userInitiated) { [snapshotRepository] in
+                try snapshotRepository.load()
+            }.value
+            snapshots = result.snapshots.sorted { $0.createdAt > $1.createdAt }
+            unreadableSnapshotFiles = result.unreadableFiles.sorted()
         } catch {
             errorMessage = L.t("无法读取 Homebrew 快照：%@", error.localizedDescription)
         }
@@ -1453,20 +1463,19 @@ final class BrewStore: ObservableObject {
             return
         }
         guard !isSavingSnapshot else { return }
-
+        isSavingSnapshot = true
+        TerminationCoordinator.shared.beginSave()
+        defer {
+            TerminationCoordinator.shared.endSave()
+            isSavingSnapshot = false
+        }
+        await snapshotLoadTask?.value
         if inventory == nil {
             await load(force: true)
         }
         guard let inventory else {
             errorMessage = L.t("当前没有可保存的 Homebrew 包列表。")
             return
-        }
-
-        isSavingSnapshot = true
-        TerminationCoordinator.shared.beginSave()
-        defer {
-            TerminationCoordinator.shared.endSave()
-            isSavingSnapshot = false
         }
 
         let formatter = DateFormatter()
@@ -1482,7 +1491,9 @@ final class BrewStore: ObservableObject {
         )
 
         do {
-            try snapshotRepository.save(snapshot)
+            try await Task.detached(priority: .userInitiated) { [snapshotRepository] in
+                try snapshotRepository.save(snapshot)
+            }.value
             snapshots.insert(snapshot, at: 0)
         } catch {
             errorMessage = L.t("无法保存 Homebrew 快照：%@", error.localizedDescription)
