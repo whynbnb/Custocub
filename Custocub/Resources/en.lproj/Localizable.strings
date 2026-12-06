@@ -1,4 +1,5 @@
 "# Custocub 应用快照对比报告" = "# Custocub App Snapshot Comparison Report";
+"# Custocub Homebrew Cask 对比报告" = "# Custocub Homebrew Cask Comparison Report";
 "## %@（%d）" = "## %@ (%d)";
 "%@发生变化" = "%@ changed";
 "%d 个" = "%d items";

@@ -349,17 +349,22 @@ struct BrewCaskChange: Identifiable, Hashable, Sendable {
 }
 
 enum ComparisonReport {
+    private static func heading(_ title: String, older: AppSnapshot, newer: AppSnapshot) -> [String] {
+        [
+            title,
+            "",
+            L.t("- 较早快照：%@（%@）", older.name, older.createdAt.formatted(date: .long, time: .shortened)),
+            L.t("- 较晚快照：%@（%@）", newer.name, newer.createdAt.formatted(date: .long, time: .shortened))
+        ]
+    }
+
     static func markdown(older: AppSnapshot, newer: AppSnapshot, comparison: AppChange.Comparison) -> String {
         let changes = comparison.changes
         let added = changes.count { $0.kind == .added }
         let removed = changes.count { $0.kind == .removed }
         let updated = changes.count { $0.kind == .updated }
 
-        var lines = [
-            L.t("# Custocub 应用快照对比报告"),
-            "",
-            L.t("- 较早快照：%@（%@）", older.name, older.createdAt.formatted(date: .long, time: .shortened)),
-            L.t("- 较晚快照：%@（%@）", newer.name, newer.createdAt.formatted(date: .long, time: .shortened)),
+        var lines = heading(L.t("# Custocub 应用快照对比报告"), older: older, newer: newer) + [
             L.t("- 变更汇总：新增 %d，移除 %d，更新 %d", added, removed, updated),
             ""
         ]
@@ -403,6 +408,36 @@ enum ComparisonReport {
             }
         }
 
+        return lines.joined(separator: "\n")
+    }
+
+    static func caskMarkdown(older: AppSnapshot, newer: AppSnapshot) -> String {
+        var lines = heading(L.t("# Custocub Homebrew Cask 对比报告"), older: older, newer: newer) + [""]
+        guard older.hasCaskInventory, newer.hasCaskInventory else {
+            lines.append(L.t("至少一侧没有采集到完整的 Cask 清单。"))
+            return lines.joined(separator: "\n") + "\n"
+        }
+        let changes = BrewCaskChange.compare(older, newer)
+        let counts = Dictionary(grouping: changes, by: \.kind).mapValues(\.count)
+        lines.append(L.t("- 变更汇总：新增 %d，移除 %d，更新 %d", counts[.added, default: 0], counts[.removed, default: 0], counts[.updated, default: 0]))
+        lines.append("")
+        for kind in BrewCaskChange.Kind.allCases {
+            let matches = changes.filter { $0.kind == kind }
+            guard !matches.isEmpty else { continue }
+            lines.append(L.t("## %@（%d）", kind.title, matches.count))
+            lines.append("")
+            for change in matches {
+                let before = change.beforeVersion ?? L.t("未知")
+                let after = change.afterVersion ?? L.t("未知")
+                let version = switch change.kind {
+                case .added: after
+                case .removed: before
+                case .updated: "\(before) → \(after)"
+                }
+                lines.append("- `\(change.token)` · \(version)")
+            }
+            lines.append("")
+        }
         return lines.joined(separator: "\n")
     }
 }

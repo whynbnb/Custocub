@@ -390,19 +390,30 @@ struct ComparisonView: View {
 
     private func exportReport() {
         guard let olderSnapshot, let newerSnapshot else { return }
+        let olderCasks = showsCasks ? caskSnapshot(olderSnapshot) : nil
+        let newerCasks = showsCasks ? caskSnapshot(newerSnapshot) : nil
 
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.plainText]
-        panel.nameFieldStringValue = "Custocub-\(olderSnapshot.name)-\(newerSnapshot.name)-" + L.t("对比") + ".md"
+        let subject = showsCasks ? "-Cask" : ""
+        panel.nameFieldStringValue = FileActions.safeFileName(
+            "Custocub-\(olderSnapshot.name)-\(newerSnapshot.name)\(subject)-\(L.t("对比"))"
+        ) + ".md"
         panel.message = L.t("导出当前快照对比报告")
 
         if panel.runModal() == .OK, let url = panel.url {
             do {
-                try ComparisonReport.markdown(
-                    older: olderSnapshot,
-                    newer: newerSnapshot,
-                    comparison: AppChange.compare(olderSnapshot, newerSnapshot)
-                ).write(to: url, atomically: true, encoding: .utf8)
+                let report: String
+                if let olderCasks, let newerCasks {
+                    report = ComparisonReport.caskMarkdown(older: olderCasks, newer: newerCasks)
+                } else {
+                    report = ComparisonReport.markdown(
+                        older: olderSnapshot,
+                        newer: newerSnapshot,
+                        comparison: AppChange.compare(olderSnapshot, newerSnapshot)
+                    )
+                }
+                try report.write(to: url, atomically: true, encoding: .utf8)
             } catch {
                 store.errorMessage = L.t("无法导出对比报告：%@", error.localizedDescription)
             }

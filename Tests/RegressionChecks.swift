@@ -141,6 +141,10 @@ struct RegressionChecks {
         precondition(BrewCaskChange.compare(recorded, unrecorded).isEmpty)
         unrecorded.casksCaptured = true
         precondition(BrewCaskChange.compare(recorded, unrecorded).map(\.kind) == [.removed])
+        let caskReport = ComparisonReport.caskMarkdown(older: recorded, newer: unrecorded)
+        precondition(caskReport.contains("`example/tools/example` · 1"))
+        let incompleteCaskReport = ComparisonReport.caskMarkdown(older: recorded, newer: AppSnapshot(name: "Missing", apps: []))
+        precondition(incompleteCaskReport.contains(L.t("至少一侧没有采集到完整的 Cask 清单。")))
         precondition(recorded.brewfileText.contains("tap \"example/tools\""))
         precondition(recorded.brewfileText.contains("cask \"example/tools/example\""))
         precondition(BrewService.decodeInventory(Data("{}".utf8)) == nil)
