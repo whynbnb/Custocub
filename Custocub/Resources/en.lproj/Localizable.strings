@@ -46,7 +46,7 @@
 "全部类型" = "All Types";
 "关于" = "About";
 "关于 Custocub" = "About Custocub";
-"关闭体积计算后，列表会更快出现；保存快照时仍会补齐体积。" = "With size calculation off, the list appears faster; sizes are still filled in when saving a snapshot.";
+"关闭后隐藏体积地图和列表中的大小列，新快照也不记录体积。" = "Turning this off hides Size Map and the Size column. New snapshots omit app sizes.";
 "删除「%@」" = "Delete “%@”";
 "删除当前快照…" = "Delete Current Snapshot…";
 "删除快照" = "Delete Snapshot";
@@ -141,7 +141,7 @@
 "打开应用" = "Open App";
 "扫描" = "Scan";
 "扫描 /Applications、~/Applications 与系统应用目录，并识别每个应用的来源和架构。" = "Scans /Applications, ~/Applications, and system app directories, then identifies each app's source and architecture.";
-"扫描后计算应用体积" = "Calculate app sizes after scanning";
+"计算应用体积" = "Calculate app sizes";
 "扫描应用" = "Scan Apps";
 "扫描目录" = "Scan Locations";
 "扫描说明" = "About Scanning";
@@ -834,6 +834,8 @@
 "重新扫描这台 Mac 上的应用（按住 ⌥ 全量刷新图标和体积）" = "Rescan apps on this Mac (hold ⌥ to refresh every icon and size)";
 "全量刷新" = "Full Refresh";
 "全量刷新所有应用图标和体积" = "Re-render every app icon and re-measure every app size";
+"全量刷新所有应用图标" = "Re-render every app icon";
+"重新扫描这台 Mac 上的应用（按住 ⌥ 全量刷新图标）" = "Rescan apps on this Mac (hold ⌥ to refresh all icons)";
 "当前扫描" = "Current scan";
 "HTML 报告…" = "HTML Report…";
 "PDF 报告…" = "PDF Report…";

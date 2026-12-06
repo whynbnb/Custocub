@@ -135,7 +135,7 @@ struct ContentView: View {
             .disabled(store.comparisonSnapshots.count < 2)
 
             Button {
-                // 按住 ⌥ 点击时做全量刷新：图标和体积都重新生成。
+                // 按住 ⌥ 点击时做全量刷新。
                 let fullRefresh = optionHeld || NSEvent.modifierFlags.contains(.option)
                 Task { await store.refresh(ignoreRecentScan: true, fullRefresh: fullRefresh) }
             } label: {
@@ -145,9 +145,7 @@ struct ContentView: View {
                 )
                 .foregroundStyle(optionHeld ? Color.orange : Color.primary)
             }
-            .help(Text(L.t(optionHeld
-                ? "全量刷新所有应用图标和体积"
-                : "重新扫描这台 Mac 上的应用（按住 ⌥ 全量刷新图标和体积）")))
+            .help(Text(L.t(scanHelp)))
             .disabled(store.isScanning || store.isSavingSnapshot)
 
             Button {
@@ -188,6 +186,15 @@ struct ContentView: View {
                 Label("更多", systemImage: "ellipsis.circle")
             }
             .help(Text(L.t("导入、导出快照与报告")))
+        }
+    }
+
+    private var scanHelp: String {
+        switch (optionHeld, store.computesAppSizes) {
+        case (true, true): "全量刷新所有应用图标和体积"
+        case (true, false): "全量刷新所有应用图标"
+        case (false, true): "重新扫描这台 Mac 上的应用（按住 ⌥ 全量刷新图标和体积）"
+        case (false, false): "重新扫描这台 Mac 上的应用（按住 ⌥ 全量刷新图标）"
         }
     }
 
@@ -251,7 +258,12 @@ struct ContentView: View {
         case .insights:
             InsightsView()
         case .sizeMap:
-            AppSizeMapView()
+            // 关闭体积计算后，即使侧边栏状态尚未同步也不显示体积地图。
+            if store.computesAppSizes {
+                AppSizeMapView()
+            } else {
+                InstalledAppsView()
+            }
         case .brew:
             HomebrewView()
         case .brewSnapshots:

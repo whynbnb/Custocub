@@ -559,10 +559,12 @@ private struct GalleryCard: View {
             HStack(spacing: 5) {
                 SourceBadge(app: app, compact: true)
                 Spacer(minLength: 0)
-                Text(app.displaySize)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if store.computesAppSizes {
+                    Text(app.displaySize)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
 
             if item.status == .unverified {

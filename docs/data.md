@@ -36,6 +36,7 @@ The 192 px snapshot icon resolution is intentional and should not be reduced.
 - Entries are invalidated when an app's update or install date changes.
 - Entries expire after 7 days.
 - Unchanged apps are not re-walked on every scan.
+- Turning off **Settings → Apps → Calculate app sizes** stops background measurement and leaves the cache untouched. Turning it back on resumes measuring only missing entries.
 - **Settings → Data → Clear Size Cache & Recalculate** forces a full re-measure.
 - Sizes are measured in the background with limited concurrency. Completed results are grouped before updating the table, so a slow app does not hold up an entire batch.
 - A linked `.app` or linked `Contents` directory is measured at its real location. Other symlinks inside the bundle are skipped to avoid cycles, unrelated files, and double-counting.

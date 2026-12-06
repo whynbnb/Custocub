@@ -17,7 +17,7 @@ Custocub scans the standard application locations on every scan:
 - Custocub includes application paths recorded by JetBrains Toolbox, including custom locations. Games found only in Steam libraries appear in the Steam category and are excluded from the main inventory, its totals, and new app snapshots. Steam shortcuts in application folders still count as apps. Symlinks are de-duplicated.
 - Metadata comes directly from each bundle's `Info.plist`.
 - Architecture is read from the Mach-O header; Custocub does not call `lipo`.
-- App sizes are measured in the background, so the list appears first and fills in sizes as they become available. Steam launch shortcuts remain listed but have no size and are excluded from size totals. Disable size calculation in **Settings → Apps** if you prefer the fastest possible scan; snapshots still fill in sizes when saved.
+- App sizes are measured in the background, so the list appears first and fills in sizes as they become available. Steam launch shortcuts remain listed but have no size and are excluded from size totals. Turn off **Settings → Apps → Calculate app sizes** to stop measurement and hide Size Map and the Size column. New snapshots then omit sizes; existing snapshots keep their recorded data.
 - Each scan is throttled for a short window to avoid repeated work, and refreshing when returning to the app is optional.
 
 ### Table columns

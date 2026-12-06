@@ -375,7 +375,9 @@ private struct InstalledHeader: View {
                 if store.sourceCounts[.jetbrainsToolbox, default: 0] > 0 {
                     MetricChip(title: "Toolbox", value: "\(store.sourceCounts[.jetbrainsToolbox, default: 0])", symbol: "wrench.and.screwdriver", color: AppSource.jetbrainsToolbox.color)
                 }
-                MetricChip(title: "占用", value: store.totalSizeText, symbol: "internaldrive", color: .purple)
+                if store.computesAppSizes {
+                    MetricChip(title: "占用", value: store.totalSizeText, symbol: "internaldrive", color: .purple)
+                }
             }
             if store.activeSelection == .source(.steam) && !store.steamLibraryApps.isEmpty {
                 Text(L.t("仅在 Steam 库中的游戏不计入应用总数和总占用。"))
@@ -420,12 +422,9 @@ private struct OwnAppsHeader: View {
                     symbol: "chevron.left.forwardslash.chevron.right",
                     color: .purple
                 )
-                MetricChip(
-                    title: "占用",
-                    value: store.ownTotalSizeText,
-                    symbol: "internaldrive",
-                    color: .purple
-                )
+                if store.computesAppSizes {
+                    MetricChip(title: "占用", value: store.ownTotalSizeText, symbol: "internaldrive", color: .purple)
+                }
             }
         }
         .padding(16)
@@ -547,7 +546,9 @@ private struct SnapshotHeaderView: View {
                 if snapshot.sourceCounts[.jetbrainsToolbox, default: 0] > 0 {
                     MetricChip(title: "Toolbox", value: "\(snapshot.sourceCounts[.jetbrainsToolbox, default: 0])", symbol: "wrench.and.screwdriver", color: AppSource.jetbrainsToolbox.color)
                 }
-                MetricChip(title: "占用", value: snapshot.totalSizeText, symbol: "internaldrive", color: .purple)
+                if store.computesAppSizes {
+                    MetricChip(title: "占用", value: snapshot.totalSizeText, symbol: "internaldrive", color: .purple)
+                }
             }
 
             HStack(spacing: 8) {
@@ -781,13 +782,15 @@ private struct AppTable: View {
             }
             .width(min: 80, ideal: 100, max: 140)
 
-            TableColumn("大小", value: \.sizeSortValue) { app in
-                Text(app.displaySize)
-                    .monospacedDigit()
-                    .foregroundStyle(app.inventorySizeInBytes == nil ? .secondary : .primary)
-                    .lineLimit(1)
+            if store.computesAppSizes {
+                TableColumn("大小", value: \.sizeSortValue) { app in
+                    Text(app.displaySize)
+                        .monospacedDigit()
+                        .foregroundStyle(app.inventorySizeInBytes == nil ? .secondary : .primary)
+                        .lineLimit(1)
+                }
+                .width(min: 70, ideal: 90, max: 130)
             }
-            .width(min: 70, ideal: 90, max: 130)
 
             TableColumn("更新于", value: \.updatedSortValue) { app in
                 Text(app.updatedAtListText)
@@ -822,6 +825,11 @@ private struct AppTable: View {
             transaction.disablesAnimations = true
         }
         .animation(nil, value: filtered)
+        .onChange(of: store.computesAppSizes) { _, enabled in
+            guard !enabled else { return }
+            sortOrder.removeAll { $0.keyPath == \AppRecord.sizeSortValue }
+            if sortOrder.isEmpty { sortOrder = [KeyPathComparator(\AppRecord.nameSortValue)] }
+        }
         .contextMenu(forSelectionType: String.self) { ids in
             appContextMenu(for: ids)
         }

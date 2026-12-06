@@ -142,6 +142,11 @@ final class CustocubStore: ObservableObject {
     }
 
     @Published private(set) var isScanning = false
+    @Published private(set) var computesAppSizes: Bool = {
+        let key = AppPreferenceKey.computeSizes
+        let defaults = UserDefaults.standard
+        return defaults.object(forKey: key) == nil || defaults.bool(forKey: key)
+    }()
     @Published private(set) var isEnriching = false
     @Published private(set) var isSavingSnapshot = false
     @Published private(set) var enrichmentDone = 0
@@ -1185,7 +1190,8 @@ final class CustocubStore: ObservableObject {
         guard let lastScanAt else { return }
 
         let gallery = galleryItems
-        let sizesComplete = !apps.contains(where: \.needsSizeMeasurement)
+        // With size calculation off, do not cache an empty total as if it were measured.
+        let sizesComplete = computesAppSizes && !apps.contains(where: \.needsSizeMeasurement)
         let cache = SidebarCache(
             installedCount: apps.count,
             ownAppCount: apps.count { $0.isOwn },
@@ -1210,10 +1216,9 @@ final class CustocubStore: ObservableObject {
 
     /// 扫描应用。
     ///
-    /// - Parameter fullRefresh: 按住 ⌥ 点击刷新时使用。会丢掉体积缓存，
-    ///   并让内存图标缓存失效、重写所有已安装应用的磁盘图标，
-    ///   让所有图标和体积重新生成，而不是沿用旧数据。
-    func refresh(ignoreRecentScan: Bool = false, fullRefresh: Bool = false, forceSizeComputation: Bool = false) async {
+    /// - Parameter fullRefresh: 按住 ⌥ 点击刷新时使用。重建应用图标，
+    ///   如果启用了体积计算，也会清除体积缓存并重新测量。
+    func refresh(ignoreRecentScan: Bool = false, fullRefresh: Bool = false) async {
         guard !isScanning, !isSavingSnapshot else { return }
 
         if !ignoreRecentScan,
@@ -1226,15 +1231,14 @@ final class CustocubStore: ObservableObject {
         errorMessage = nil
         statusMessage = fullRefresh ? L.t("正在全量刷新应用…") : L.t("正在扫描应用…")
 
-        enrichmentTask?.cancel()
-        enrichmentTask = nil
-        enrichmentToken = UUID()
-        isEnriching = false
+        stopSizeEnrichment()
         iconPrefetchTask?.cancel()
 
-        if fullRefresh {
+        if fullRefresh && computesAppSizes {
             sizeCache.removeFile()
             sizeCache = SizeCache(fileURL: SizeCache.defaultFileURL)
+        }
+        if fullRefresh {
             IconProvider.shared.clearMemoryCache()
         }
 
@@ -1242,12 +1246,10 @@ final class CustocubStore: ObservableObject {
         var scannedApps = scan.apps + scan.steamLibraryApps
         var cacheHits = 0
 
-        if !fullRefresh {
-            for index in scannedApps.indices {
-                if let cachedSize = sizeCache.size(for: scannedApps[index]) {
-                    scannedApps[index].sizeInBytes = cachedSize
-                    if index < scan.apps.count { cacheHits += 1 }
-                }
+        for index in scannedApps.indices {
+            if let cachedSize = sizeCache.size(for: scannedApps[index]) {
+                scannedApps[index].sizeInBytes = cachedSize
+                if index < scan.apps.count { cacheHits += 1 }
             }
         }
 
@@ -1327,7 +1329,7 @@ final class CustocubStore: ObservableObject {
             self.selectedAppID = nil
         }
 
-        beginSizeEnrichment(force: forceSizeComputation)
+        beginSizeEnrichment()
     }
 
     func refreshIfStale() async {
@@ -1337,21 +1339,39 @@ final class CustocubStore: ObservableObject {
     }
 
     func clearSizeCacheAndRefresh() async {
-        guard !isScanning, !isSavingSnapshot else { return }
+        guard computesAppSizes, !isScanning, !isSavingSnapshot else { return }
         sizeCache.removeFile()
         sizeCache = SizeCache(fileURL: SizeCache.defaultFileURL)
-        await refresh(ignoreRecentScan: true, forceSizeComputation: true)
+        await refresh(ignoreRecentScan: true)
     }
 
-    private func beginSizeEnrichment(force: Bool = false) {
-        enrichmentTask?.cancel()
-        let token = UUID()
-        enrichmentToken = token
+    func setComputesAppSizes(_ enabled: Bool) {
+        guard enabled != computesAppSizes, !isSavingSnapshot else { return }
+        UserDefaults.standard.set(enabled, forKey: AppPreferenceKey.computeSizes)
+        computesAppSizes = enabled
 
-        let computeSizes = force
-            || (UserDefaults.standard.object(forKey: "computeSizes") as? Bool ?? true)
-        guard computeSizes else {
-            isEnriching = false
+        if enabled {
+            if hasScanned && !isScanning { beginSizeEnrichment() }
+        } else {
+            stopSizeEnrichment()
+            if hasScanned && !isScanning { persistSizeCache() }
+            if activeSelection == .sizeMap {
+                selectedAppID = nil
+                sidebarSelection = .source(nil)
+                syncSourceFilterForSelection()
+            }
+        }
+    }
+
+    private func stopSizeEnrichment() {
+        enrichmentTask?.cancel()
+        enrichmentTask = nil
+        enrichmentToken = UUID()
+        isEnriching = false
+    }
+
+    private func beginSizeEnrichment() {
+        guard computesAppSizes else {
             persistSizeCache()
             return
         }
@@ -1368,6 +1388,7 @@ final class CustocubStore: ObservableObject {
         enrichmentTotal = pending.count
         isEnriching = true
 
+        let token = enrichmentToken
         let paths = pending.map { records[$0].resolvedPath }
         enrichmentTask = Task(priority: .utility) { [weak self] in
             await self?.computeSizes(paths: paths, indices: pending, token: token)
@@ -1521,7 +1542,9 @@ final class CustocubStore: ObservableObject {
         var result = apps
         let indices = result.indices.filter { result[$0].needsSizeMeasurement }
 
-        if !indices.isEmpty {
+        if !computesAppSizes {
+            for index in result.indices { result[index].sizeInBytes = nil }
+        } else if !indices.isEmpty {
             let paths = indices.map { result[$0].resolvedPath }
             var updates: [(index: Int, size: Int64)] = []
             await measureSizes(at: paths) { index, size in

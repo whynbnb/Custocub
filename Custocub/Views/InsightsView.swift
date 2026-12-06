@@ -45,14 +45,14 @@ struct InsightsView: View {
                     VStack(spacing: 16) {
                         HStack(alignment: .top, spacing: 16) {
                             timelineCard
-                            sizeCard
+                            if store.computesAppSizes { sizeCard }
                         }
                         HStack(alignment: .top, spacing: 16) {
                             sourceCard
                             platformCard
                         }
                         HStack(alignment: .top, spacing: 16) {
-                            largestCard
+                            if store.computesAppSizes { largestCard }
                             oldestCard
                         }
                     }
@@ -79,7 +79,9 @@ struct InsightsView: View {
             spacing: 10
         ) {
             InsightMetric(title: "应用", value: "\(store.apps.count)", symbol: "square.grid.2x2", color: .accentColor)
-            InsightMetric(title: "总体积", value: store.totalSizeText, symbol: "internaldrive", color: .blue)
+            if store.computesAppSizes {
+                InsightMetric(title: "总体积", value: store.totalSizeText, symbol: "internaldrive", color: .blue)
+            }
             InsightMetric(title: "快照", value: "\(store.snapshots.count)", symbol: "camera", color: .orange)
             InsightMetric(title: "图标变化", value: "\(iconChangeCount)", symbol: "photo.stack", color: .purple)
             InsightMetric(title: "展示框", value: "\(store.galleryItems.count)", symbol: "rectangle.grid.2x2", color: .teal)

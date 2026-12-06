@@ -153,7 +153,7 @@ struct AppDetailView: View {
                         DetailRow(label: "构建号变化", value: "\(previousBuild) → \(app.build ?? L.t("未知"))")
                     }
                     DetailRow(label: "Bundle ID", value: app.displayBundleIdentifier, monospaced: true)
-                    DetailRow(label: "大小", value: app.displaySize)
+                    if store.computesAppSizes { DetailRow(label: "大小", value: app.displaySize) }
                     DetailRow(label: "最低系统", value: app.minimumSystemVersion ?? L.t("未声明"))
                 }
 

@@ -103,7 +103,7 @@ struct AppStorySheet: View {
             DetailRow(label: "版本", value: app.displayVersion)
             DetailRow(label: "构建号", value: app.build ?? L.t("无"))
             DetailRow(label: "Bundle ID", value: app.displayBundleIdentifier, monospaced: true)
-            DetailRow(label: "大小", value: app.displaySize)
+            if store.computesAppSizes { DetailRow(label: "大小", value: app.displaySize) }
             DetailRow(label: "来源", value: app.sourceDisplayTitle)
             DetailRow(label: "平台", value: app.platform.title)
             DetailRow(label: "架构", value: app.architectureText, monospaced: true)
@@ -198,10 +198,12 @@ struct AppStorySheet: View {
 
             SourceBadge(source: entry.source, compact: true, displayTitle: entry.sourceDisplayTitle)
 
-            Text(entry.sizeInBytes?.formatted(.byteCount(style: .file)) ?? "—")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 72, alignment: .trailing)
+            if store.computesAppSizes {
+                Text(entry.sizeInBytes?.formatted(.byteCount(style: .file)) ?? "—")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 72, alignment: .trailing)
+            }
         }
         .padding(.vertical, 9)
     }

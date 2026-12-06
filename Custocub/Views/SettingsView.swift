@@ -91,7 +91,6 @@ private struct AppsSettingsTab: View {
 
     @AppStorage("autoScanOnLaunch") private var autoScanOnLaunch = true
     @AppStorage("refreshOnActivate") private var refreshOnActivate = true
-    @AppStorage("computeSizes") private var computeSizes = true
     @AppStorage(AppPreferenceKey.showDeveloperApps) private var showDeveloperApps = true
 
     var body: some View {
@@ -99,9 +98,13 @@ private struct AppsSettingsTab: View {
             Section("扫描") {
                 Toggle("启动时自动扫描", isOn: $autoScanOnLaunch)
                 Toggle("回到应用时自动刷新", isOn: $refreshOnActivate)
-                Toggle("扫描后计算应用体积", isOn: $computeSizes)
+                Toggle("计算应用体积", isOn: Binding(
+                    get: { store.computesAppSizes },
+                    set: { store.setComputesAppSizes($0) }
+                ))
+                .disabled(store.isSavingSnapshot)
 
-                Text("关闭体积计算后，列表会更快出现；保存快照时仍会补齐体积。")
+                Text("关闭后隐藏体积地图和列表中的大小列，新快照也不记录体积。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -516,7 +519,7 @@ private struct DataSettingsTab: View {
                     Button("清除体积缓存并重算") {
                         Task { await store.clearSizeCacheAndRefresh() }
                     }
-                    .disabled(store.isScanning || store.isSavingSnapshot)
+                    .disabled(!store.computesAppSizes || store.isScanning || store.isSavingSnapshot)
 
                     Spacer()
                 }
