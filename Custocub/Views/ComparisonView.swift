@@ -48,6 +48,8 @@ struct ComparisonView: View {
     }
 
     var body: some View {
+        let comparison = showsCasks ? nil : appComparison
+        let filtered = filteredChanges(comparison?.changes ?? [])
         VStack(spacing: 0) {
             header
             Divider()
@@ -59,10 +61,16 @@ struct ComparisonView: View {
                     .foregroundStyle(.secondary)
                     .padding(8)
             }
+            if let comparison, comparison.unverifiedCount > 0 {
+                Label(L.t("%d 条应用记录因扫描覆盖范围无法确认新增或移除。", comparison.unverifiedCount), systemImage: "questionmark.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(8)
+            }
             if showsCasks && hasCompleteCaskComparison {
                 caskSummary
-            } else if !showsCasks {
-                summary
+            } else if let comparison {
+                summary(comparison)
             }
             Divider()
             if showsCasks {
@@ -70,11 +78,11 @@ struct ComparisonView: View {
             } else {
                 filterBar
                 Divider()
-                if !filteredChanges.isEmpty {
-                    visualComparison
+                if !filtered.isEmpty {
+                    visualComparison(filtered)
                     Divider()
                 }
-                results
+                results(comparison, filtered: filtered)
             }
         }
         .frame(minWidth: 900, minHeight: 650)
@@ -212,11 +220,11 @@ struct ComparisonView: View {
         }
     }
 
-    private var summary: some View {
+    private func summary(_ comparison: AppChange.Comparison) -> some View {
         HStack(spacing: 0) {
             SummaryMetric(
                 title: "全部变更",
-                value: changes.count,
+                value: comparison.changes.count,
                 symbol: "list.bullet",
                 color: .primary,
                 selected: kindFilter == nil,
@@ -225,7 +233,7 @@ struct ComparisonView: View {
             ForEach(AppChange.Kind.allCases) { kind in
                 SummaryMetric(
                     title: kind.title,
-                    value: changes.count { $0.kind == kind },
+                    value: comparison.changes.count { $0.kind == kind },
                     symbol: kind.symbol,
                     color: kind.color,
                     selected: kindFilter == kind,
@@ -234,7 +242,7 @@ struct ComparisonView: View {
             }
             SummaryMetric(
                 title: "未变化",
-                value: unchangedCount,
+                value: comparison.unchangedCount,
                 symbol: "equal.circle.fill",
                 color: .secondary,
                 selected: false,
@@ -274,7 +282,7 @@ struct ComparisonView: View {
         .frame(height: 44)
     }
 
-    private var visualComparison: some View {
+    private func visualComparison(_ filteredChanges: [AppChange]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text("视觉对比")
@@ -299,26 +307,31 @@ struct ComparisonView: View {
     }
 
     @ViewBuilder
-    private var results: some View {
-        if olderSnapshot == nil || newerSnapshot == nil {
+    private func results(_ comparison: AppChange.Comparison?, filtered: [AppChange]) -> some View {
+        if let comparison {
+            if comparison.changes.isEmpty {
+                ContentUnavailableView(
+                    L.t("未发现可确认的应用变化"),
+                    systemImage: comparison.unverifiedCount > 0 ? "questionmark.circle" : "checkmark.circle"
+                )
+            } else if filtered.isEmpty {
+                ContentUnavailableView(
+                    L.t("没有符合条件的变更"),
+                    systemImage: "line.3.horizontal.decrease.circle",
+                    description: Text(L.t("请调整搜索内容或筛选条件。"))
+                )
+            } else {
+                List(filtered) { change in
+                    ChangeRow(change: change)
+                }
+                .listStyle(.inset)
+            }
+        } else {
             ContentUnavailableView(
                 "请选择两个快照",
                 systemImage: "rectangle.on.rectangle.slash",
                 description: Text("至少需要两个快照（可以是历史快照与当前状态）才能进行比较。")
             )
-        } else if filteredChanges.isEmpty {
-            ContentUnavailableView(
-                changes.isEmpty ? L.t("两个快照完全一致") : L.t("没有符合条件的变更"),
-                systemImage: changes.isEmpty ? "checkmark.circle" : "line.3.horizontal.decrease.circle",
-                description: Text(changes.isEmpty
-                    ? L.t("应用列表及已记录的元数据均未发生变化。")
-                    : L.t("请调整搜索内容或筛选条件。"))
-            )
-        } else {
-            List(filteredChanges) { change in
-                ChangeRow(change: change)
-            }
-            .listStyle(.inset)
         }
     }
 
@@ -338,25 +351,20 @@ struct ComparisonView: View {
         store.comparisonSnapshots.filter { $0.id != olderID }
     }
 
-    private var changes: [AppChange] {
-        guard let olderSnapshot, let newerSnapshot else { return [] }
+    private var appComparison: AppChange.Comparison? {
+        guard let olderSnapshot, let newerSnapshot else { return nil }
         return AppChange.compare(olderSnapshot, newerSnapshot)
     }
 
-    private var unchangedCount: Int {
-        guard let olderSnapshot else { return 0 }
-        let removed = changes.count { $0.kind == .removed }
-        let updated = changes.count { $0.kind == .updated }
-        return max(0, olderSnapshot.apps.count - removed - updated)
-    }
-
-    private var filteredChanges: [AppChange] {
+    private func filteredChanges(_ changes: [AppChange]) -> [AppChange] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return changes.filter { change in
             let matchesKind = kindFilter == nil || change.kind == kindFilter
             let matchesSource = sourceFilter == nil
                 || (change.app.source == sourceFilter && !(sourceFilter == .manual && change.app.isOwn))
+            guard matchesKind, matchesSource else { return false }
+            guard !query.isEmpty else { return true }
             let searchable = [
                 store.displayName(for: change.app),
                 change.app.bundleIdentifier ?? "",
@@ -364,8 +372,7 @@ struct ComparisonView: View {
                 change.app.source.title,
                 change.fieldChanges.flatMap { [$0.field.title, $0.oldValue, $0.newValue] }.joined(separator: " ")
             ].joined(separator: " ")
-            let matchesSearch = query.isEmpty || searchable.localizedCaseInsensitiveContains(query)
-            return matchesKind && matchesSource && matchesSearch
+            return searchable.localizedCaseInsensitiveContains(query)
         }
     }
 
@@ -394,7 +401,7 @@ struct ComparisonView: View {
                 try ComparisonReport.markdown(
                     older: olderSnapshot,
                     newer: newerSnapshot,
-                    changes: changes
+                    comparison: AppChange.compare(olderSnapshot, newerSnapshot)
                 ).write(to: url, atomically: true, encoding: .utf8)
             } catch {
                 store.errorMessage = L.t("无法导出对比报告：%@", error.localizedDescription)

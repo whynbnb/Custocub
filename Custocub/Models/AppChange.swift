@@ -227,7 +227,13 @@ struct AppChange: Identifiable, Hashable, Sendable {
         return (previousByPath, Array(oldApps.values), Array(newApps.values))
     }
 
-    static func compare(_ older: AppSnapshot, _ newer: AppSnapshot) -> [AppChange] {
+    struct Comparison {
+        let changes: [AppChange]
+        let unchangedCount: Int
+        let unverifiedCount: Int
+    }
+
+    static func compare(_ older: AppSnapshot, _ newer: AppSnapshot) -> Comparison {
         let matches = match(older.apps, newer.apps)
         var seenAfterPaths = Set<String>()
         var changes = newer.apps.compactMap { after -> AppChange? in
@@ -237,24 +243,20 @@ struct AppChange: Identifiable, Hashable, Sendable {
             let id = before.path == after.path ? after.path : "\(before.path)→\(after.path)"
             return AppChange(id: id, kind: .updated, before: before, after: after)
         }
-        if !newer.scanWasIncomplete {
-            changes.append(contentsOf: matches.removed.filter { app in
-                newer.covers(path: app.path)
-            }.map {
-                AppChange(id: "removed:\($0.path)", kind: .removed, before: $0, after: nil)
-            })
-        }
-        if !older.scanWasIncomplete {
-            changes.append(contentsOf: matches.added.filter { app in
-                older.covers(path: app.path)
-            }.map {
-                AppChange(id: "added:\($0.path)", kind: .added, before: nil, after: $0)
-            })
-        }
-
-        return changes.sorted {
+        let unchangedCount = matches.previousByPath.count - changes.count
+        let removed = newer.scanWasIncomplete ? [] : matches.removed.filter { newer.covers(path: $0.path) }
+        let added = older.scanWasIncomplete ? [] : matches.added.filter { older.covers(path: $0.path) }
+        let unverifiedCount = (matches.removed.count - removed.count) + (matches.added.count - added.count)
+        changes.append(contentsOf: removed.map {
+            AppChange(id: "removed:\($0.path)", kind: .removed, before: $0, after: nil)
+        })
+        changes.append(contentsOf: added.map {
+            AppChange(id: "added:\($0.path)", kind: .added, before: nil, after: $0)
+        })
+        changes.sort {
             $0.app.displayName.localizedStandardCompare($1.app.displayName) == .orderedAscending
         }
+        return Comparison(changes: changes, unchangedCount: unchangedCount, unverifiedCount: unverifiedCount)
     }
 }
 
@@ -347,7 +349,8 @@ struct BrewCaskChange: Identifiable, Hashable, Sendable {
 }
 
 enum ComparisonReport {
-    static func markdown(older: AppSnapshot, newer: AppSnapshot, changes: [AppChange]) -> String {
+    static func markdown(older: AppSnapshot, newer: AppSnapshot, comparison: AppChange.Comparison) -> String {
+        let changes = comparison.changes
         let added = changes.count { $0.kind == .added }
         let removed = changes.count { $0.kind == .removed }
         let updated = changes.count { $0.kind == .updated }
@@ -360,6 +363,14 @@ enum ComparisonReport {
             L.t("- 变更汇总：新增 %d，移除 %d，更新 %d", added, removed, updated),
             ""
         ]
+        if older.scanWasIncomplete || newer.scanWasIncomplete {
+            lines.append(L.t("部分目录未完成扫描，新增或移除结果可能不完整。"))
+            lines.append("")
+        }
+        if comparison.unverifiedCount > 0 {
+            lines.append(L.t("%d 条应用记录因扫描覆盖范围无法确认新增或移除。", comparison.unverifiedCount))
+            lines.append("")
+        }
 
         for kind in AppChange.Kind.allCases {
             let matches = changes.filter { $0.kind == kind }

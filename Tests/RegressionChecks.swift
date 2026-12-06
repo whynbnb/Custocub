@@ -91,13 +91,19 @@ struct RegressionChecks {
         var incomplete = AppSnapshot(name: "Incomplete", apps: [rc])
         incomplete.unreadableScanPaths = ["/Applications/Utilities"]
         let old = AppSnapshot(name: "Old", apps: [moved, rc])
-        precondition(AppChange.compare(old, incomplete).isEmpty)
-        precondition(AppChange.compare(incomplete, old).isEmpty)
+        let incompleteComparison = AppChange.compare(old, incomplete)
+        precondition(incompleteComparison.changes.isEmpty)
+        precondition(incompleteComparison.unverifiedCount == 1 && incompleteComparison.unchangedCount == 1)
+        precondition(AppChange.compare(incomplete, old).unverifiedCount == 1)
 
         var restricted = AppSnapshot(name: "Different scope", apps: [])
         restricted.scanRoots = ["/Volumes/Apps"]
-        precondition(AppChange.compare(old, restricted).isEmpty)
-        precondition(AppChange.compare(restricted, old).isEmpty)
+        let restrictedComparison = AppChange.compare(old, restricted)
+        precondition(restrictedComparison.changes.isEmpty && restrictedComparison.unchangedCount == 0)
+        precondition(restrictedComparison.unverifiedCount == 2)
+        precondition(AppChange.compare(restricted, old).unverifiedCount == 2)
+        let report = ComparisonReport.markdown(older: old, newer: restricted, comparison: restrictedComparison)
+        precondition(report.contains(L.t("%d 条应用记录因扫描覆盖范围无法确认新增或移除。", 2)))
     }
 
     private static func checkCaskComparison() {
