@@ -67,13 +67,13 @@ The divider supports drag-to-resize with a preview line; the new width is applie
 | App Store | A receipt inside the app bundle, with Spotlight metadata as a fallback |
 | App Store · iOS | An iPhone or iPad app with store evidence, such as the wrapper's `iTunesMetadata.plist` |
 | Homebrew | Links into a known Caskroom or paths recorded in local Cask and package installer receipts. Name-only matches are marked as inferred. |
-| Steam | A shortcut that launches a Steam app ID, or an app in a Steam library. When a shortcut and a game bundle match, the shortcut is kept. |
+| Steam | A launch script pointing to a Steam app ID, or an app in a Steam library. A shortcut and a game bundle are matched by app ID, or by a unique exact normalized name when the game lacks a manifest. The shortcut is kept. |
 | JetBrains Toolbox | App paths recorded in Toolbox's `state.json`, with channel files as a fallback |
 | Manual | Apps whose installation source could not be identified, including manually installed apps |
 
-System classification wins over App Store receipts, so Apple's built-in apps stay system apps even when they carry a receipt. Apple tools distributed through the App Store, such as Xcode, are still classified as App Store apps.
+When evidence overlaps, the scanner checks it in this order: **system path → iOS store receipt or wrapper store metadata → Steam → Toolbox → macOS store receipt → Homebrew installation path → Spotlight store ID → Cask name match → manual or unidentified**. For example, an in-bundle store receipt takes priority over a Homebrew path, and a Homebrew installation path takes priority over a Spotlight inference.
 
-Platform markers alone do not identify an installation source. Inferred and unidentified sources remain visible in the inventory, but a change to or from one does not count as a confirmed source change.
+Platform markers alone do not identify an installation source. Spotlight and Cask name matches are marked as inferred. A source change counts as an update only when both records have positive evidence for their respective sources.
 
 ### Developer apps
 

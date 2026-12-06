@@ -67,13 +67,13 @@
 | App Store | 应用包内的收据，找不到时参考 Spotlight 元数据 |
 | App Store · iOS | iPhone 或 iPad 应用，且有商店证据，例如包装目录内的 `iTunesMetadata.plist` |
 | Homebrew | 指向已知 Caskroom 的链接，或本地 Cask 和安装包收据记录的路径。仅名称相符时标为推测。 |
-| Steam | 实际启动 Steam App ID 的快捷方式，或 Steam 库内的应用。能匹配到同一个游戏时，保留快捷方式。 |
+| Steam | 启动脚本指向 Steam App ID 的快捷方式，或 Steam 库内的应用。优先按 App ID 合并，游戏缺少清单时仅在规范化名称唯一且完全一致时合并；合并后保留快捷方式。 |
 | JetBrains Toolbox | `state.json` 中记录的应用路径，必要时使用频道文件作为后备 |
 | 手动安装 | 未能识别安装来源的应用，包括手动安装的应用 |
 
-系统应用的判断优先于 App Store 收据，因此 Apple 自带应用即使带有收据仍会显示为系统应用。通过 App Store 分发的 Apple 工具（例如 Xcode）仍会正确归为 App Store。
+如果同一个应用同时命中多种证据，按以下顺序判断：**系统路径 → iOS 商店收据或包装商店元数据 → Steam → Toolbox → macOS 商店收据 → Homebrew 安装路径 → Spotlight 商店 ID → 同名 Cask → 手动安装或来源未识别**。例如，包内的商店收据优先于 Homebrew 路径，而 Homebrew 安装路径优先于 Spotlight 推测。
 
-平台标记本身不能证明安装来源。推测和未识别的来源仍会显示在清单中，但不参与确认安装来源变化。
+平台标记本身不能证明安装来源。Spotlight 和同名 Cask 的结果标为推测；只有新旧两条记录都有明确来源依据时，来源变化才计为「已更新」。
 
 ### 开发者的应用
 
