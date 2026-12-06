@@ -190,7 +190,14 @@ enum BrewTapService {
         file: String?,
         metadata: RubyMetadata
     ) -> BrewCatalogEntry {
-        let relativePath = file.map { relativePath(of: $0, in: tap) }
+        // SwiftUI 让 Optional 在包装类型为 Gesture 时也遵循 Gesture，
+        // 旧版编译器会把 `file.map` 误解析成 Gesture.map；这里直接分支。
+        let relativePath: String?
+        if let file {
+            relativePath = Self.relativePath(of: file, in: tap)
+        } else {
+            relativePath = nil
+        }
 
         return BrewCatalogEntry(
             kind: kind,
