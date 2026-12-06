@@ -11,6 +11,7 @@ struct RegressionChecks {
         checkInventoryReportCoverage()
         checkTreemapLayout()
         try checkDirectorySize(in: directory)
+        try checkLinkedAppSize(in: directory)
         checkAppMatching()
         checkCaskComparison()
         checkSourceInference()
@@ -20,6 +21,49 @@ struct RegressionChecks {
         try await checkSteamScan(in: directory)
         await checkBrewOutput()
         print("Custocub regression checks passed")
+    }
+
+    private static func checkLinkedAppSize(in directory: URL) throws {
+        let fm = FileManager.default
+        let wrapper = directory.appendingPathComponent("Linked bundle", isDirectory: true)
+        let payload = directory.appendingPathComponent("Payload.app", isDirectory: true)
+        let target = payload.appendingPathComponent("Contents", isDirectory: true)
+        let entry = wrapper.appendingPathComponent("Contents")
+        let localFile = wrapper.appendingPathComponent("Readme")
+        try fm.createDirectory(at: wrapper, withIntermediateDirectories: true)
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 8192).write(to: localFile)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "example.linked"], format: .xml, options: 0)
+            .write(to: target.appendingPathComponent("Info.plist"))
+        try Data(repeating: 2, count: 16384).write(to: target.appendingPathComponent("Binary"))
+        try fm.createSymbolicLink(at: target.appendingPathComponent("Loop"), withDestinationURL: wrapper)
+        try fm.createSymbolicLink(at: target.appendingPathComponent("Duplicate"), withDestinationURL: target.appendingPathComponent("Binary"))
+
+        let targetBytes = DirectorySize.bytes(at: target)!
+        let localBytes = DirectorySize.bytes(at: localFile)!
+        try fm.createSymbolicLink(atPath: entry.path, withDestinationPath: "../Payload.app/Contents")
+        precondition(DirectorySize.appBytes(at: wrapper) == localBytes + targetBytes)
+        precondition(DirectorySize.estimatedBytes(at: wrapper) == localBytes)
+
+        let alias = directory.appendingPathComponent("Alias.app")
+        try fm.createSymbolicLink(at: alias, withDestinationURL: wrapper)
+        precondition(DirectorySize.appBytes(at: alias) == localBytes + targetBytes)
+
+        try fm.removeItem(at: entry)
+        try fm.createSymbolicLink(at: entry, withDestinationURL: wrapper)
+        precondition(DirectorySize.appBytes(at: wrapper) == nil)
+        try fm.removeItem(at: entry)
+        try fm.createSymbolicLink(at: entry, withDestinationURL: entry)
+        precondition(DirectorySize.appBytes(at: wrapper) == nil)
+        try fm.removeItem(at: entry)
+        try fm.createSymbolicLink(at: entry, withDestinationURL: directory.appendingPathComponent("Missing"))
+        precondition(DirectorySize.appBytes(at: wrapper) == nil)
+        try fm.removeItem(at: entry)
+
+        let localTarget = wrapper.appendingPathComponent("Real Contents", isDirectory: true)
+        try fm.moveItem(at: target, to: localTarget)
+        try fm.createSymbolicLink(atPath: entry.path, withDestinationPath: "Real Contents")
+        precondition(DirectorySize.appBytes(at: wrapper) == localBytes + targetBytes)
     }
 
     private static func checkTreemapLayout() {
@@ -87,6 +131,9 @@ struct RegressionChecks {
         try JSONEncoder().encode(old).write(to: cacheURL)
         var cache = SizeCache.load(fileURL: cacheURL)
         precondition(cache.entries.isEmpty)
+        let version2 = ["version": 2, "entries": try JSONSerialization.jsonObject(with: JSONEncoder().encode(old))]
+        try JSONSerialization.data(withJSONObject: version2).write(to: cacheURL)
+        precondition(SizeCache.load(fileURL: cacheURL).entries.isEmpty)
         app.resolvedPath = file.path
         cache.update(app: app, size: 0)
         cache.save()

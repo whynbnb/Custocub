@@ -185,7 +185,7 @@ final class CustocubStore: ObservableObject {
     private let liveSnapshotID = UUID()
     private var cachedSidebar: SidebarCache?
 
-    private static let sidebarCacheKey = "sidebarCache.v4"
+    private static let sidebarCacheKey = "sidebarCache.v5"
 
     init(
         repository: SnapshotRepository = SnapshotRepository(),
@@ -1427,7 +1427,7 @@ final class CustocubStore: ObservableObject {
             for (index, path) in paths.enumerated() {
                 let completed = index >= maxConcurrent ? await group.next() : nil
                 guard group.addTaskUnlessCancelled(operation: {
-                    (index, DirectorySize.bytes(at: URL(fileURLWithPath: path)))
+                    (index, DirectorySize.appBytes(at: URL(fileURLWithPath: path)))
                 }) else { return }
                 if let (index, size) = completed { onResult(index, size) }
             }

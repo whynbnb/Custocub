@@ -9,7 +9,7 @@ struct CachedAppSize: Codable, Sendable {
 
 /// 体积缓存：按应用解析路径保存体积，并在应用更新时间/安装时间变化或超过 TTL 后失效。
 struct SizeCache: Sendable {
-    private static let formatVersion = 2
+    private static let formatVersion = 3
 
     private struct Document: Codable {
         let version: Int

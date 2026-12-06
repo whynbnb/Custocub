@@ -38,6 +38,7 @@ The 192 px snapshot icon resolution is intentional and should not be reduced.
 - Unchanged apps are not re-walked on every scan.
 - **Settings → Data → Clear Size Cache & Recalculate** forces a full re-measure.
 - Sizes are measured in the background with limited concurrency. Completed results are grouped before updating the table, so a slow app does not hold up an entire batch.
+- A linked `.app` or linked `Contents` directory is measured at its real location. Other symlinks inside the bundle are skipped to avoid cycles, unrelated files, and double-counting.
 - If an app's size cannot be fully measured, it remains unknown and is excluded from measured totals. Size trends omit scans and snapshots with unknown app sizes or reported scan failures.
 - Size caches from before complete measurements were required are rebuilt automatically. Existing snapshots keep their recorded sizes.
 
