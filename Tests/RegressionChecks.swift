@@ -131,6 +131,11 @@ struct RegressionChecks {
         let pkgFiles = "VirtualBox.app\nVirtualBox.app/Contents/Resources/Helper.app\n._VirtualBox.app"
         precondition(HomebrewIndex.packageAppPaths(files: pkgFiles, volume: "/", installLocation: "Applications/") == ["/applications/virtualbox.app"])
         precondition(HomebrewIndex.packageAppPaths(files: "Applications/Utilities/XQuartz.app", volume: "/", installLocation: "/") == ["/applications/utilities/xquartz.app"])
+        let absoluteReceipt = ["uninstall_artifacts": [["app": ["Example.app", ["target": "/Other/Renamed.app"]] as [Any]]]]
+        precondition(HomebrewIndex.appArtifactPaths(in: absoluteReceipt, configData: nil) == ["/other/renamed.app"])
+        var customIndex = index
+        customIndex.knownCaskroomRoots.insert("/Custom/Caskroom")
+        precondition(customIndex.match(appURL: URL(fileURLWithPath: app.path), resolvedPath: "/Custom/Caskroom/example/Example.app") == .installedPath)
     }
 
     private static func checkBrewOutput() async {

@@ -12,6 +12,7 @@ struct HomebrewIndex: Sendable {
     let caskNames: Set<String>
     /// Cask 安装收据记录的 .app 目标路径。
     let installedAppPaths: Set<String>
+    var knownCaskroomRoots: Set<String> = Set(caskroomRoots)
 
     static func build() -> HomebrewIndex {
         let fileManager = FileManager.default
@@ -22,41 +23,36 @@ struct HomebrewIndex: Sendable {
 
         var roots = Set(caskroomRoots)
         if let brew = BrewService.locateExecutable() {
-            roots.insert(brew.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Caskroom").path)
+            for executable in [brew, brew.resolvingSymlinksInPath()] {
+                let prefix = executable.deletingLastPathComponent().deletingLastPathComponent()
+                roots.insert(prefix.appendingPathComponent("Caskroom", isDirectory: true).path)
+            }
         }
         for root in roots where fileManager.fileExists(atPath: root) {
             let rootURL = URL(fileURLWithPath: root, isDirectory: true)
 
-            // Cask 目录名就是 cask token。
-            if let casks = try? fileManager.contentsOfDirectory(
+            let casks = (try? fileManager.contentsOfDirectory(
+                at: rootURL,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles]
+            )) ?? []
+            for cask in casks where (try? cask.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                caskNames.insert(cask.lastPathComponent.lowercased())
+            }
+
+            // 普通 cask 会把 .app 放在 Caskroom 里（可能是符号链接）。
+            if let enumerator = fileManager.enumerator(
                 at: rootURL,
                 includingPropertiesForKeys: [.isDirectoryKey],
                 options: [.skipsHiddenFiles]
             ) {
-                for cask in casks {
-                    caskNames.insert(cask.lastPathComponent.lowercased())
+                for case let url as URL in enumerator where url.pathExtension.lowercased() == "app" {
+                    appNames.insert(url.lastPathComponent.lowercased())
+                    enumerator.skipDescendants()
                 }
             }
 
-            // 普通 cask 会把 .app 放在 Caskroom 里（可能是符号链接）。
-            guard let enumerator = fileManager.enumerator(
-                at: rootURL,
-                includingPropertiesForKeys: [.isDirectoryKey],
-                options: [.skipsHiddenFiles]
-            ) else { continue }
-
-            for case let url as URL in enumerator where url.pathExtension.lowercased() == "app" {
-                appNames.insert(url.lastPathComponent.lowercased())
-                enumerator.skipDescendants()
-            }
-
             // pkg 安装型 cask 的 .app 不在 Caskroom 里，需要通过安装收据反查。
-            guard let casks = try? fileManager.contentsOfDirectory(
-                at: rootURL,
-                includingPropertiesForKeys: [.isDirectoryKey],
-                options: [.skipsHiddenFiles]
-            ) else { continue }
-
             for cask in casks {
                 let receiptURL = cask
                     .appendingPathComponent(".metadata", isDirectory: true)
@@ -81,7 +77,8 @@ struct HomebrewIndex: Sendable {
         return HomebrewIndex(
             appNames: appNames,
             caskNames: caskNames,
-            installedAppPaths: installedAppPaths
+            installedAppPaths: installedAppPaths,
+            knownCaskroomRoots: roots.union(roots.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path })
         )
     }
 
@@ -91,7 +88,9 @@ struct HomebrewIndex: Sendable {
 
     func match(appURL: URL, resolvedPath: String) -> Match {
         let resolved = resolvedPath.lowercased()
-        if Self.isCaskroomPath(resolvedPath) || Self.isCaskroomPath(appURL.path) { return .installedPath }
+        if knownCaskroomRoots.contains(where: {
+            resolvedPath.hasPrefix($0 + "/") || appURL.path.hasPrefix($0 + "/")
+        }) { return .installedPath }
 
         let original = appURL.standardizedFileURL.path.lowercased()
         if installedAppPaths.contains(original) || installedAppPaths.contains(resolved) { return .installedPath }
@@ -100,8 +99,7 @@ struct HomebrewIndex: Sendable {
         if appNames.contains(bundleName) { return .nameOnly }
 
         // 某些 cask 的 app 文件名和 token 不同，但通常包含 token。
-        let normalizedName = bundleName
-            .replacingOccurrences(of: ".app", with: "")
+        let normalizedName = appURL.deletingPathExtension().lastPathComponent.lowercased()
             .replacingOccurrences(of: " ", with: "-")
         return caskNames.contains(normalizedName) ? .nameOnly : .none
     }
@@ -111,9 +109,8 @@ struct HomebrewIndex: Sendable {
     }
 
     static func appArtifactPaths(in receipt: [String: Any], configData: Data?) -> Set<String> {
-        guard let configData,
-              let config = try? JSONSerialization.jsonObject(with: configData) as? [String: Any],
-              let artifacts = receipt["uninstall_artifacts"] as? [[String: Any]] else { return [] }
+        guard let artifacts = receipt["uninstall_artifacts"] as? [[String: Any]] else { return [] }
+        let config = configData.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
         let layers = ["explicit", "env", "default"].compactMap { config[$0] as? [String: Any] }
         return Set(artifacts.compactMap { artifact in
             let key = artifact["app"] == nil ? "app_image" : "app"
