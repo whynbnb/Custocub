@@ -31,6 +31,8 @@ struct GalleryItem: Identifiable, Hashable, Sendable {
     let status: Status
     let lastSeenAt: Date?
     let snapshotName: String?
+    var currentPath: String? = nil
 
     var isInstalled: Bool { status == .installed }
+    var openPath: String { currentPath ?? app.path }
 }

@@ -399,8 +399,8 @@ struct GalleryView: View {
     private func open(_ item: GalleryItem) {
         select(item)
         guard item.status == .installed,
-              FileManager.default.fileExists(atPath: item.app.path) else { return }
-        NSWorkspace.shared.open(URL(fileURLWithPath: item.app.path))
+              FileManager.default.fileExists(atPath: item.openPath) else { return }
+        NSWorkspace.shared.open(URL(fileURLWithPath: item.openPath))
     }
 
     private func moveFocus(by offset: Int, items: [GalleryItem], proxy: ScrollViewProxy) {
@@ -426,18 +426,18 @@ struct GalleryView: View {
 
         if item.status == .installed {
             Button("打开应用") {
-                NSWorkspace.shared.open(URL(fileURLWithPath: app.path))
+                NSWorkspace.shared.open(URL(fileURLWithPath: item.openPath))
             }
         }
 
         Button("在访达中显示") {
-            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: app.path)])
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: item.openPath)])
         }
-        .disabled(!FileManager.default.fileExists(atPath: app.path))
+        .disabled(!FileManager.default.fileExists(atPath: item.openPath))
 
-        if SwiftLensIntegration.isInstalled, FileManager.default.fileExists(atPath: app.path) {
+        if SwiftLensIntegration.isInstalled, FileManager.default.fileExists(atPath: item.openPath) {
             Button(L.t("使用 SwiftLens 打开")) {
-                SwiftLensIntegration.open(appPath: app.path, store: store)
+                SwiftLensIntegration.open(appPath: item.openPath, store: store)
             }
         }
 

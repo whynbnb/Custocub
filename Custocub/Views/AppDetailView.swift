@@ -28,7 +28,8 @@ struct AppDetailView: View {
 
     private func detail(for context: SelectedAppContext) -> some View {
         let app = context.app
-        let isInstalled = FileManager.default.fileExists(atPath: app.path)
+        let openPath = context.galleryItem?.openPath ?? app.path
+        let isInstalled = FileManager.default.fileExists(atPath: openPath)
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -38,14 +39,14 @@ struct AppDetailView: View {
                 HStack(spacing: 8) {
                     if isInstalled {
                         Button {
-                            NSWorkspace.shared.open(URL(fileURLWithPath: app.path))
+                            NSWorkspace.shared.open(URL(fileURLWithPath: openPath))
                         } label: {
                             Label("打开", systemImage: "play.fill")
                         }
                         .buttonStyle(.borderedProminent)
 
                         Button {
-                            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: app.path)])
+                            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: openPath)])
                         } label: {
                             Label("在访达中显示", systemImage: "folder")
                                 .labelStyle(.iconOnly)

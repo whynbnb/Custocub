@@ -408,7 +408,6 @@ final class CustocubStore: ObservableObject {
     /// 实时应用 + 历史快照中出现过、但当前已不存在的应用。
     var galleryItems: [GalleryItem] {
         var items: [GalleryItem] = []
-        let installedKeys = Set(apps.map { comparisonKey(for: $0) })
 
         for app in apps {
             items.append(GalleryItem(
@@ -421,12 +420,15 @@ final class CustocubStore: ObservableObject {
         }
 
         var seenHistoricalKeys = Set<String>()
+        var seenPaths = Set(apps.map(\.path))
 
         for snapshot in snapshots {
+            let installedPaths = Set(previousAppsForLiveHistory(in: snapshot).values.map(\.path))
             for app in snapshot.apps {
                 let key = comparisonKey(for: app)
-                guard !installedKeys.contains(key) else { continue }
+                guard !installedPaths.contains(app.path), !seenPaths.contains(app.path) else { continue }
                 guard seenHistoricalKeys.insert(key).inserted else { continue }
+                seenPaths.insert(app.path)
 
                 items.append(GalleryItem(
                     id: app.path,
@@ -439,8 +441,8 @@ final class CustocubStore: ObservableObject {
         }
 
         return items.sorted {
-            if $0.status != $1.status {
-                return $0.status == .installed
+            if $0.isInstalled != $1.isInstalled {
+                return $0.isInstalled
             }
             return displayName(for: $0.app).localizedStandardCompare(displayName(for: $1.app)) == .orderedAscending
         }
@@ -456,19 +458,23 @@ final class CustocubStore: ObservableObject {
     var galleryDisplayItems: [GalleryItem] {
         guard let snapshot = gallerySnapshot else { return galleryItems }
 
-        let installedPaths = Set(previousAppsForLiveHistory(in: snapshot).values.map(\.path))
+        let liveByOldPath = Dictionary(
+            previousAppsForLiveHistory(in: snapshot).map { ($0.value.path, $0.key) },
+            uniquingKeysWith: { first, _ in first }
+        )
         return snapshot.apps.map { app in
             GalleryItem(
                 id: app.path,
                 app: app,
-                status: installedPaths.contains(app.path) ? .installed : missingAppStatus(app),
+                status: liveByOldPath[app.path] != nil ? .installed : missingAppStatus(app),
                 lastSeenAt: snapshot.createdAt,
-                snapshotName: snapshot.name
+                snapshotName: snapshot.name,
+                currentPath: liveByOldPath[app.path]
             )
         }
         .sorted {
-            if $0.status != $1.status {
-                return $0.status == .installed
+            if $0.isInstalled != $1.isInstalled {
+                return $0.isInstalled
             }
             return displayName(for: $0.app).localizedStandardCompare(displayName(for: $1.app)) == .orderedAscending
         }
