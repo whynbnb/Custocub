@@ -175,6 +175,13 @@
 "来源与平台" = "Source & Platform";
 "构建号" = "Build";
 "构建号变化" = "Build change";
+"安装状态未确认" = "Installation Not Verified";
+"仅扫描以下应用目录：%@" = "Only these application directories are scanned: %@";
+"基准扫描不完整，暂不判断新安装。" = "The baseline scan is incomplete; new installations cannot be determined.";
+"没有确认卸载的应用" = "No confirmed uninstalls";
+"扫描不完整，暂不判断卸载。" = "The scan is incomplete; uninstalls cannot be determined.";
+"扫描不完整，部分目录无法读取。" = "The scan is incomplete because some directories could not be read.";
+"部分目录未完成扫描，新增或移除结果可能不完整。" = "Some directories were not scanned; additions or removals may be incomplete.";
 "%@（按名称推测）" = "%@ (inferred from name)";
 "版本、构建号或安装来源与最近本机快照不同的应用" = "Apps whose version, build, or install source differs from the latest local snapshot";
 "没有版本、构建号或来源变化的应用" = "No apps with a version, build, or install source change";

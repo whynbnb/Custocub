@@ -14,6 +14,7 @@ struct InstalledAppsView: View {
                 InstalledHeader()
             }
             Divider()
+            ScanCoverageNotice()
             FilterBar()
             Divider()
             AppTable(
@@ -43,6 +44,11 @@ struct NewlyInstalledAppsView: View {
                     snapshot: snapshot
                 )
                 Divider()
+                if snapshot.scanWasIncomplete {
+                    Label("基准扫描不完整，暂不判断新安装。", systemImage: "exclamationmark.circle")
+                        .font(.callout)
+                        .padding(12)
+                }
                 FilterBar()
                 Divider()
                 AppTable(apps: store.newlyInstalledApps, emptyMessage: "没有新安装的应用")
@@ -97,14 +103,32 @@ struct UninstalledAppsView: View {
                     snapshot: snapshot
                 )
                 Divider()
+                ScanCoverageNotice()
                 FilterBar()
                 Divider()
-                AppTable(apps: store.uninstalledSinceLastSnapshot, emptyMessage: "最近快照里的应用都还装着")
+                AppTable(apps: store.uninstalledSinceLastSnapshot, emptyMessage: store.unreadableScanPaths.isEmpty
+                    ? "没有确认卸载的应用" : "扫描不完整，暂不判断卸载。")
             } else {
                 NoSnapshotPrompt()
             }
         }
         .navigationTitle("已卸载")
+    }
+}
+
+private struct ScanCoverageNotice: View {
+    @EnvironmentObject private var store: CustocubStore
+
+    var body: some View {
+        if !store.unreadableScanPaths.isEmpty {
+            Label("扫描不完整，部分目录无法读取。", systemImage: "exclamationmark.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .help(store.unreadableScanPaths.joined(separator: "\n"))
+        }
     }
 }
 
@@ -313,7 +337,7 @@ private struct InstalledHeader: View {
                     Image(systemName: "info.circle")
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                        .help("扫描 /Applications、~/Applications 与系统应用目录，并识别每个应用的来源和架构。")
+                        .help(Text(L.t("仅扫描以下应用目录：%@", AppScanner.roots.joined(separator: "\n"))))
                         .accessibilityLabel("扫描说明")
                 }
                 .layoutPriority(1)

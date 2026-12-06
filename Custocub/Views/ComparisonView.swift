@@ -53,6 +53,12 @@ struct ComparisonView: View {
             Divider()
             snapshotSelectors
             Divider()
+            if !showsCasks, olderSnapshot?.scanWasIncomplete == true || newerSnapshot?.scanWasIncomplete == true {
+                Label("部分目录未完成扫描，新增或移除结果可能不完整。", systemImage: "exclamationmark.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(8)
+            }
             if showsCasks && hasCompleteCaskComparison {
                 caskSummary
             } else if !showsCasks {

@@ -219,12 +219,16 @@ struct AppChange: Identifiable, Hashable, Sendable {
             let id = before.path == after.path ? after.path : "\(before.path)→\(after.path)"
             return AppChange(id: id, kind: .updated, before: before, after: after)
         }
-        changes.append(contentsOf: matches.removed.map {
-            AppChange(id: "removed:\($0.path)", kind: .removed, before: $0, after: nil)
-        })
-        changes.append(contentsOf: matches.added.map {
-            AppChange(id: "added:\($0.path)", kind: .added, before: nil, after: $0)
-        })
+        if !newer.scanWasIncomplete {
+            changes.append(contentsOf: matches.removed.map {
+                AppChange(id: "removed:\($0.path)", kind: .removed, before: $0, after: nil)
+            })
+        }
+        if !older.scanWasIncomplete {
+            changes.append(contentsOf: matches.added.map {
+                AppChange(id: "added:\($0.path)", kind: .added, before: nil, after: $0)
+            })
+        }
 
         return changes.sorted {
             $0.app.displayName.localizedStandardCompare($1.app.displayName) == .orderedAscending

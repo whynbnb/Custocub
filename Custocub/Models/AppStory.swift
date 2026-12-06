@@ -33,5 +33,7 @@ struct AppStory: Sendable {
     let versions: [VersionEntry]
     let sourceChanges: [SourceEntry]
     let iconHistory: [AppIconHistoryEntry]
-    let isCurrentlyInstalled: Bool
+    let installationStatus: GalleryItem.Status
+
+    var isCurrentlyInstalled: Bool { installationStatus == .installed }
 }

@@ -128,6 +128,7 @@ final class CustocubStore: ObservableObject {
     @Published private(set) var enrichmentTotal = 0
     @Published private(set) var lastScanAt: Date?
     @Published private(set) var hasScanned = false
+    @Published private(set) var unreadableScanPaths: [String] = []
 
     @Published var errorMessage: String?
     @Published var statusMessage = ""
@@ -305,12 +306,14 @@ final class CustocubStore: ObservableObject {
 
     var liveSnapshot: AppSnapshot? {
         guard hasScanned else { return nil }
-        return AppSnapshot(
+        var snapshot = AppSnapshot(
             id: liveSnapshotID,
             name: L.t("当前状态"),
             createdAt: lastScanAt ?? Date(),
             apps: apps
         )
+        snapshot.unreadableScanPaths = unreadableScanPaths
+        return snapshot
     }
 
     var comparisonSnapshots: [AppSnapshot] {
@@ -422,7 +425,7 @@ final class CustocubStore: ObservableObject {
                 items.append(GalleryItem(
                     id: app.path,
                     app: app,
-                    status: .uninstalled,
+                    status: missingAppStatus(app),
                     lastSeenAt: snapshot.createdAt,
                     snapshotName: snapshot.name
                 ))
@@ -452,7 +455,7 @@ final class CustocubStore: ObservableObject {
             GalleryItem(
                 id: app.path,
                 app: app,
-                status: installedPaths.contains(app.path) ? .installed : .uninstalled,
+                status: installedPaths.contains(app.path) ? .installed : missingAppStatus(app),
                 lastSeenAt: snapshot.createdAt,
                 snapshotName: snapshot.name
             )
@@ -463,6 +466,14 @@ final class CustocubStore: ObservableObject {
             }
             return displayName(for: $0.app).localizedStandardCompare(displayName(for: $1.app)) == .orderedAscending
         }
+    }
+
+    private func missingAppStatus(_ app: AppRecord) -> GalleryItem.Status {
+        if !hasScanned || !unreadableScanPaths.isEmpty || app.isInstalled
+            || FileManager.default.fileExists(atPath: app.resolvedPath) {
+            return .unverified
+        }
+        return .uninstalled
     }
 
     /// 展示框当前作用域内的应用：展示框、收藏或某个合集。
@@ -788,7 +799,8 @@ final class CustocubStore: ObservableObject {
 
     /// 最近快照之后新安装的应用：当前有、快照里没有。
     var newlyInstalledApps: [AppRecord] {
-        (latestAppMatches?.added ?? []).sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        guard latestSnapshot?.scanWasIncomplete == false else { return [] }
+        return (latestAppMatches?.added ?? []).sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
     }
 
     /// 最近快照里记录过、版本或安装来源已经变化、且当前仍在的应用。
@@ -977,7 +989,7 @@ final class CustocubStore: ObservableObject {
             versions: versions,
             sourceChanges: sourceChanges,
             iconHistory: iconHistory(for: app),
-            isCurrentlyInstalled: isCurrentlyInstalled
+            installationStatus: isCurrentlyInstalled ? .installed : missingAppStatus(app)
         )
     }
 
@@ -987,7 +999,10 @@ final class CustocubStore: ObservableObject {
 
     /// 最近快照里记录过、但当前已经没有安装的应用。
     var uninstalledSinceLastSnapshot: [AppRecord] {
-        (latestAppMatches?.removed ?? []).sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        guard unreadableScanPaths.isEmpty else { return [] }
+        return (latestAppMatches?.removed ?? [])
+            .filter { !$0.isInstalled && !FileManager.default.fileExists(atPath: $0.resolvedPath) }
+            .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
     }
 
     var newlyInstalledCount: Int { newlyInstalledApps.count }
@@ -1163,7 +1178,8 @@ final class CustocubStore: ObservableObject {
             IconProvider.shared.clearMemoryCache()
         }
 
-        var scannedApps = await scanner.scan()
+        let scan = await scanner.scan()
+        var scannedApps = scan.apps
         var cacheHits = 0
 
         if !fullRefresh {
@@ -1206,6 +1222,7 @@ final class CustocubStore: ObservableObject {
         let iconChangePaths = Set(iconChanges.map(\.path))
 
         apps = scannedApps
+        unreadableScanPaths = scan.unreadablePaths
         historicalMatches.removeAll()
         hasScanned = true
         lastScanAt = Date()
@@ -1415,6 +1432,7 @@ final class CustocubStore: ObservableObject {
             brewVersion: inventory?.brewVersion
         )
         snapshot.captureDeviceID = Self.captureDeviceID
+        snapshot.unreadableScanPaths = unreadableScanPaths
         snapshot.casksCaptured = inventory?.caskListComplete ?? false
 
         do {

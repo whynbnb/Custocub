@@ -2,20 +2,31 @@ import CoreServices
 import Foundation
 
 struct AppScanner: Sendable {
+    struct Result: Sendable {
+        let apps: [AppRecord]
+        let unreadablePaths: [String]
+    }
+
+    static var roots: [String] {
+        ["/Applications", "/System/Applications", "/System/Library/CoreServices",
+         "/Library/Apple/System/Applications",
+         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path]
+    }
+
     /// 快速扫描：只解析元数据，不计算体积和图标。返回速度通常在 1 秒以内。
-    func scan() async -> [AppRecord] {
+    func scan() async -> Result {
         await Task.detached(priority: .userInitiated) {
             Self.scanSynchronously()
         }.value
     }
 
-    private static func scanSynchronously() -> [AppRecord] {
+    private static func scanSynchronously() -> Result {
         let started = Date()
         let brewIndex = HomebrewIndex.build()
         let steamIndex = SteamLibraryIndex.build()
         let toolboxIndex = JetBrainsToolboxIndex.build()
         let ownBundlePrefix: String? = AppConstants.developerBundlePrefix
-        let discovered = discoverApplications()
+        let (discovered, unreadablePaths) = discoverApplications()
         let now = Date()
 
         var records: [AppRecord] = []
@@ -43,7 +54,7 @@ struct AppScanner: Sendable {
         #if DEBUG
         print("[Custocub] 扫描 \(records.count) 个应用，用时 \(String(format: "%.2f", Date().timeIntervalSince(started))) 秒")
         #endif
-        return records
+        return Result(apps: records, unreadablePaths: unreadablePaths)
     }
 
     private struct DiscoveredApp {
@@ -51,29 +62,30 @@ struct AppScanner: Sendable {
         let resolvedURL: URL
     }
 
-    private static func discoverApplications() -> [DiscoveredApp] {
+    private static func discoverApplications() -> ([DiscoveredApp], [String]) {
         let fileManager = FileManager.default
-        var roots = [
-            "/Applications",
-            "/System/Applications",
-            "/System/Library/CoreServices",
-            "/Library/Apple/System/Applications"
-        ]
-        roots.append(fileManager.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path)
-
         var results: [DiscoveredApp] = []
         var seenResolvedPaths = Set<String>()
+        var unreadablePaths = Set<String>()
 
         for root in roots {
-            guard fileManager.fileExists(atPath: root) else { continue }
             let rootURL = URL(fileURLWithPath: root, isDirectory: true)
 
             guard let enumerator = fileManager.enumerator(
                 at: rootURL,
                 includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
                 options: [.skipsHiddenFiles],
-                errorHandler: { _, _ in true }
-            ) else { continue }
+                errorHandler: { url, error in
+                    let error = error as NSError
+                    let missingRoot = url.path == root && error.domain == NSCocoaErrorDomain
+                        && [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code)
+                    if !missingRoot { unreadablePaths.insert(url.path) }
+                    return true
+                }
+            ) else {
+                unreadablePaths.insert(root)
+                continue
+            }
 
             while let item = enumerator.nextObject() {
                 guard let url = item as? URL else { continue }
@@ -84,7 +96,7 @@ struct AppScanner: Sendable {
                 enumerator.skipDescendants()
 
                 let resolved = url.resolvingSymlinksInPath()
-                let key = resolved.standardizedFileURL.path.lowercased()
+                let key = resolved.standardizedFileURL.path
                 guard seenResolvedPaths.insert(key).inserted else { continue }
 
                 if fileManager.fileExists(atPath: url.path) || fileManager.fileExists(atPath: resolved.path) {
@@ -93,7 +105,7 @@ struct AppScanner: Sendable {
             }
         }
 
-        return results
+        return (results, unreadablePaths.sorted())
     }
 
     private struct AppBundleInfo {

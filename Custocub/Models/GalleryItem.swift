@@ -5,6 +5,7 @@ struct GalleryItem: Identifiable, Hashable, Sendable {
     enum Status: String, CaseIterable, Identifiable, Sendable {
         case installed
         case uninstalled
+        case unverified
 
         var id: Self { self }
 
@@ -12,6 +13,7 @@ struct GalleryItem: Identifiable, Hashable, Sendable {
             switch self {
             case .installed: L.t("已安装")
             case .uninstalled: L.t("已卸载")
+            case .unverified: L.t("安装状态未确认")
             }
         }
 
@@ -19,6 +21,7 @@ struct GalleryItem: Identifiable, Hashable, Sendable {
             switch self {
             case .installed: "checkmark.circle.fill"
             case .uninstalled: "archivebox.fill"
+            case .unverified: "questionmark.circle"
             }
         }
     }

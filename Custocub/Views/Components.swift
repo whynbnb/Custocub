@@ -172,14 +172,22 @@ struct TypeBadge: View {
 struct GalleryStatusBadge: View {
     let status: GalleryItem.Status
 
+    private var color: Color {
+        switch status {
+        case .installed: .green
+        case .uninstalled: .red
+        case .unverified: .secondary
+        }
+    }
+
     var body: some View {
         Label(status.title, systemImage: status.symbol)
             .font(.caption.weight(.semibold))
-            .foregroundStyle(status == .installed ? Color.green : Color.red)
+            .foregroundStyle(color)
             .padding(.horizontal, 8)
             .frame(height: 23)
             .background(
-                (status == .installed ? Color.green : Color.red).opacity(0.12),
+                color.opacity(0.12),
                 in: Capsule()
             )
     }

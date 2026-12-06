@@ -58,7 +58,7 @@ struct AppStorySheet: View {
 
             Spacer()
 
-            GalleryStatusBadge(status: story.isCurrentlyInstalled ? .installed : .uninstalled)
+            GalleryStatusBadge(status: story.installationStatus)
 
             Button {
                 FileActions.exportShareCard(app: app, story: story, store: store)
@@ -91,7 +91,7 @@ struct AppStorySheet: View {
             )
             StoryMetric(
                 title: "当前状态",
-                value: story.isCurrentlyInstalled ? L.t("已安装") : L.t("已卸载"),
+                value: story.installationStatus.title,
                 detail: app.source.title
             )
         }
