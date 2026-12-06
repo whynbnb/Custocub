@@ -89,7 +89,7 @@ final class CustocubStore: ObservableObject {
         didSet {
             historicalMatches.removeAll()
             latestMatchesCache = nil
-            iconHistoryCache.removeAll()
+            iconHistoryCache.removeAllObjects()
             iconHistoryCountCache.removeAll()
             duplicateBundleCache = nil
             if let id = gallerySnapshotID, !snapshots.contains(where: { $0.id == id }) {
@@ -101,8 +101,21 @@ final class CustocubStore: ObservableObject {
     @Published private(set) var unreadableSnapshotFiles: [String] = []
     private var snapshotLoadTask: Task<Void, Never>?
     @Published private(set) var isImportingSnapshots = false
-    /// 图标历史按应用缓存；快照列表变化时清空。
-    private var iconHistoryCache: [String: [AppIconHistoryEntry]] = [:]
+    /// 图标历史保留少量最近使用的压缩 PNG，避免浏览档案时持续积累。
+    private static let iconHistoryCostLimit = 4 * 1024 * 1024
+    private final class CachedIconHistory {
+        let entries: [AppIconHistoryEntry]
+
+        init(_ entries: [AppIconHistoryEntry]) {
+            self.entries = entries
+        }
+    }
+    private let iconHistoryCache: NSCache<NSString, CachedIconHistory> = {
+        let cache = NSCache<NSString, CachedIconHistory>()
+        cache.countLimit = 64
+        cache.totalCostLimit = iconHistoryCostLimit
+        return cache
+    }()
     /// 只记录图标版本数量的轻量缓存。卡片和洞察页只需要知道
     /// “是否有多个图标版本”，不应该为此把历史 PNG 全部读进内存。
     private var iconHistoryCountCache: [String: Int] = [:]
@@ -825,7 +838,7 @@ final class CustocubStore: ObservableObject {
 
     private func invalidateIdentityCaches() {
         duplicateBundleCache = nil
-        iconHistoryCache.removeAll()
+        iconHistoryCache.removeAllObjects()
         iconHistoryCountCache.removeAll()
     }
 
@@ -904,9 +917,9 @@ final class CustocubStore: ObservableObject {
 
     /// 从历史快照中提取图标变化；连续相同的图标只保留第一次出现的快照。
     func iconHistory(for app: AppRecord) -> [AppIconHistoryEntry] {
-        let key = "\(app.path)|\(app.bundleIdentifier ?? "")|\(app.iconSnapshotID?.uuidString ?? "")"
-        if let cached = iconHistoryCache[key] {
-            return cached
+        let key = "\(app.path)|\(app.bundleIdentifier ?? "")|\(app.iconSnapshotID?.uuidString ?? "")" as NSString
+        if let cached = iconHistoryCache.object(forKey: key) {
+            return cached.entries
         }
 
         var entries: [AppIconHistoryEntry] = []
@@ -937,7 +950,10 @@ final class CustocubStore: ObservableObject {
             lastFingerprint = fingerprint
         }
 
-        iconHistoryCache[key] = entries
+        let cost = entries.reduce(0) { $0 + $1.iconData.count }
+        if cost <= Self.iconHistoryCostLimit {
+            iconHistoryCache.setObject(CachedIconHistory(entries), forKey: key, cost: cost)
+        }
         return entries
     }
 
@@ -1605,7 +1621,6 @@ final class CustocubStore: ObservableObject {
             let skipped = count - saved.count
             snapshots.append(contentsOf: saved)
             snapshots.sort { $0.createdAt > $1.createdAt }
-            iconHistoryCache.removeAll()
 
             if let first = saved.max(by: { $0.createdAt < $1.createdAt }) {
                 browserSnapshotID = first.id
