@@ -187,11 +187,9 @@ struct AppScanner: Sendable {
         } else if isToolboxApp {
             // 只认 Toolbox state.json 中记录的真实安装路径。
             source = .jetbrainsToolbox
-        } else if homebrewMatch == .installedPath {
-            source = .homebrew
         } else if hasReceipt {
             source = .appStore
-        } else if homebrewMatch == .nameOnly {
+        } else if homebrewMatch != .none {
             source = .homebrew
         } else {
             source = .manual

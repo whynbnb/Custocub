@@ -95,6 +95,9 @@ struct RegressionChecks {
         precondition(!inferred.hasSourceChange(from: app))
         inferred.isSourceInferred = false
         precondition(inferred.hasSourceChange(from: app))
+        let receipt = ["uninstall_artifacts": [["app": ["Example.app"]]]]
+        let config = Data(#"{"default":{"appdir":"/Applications"},"explicit":{"appdir":"/Custom"}}"#.utf8)
+        precondition(HomebrewIndex.appArtifactPaths(in: receipt, configData: config) == ["/custom/example.app"])
     }
 
     private static func record(name: String) -> AppRecord {

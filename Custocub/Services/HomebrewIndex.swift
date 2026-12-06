@@ -22,7 +22,11 @@ struct HomebrewIndex: Sendable {
         var installedAppPaths = Set<String>()
         var receiptIndex: ReceiptIndex?
 
-        for root in caskroomRoots where fileManager.fileExists(atPath: root) {
+        var roots = Set(caskroomRoots)
+        if let brew = BrewService.locateExecutable() {
+            roots.insert(brew.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Caskroom").path)
+        }
+        for root in roots where fileManager.fileExists(atPath: root) {
             let rootURL = URL(fileURLWithPath: root, isDirectory: true)
 
             // Cask 目录名就是 cask token。
@@ -60,12 +64,18 @@ struct HomebrewIndex: Sendable {
                     .appendingPathComponent(".metadata", isDirectory: true)
                     .appendingPathComponent("INSTALL_RECEIPT.json")
                 guard fileManager.fileExists(atPath: receiptURL.path) else { continue }
+                guard let data = try? Data(contentsOf: receiptURL),
+                      let receipt = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+
+                let configURL = receiptURL.deletingLastPathComponent().appendingPathComponent("config.json")
+                let configData = try? Data(contentsOf: configURL)
+                installedAppPaths.formUnion(appArtifactPaths(in: receipt, configData: configData))
 
                 if receiptIndex == nil {
                     receiptIndex = ReceiptIndex()
                 }
                 installedAppPaths.formUnion(
-                    receiptIndex?.appPaths(inReceipt: receiptURL) ?? []
+                    receiptIndex?.appPaths(inReceipt: receipt) ?? []
                 )
             }
         }
@@ -102,6 +112,29 @@ struct HomebrewIndex: Sendable {
         caskroomRoots.contains { path.hasPrefix($0 + "/") }
     }
 
+    static func appArtifactPaths(in receipt: [String: Any], configData: Data?) -> Set<String> {
+        guard let configData,
+              let config = try? JSONSerialization.jsonObject(with: configData) as? [String: Any],
+              let artifacts = receipt["uninstall_artifacts"] as? [[String: Any]] else { return [] }
+        let layers = ["explicit", "env", "default"].compactMap { config[$0] as? [String: Any] }
+        return Set(artifacts.compactMap { artifact in
+            let key = artifact["app"] == nil ? "app_image" : "app"
+            let directoryKey = key == "app" ? "appdir" : "appimagedir"
+            guard let arguments = artifact[key] as? [Any],
+                  let source = arguments.first as? String else { return nil }
+            let target = (arguments.last as? [String: Any])?["target"] as? String
+                ?? (source as NSString).lastPathComponent
+            guard target.lowercased().hasSuffix(".app") else { return nil }
+            let expanded = (target as NSString).expandingTildeInPath
+            if expanded.hasPrefix("/") {
+                return URL(fileURLWithPath: expanded).standardizedFileURL.path.lowercased()
+            }
+            guard let directory = layers.compactMap({ $0[directoryKey] as? String }).first else { return nil }
+            let url = URL(fileURLWithPath: (directory as NSString).expandingTildeInPath, isDirectory: true)
+            return url.appendingPathComponent(expanded).standardizedFileURL.path.lowercased()
+        })
+    }
+
     /// 解析 Homebrew 安装收据里的 pkgutil 收据 ID，再查询这些 pkg 安装了哪些 .app。
     private final class ReceiptIndex {
         private var filePathsByReceipt: [String: Set<String>] = [:]
@@ -109,12 +142,7 @@ struct HomebrewIndex: Sendable {
 
         private static let pkgutilPath = "/usr/sbin/pkgutil"
 
-        func appPaths(inReceipt url: URL) -> Set<String> {
-            guard let data = try? Data(contentsOf: url),
-                  let root = try? JSONSerialization.jsonObject(with: data) else {
-                return []
-            }
-
+        func appPaths(inReceipt root: [String: Any]) -> Set<String> {
             var patterns = Set<String>()
             Self.collectPkgutilIDs(from: root, into: &patterns)
             guard !patterns.isEmpty else { return [] }
