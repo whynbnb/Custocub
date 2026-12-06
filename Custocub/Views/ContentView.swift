@@ -15,7 +15,7 @@ struct ContentView: View {
     @State private var optionHeld = false
 
     @State private var showingComparison = false
-    @State private var showingDeleteConfirmation = false
+    @State private var snapshotToDelete: AppSnapshot?
     @State private var showingBrewConsole = false
     @State private var showingCommandPalette = false
 
@@ -96,18 +96,8 @@ struct ContentView: View {
                 .environmentObject(store)
                 .environmentObject(brew)
         }
-        .confirmationDialog(
-            "删除这个快照？",
-            isPresented: $showingDeleteConfirmation,
-            titleVisibility: .visible
-        ) {
-            if let snapshot = store.selectedSnapshot {
-                Button(L.t("删除「%@」", snapshot.name), role: .destructive) {
-                    store.deleteSnapshot(id: snapshot.id)
-                }
-            }
-        } message: {
-            Text("此操作无法撤销。导出的 JSON 文件不会受到影响。")
+        .confirmSnapshotDeletion($snapshotToDelete, name: \.name) { snapshot in
+            store.deleteSnapshot(id: snapshot.id)
         }
         .alert("发生错误", isPresented: errorPresented) {
             Button("好") { store.errorMessage = nil }
@@ -191,7 +181,7 @@ struct ContentView: View {
                 Divider()
 
                 Button("删除当前快照…", role: .destructive) {
-                    showingDeleteConfirmation = true
+                    snapshotToDelete = store.selectedSnapshot
                 }
                 .disabled(store.selectedSnapshot == nil)
             } label: {
@@ -265,7 +255,7 @@ struct ContentView: View {
         case .brewSnapshots:
             BrewSnapshotsView()
         case .snapshots:
-            SnapshotsView()
+            SnapshotsView(snapshotToDelete: $snapshotToDelete)
         case .gallery, .favorites, .collection:
             GalleryView()
         case .snapshot(let id):

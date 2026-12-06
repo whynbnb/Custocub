@@ -3,6 +3,7 @@ import SwiftUI
 /// 「全部快照」页面：左侧快照列表，右侧当前快照的应用清单。
 struct SnapshotsView: View {
     @EnvironmentObject private var store: CustocubStore
+    @Binding var snapshotToDelete: AppSnapshot?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -93,7 +94,7 @@ struct SnapshotsView: View {
                             }
                             Divider()
                             Button(L.t("删除快照"), role: .destructive) {
-                                store.deleteSnapshot(id: snapshot.id)
+                                snapshotToDelete = snapshot
                             }
                         }
                 }
@@ -130,6 +131,30 @@ struct SnapshotsView: View {
         if !store.snapshots.contains(where: { $0.id == id }) {
             store.browserSnapshotID = nil
             store.selectedAppID = nil
+        }
+    }
+}
+
+extension View {
+    func confirmSnapshotDeletion<Snapshot>(
+        _ selection: Binding<Snapshot?>,
+        name: KeyPath<Snapshot, String>,
+        delete: @escaping (Snapshot) -> Void
+    ) -> some View {
+        confirmationDialog(
+            "删除这个快照？",
+            isPresented: Binding(
+                get: { selection.wrappedValue != nil },
+                set: { if !$0 { selection.wrappedValue = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: selection.wrappedValue
+        ) { snapshot in
+            Button(L.t("删除「%@」", snapshot[keyPath: name]), role: .destructive) {
+                delete(snapshot)
+            }
+        } message: { _ in
+            Text("此操作无法撤销。已导出的文件不会受到影响。")
         }
     }
 }

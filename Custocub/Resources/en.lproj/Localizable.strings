@@ -204,6 +204,7 @@
 "正在扫描…" = "Scanning…";
 "正在扫描应用…" = "Scanning apps…";
 "此操作无法撤销。导出的 JSON 文件不会受到影响。" = "This cannot be undone. Exported JSON files are not affected.";
+"此操作无法撤销。已导出的文件不会受到影响。" = "This cannot be undone. Exported files are not affected.";
 "比较快照" = "Compare Snapshots";
 "没有匹配个人应用前缀的应用" = "No apps match the developer Bundle ID prefix";
 "没有发现应用" = "No apps found";

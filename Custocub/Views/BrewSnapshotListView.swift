@@ -35,6 +35,7 @@ struct BrewSnapshotListView: View {
     var showingComparison: Binding<Bool>
     @State private var selectedID: UUID?
     @State private var kindFilter: BrewPackageKind?
+    @State private var snapshotToDelete: BrewSnapshot?
 
     private var selected: BrewSnapshot? {
         brew.snapshots.first { $0.id == selectedID }
@@ -79,6 +80,9 @@ struct BrewSnapshotListView: View {
             if let selectedID, !snapshots.contains(where: { $0.id == selectedID }) {
                 self.selectedID = nil
             }
+        }
+        .confirmSnapshotDeletion($snapshotToDelete, name: \.name) { snapshot in
+            brew.deleteSnapshot(id: snapshot.id)
         }
     }
 
@@ -143,7 +147,7 @@ struct BrewSnapshotListView: View {
                                 }
                                 Divider()
                                 Button(L.t("删除快照"), role: .destructive) {
-                                    brew.deleteSnapshot(id: snapshot.id)
+                                    snapshotToDelete = snapshot
                                 }
                             }
                     }
