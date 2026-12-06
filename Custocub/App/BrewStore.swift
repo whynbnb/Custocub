@@ -242,7 +242,7 @@ final class BrewStore: ObservableObject {
             guard isEnabled != oldValue else { return }
             UserDefaults.standard.set(isEnabled, forKey: Self.enabledKey)
             if isEnabled {
-                Task { await load(force: true) }
+                Task { await refreshVersion() }
             } else {
                 deactivate()
             }
@@ -295,9 +295,6 @@ final class BrewStore: ObservableObject {
         catalogHistory = BrewCatalogHistoryStore.load()
         newCatalogStartedAt = catalogHistory?.startedAt
 
-        // 版本检测很轻量（`brew --version` 约 20ms），在 init 中同步完成，
-        // 这样首帧就能给出准确的可用性判断，避免先放行再拦截的闪烁。
-        detectedVersion = Self.detectVersion()
     }
 
     // MARK: - 状态
@@ -360,55 +357,25 @@ final class BrewStore: ObservableObject {
 
     // MARK: - 版本检测
 
-    /// 启动时同步执行 `brew --version` 并解析版本号。
-    ///
-    /// 该命令约 20ms，直接阻塞主线程可以保证首帧就有准确的可用性判断，
-    /// 避免界面先放行再拦截的闪烁。
-    private static func detectVersion() -> BrewVersion? {
-        detectVersionSynchronously()
-    }
-
-    static func detectVersionSynchronously() -> BrewVersion? {
-        guard let executable = BrewService.locateExecutable() else { return nil }
-
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = ["--version"]
-
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-
-        var environment = ProcessInfo.processInfo.environment
-        environment["HOMEBREW_NO_ENV_HINTS"] = "1"
-        environment["HOMEBREW_NO_ANALYTICS"] = "1"
-        environment["NONINTERACTIVE"] = "1"
-        process.environment = environment
-
-        ChildProcessRegistry.register(process)
-        defer { ChildProcessRegistry.unregister(process) }
-
-        do {
-            try process.run()
-        } catch {
-            return nil
-        }
-
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
-
-        return BrewVersion(output: String(decoding: data, as: UTF8.self))
-    }
+    private var versionTask: Task<Void, Never>?
+    private var inventoryTask: Task<BrewInventory?, Never>?
 
     /// 重新检测版本，用于用户升级 Homebrew 后手动刷新。
     func refreshVersion() async {
-        let output = await BrewService.runQuiet(arguments: ["--version"]).output
-        detectedVersion = BrewVersion(output: output)
-
-        if isVersionSupported, isAvailable {
-            await load(force: true)
+        guard isEnabled, isInstalled else { return }
+        if let versionTask {
+            await versionTask.value
+            return
         }
+        let task = Task {
+            let version = await BrewService.runQuiet(arguments: ["--version"], separatesStandardError: true)
+            guard !Task.isCancelled, isEnabled else { return }
+            detectedVersion = version.result.succeeded ? BrewVersion(output: version.output) : nil
+            versionTask = nil
+            if isAvailable { await load(force: true) }
+        }
+        versionTask = task
+        await task.value
     }
 
     /// 当前筛选后的已安装包。
@@ -816,7 +783,9 @@ final class BrewStore: ObservableObject {
                 self.hasAttemptedCatalogLoad = true
             }
 
-            if let cached = await BrewCatalogService.loadCatalog(force: force) {
+            let cached = await BrewCatalogService.loadCatalog(force: force)
+            guard !Task.isCancelled, self.isEnabled else { return }
+            if let cached {
                 self.catalog = cached.entries
                 self.catalogRevision &+= 1
                 self.lastCatalogLoadedAt = cached.fetchedAt
@@ -850,7 +819,9 @@ final class BrewStore: ObservableObject {
                 self.hasAttemptedPopularityLoad = true
             }
 
-            if let snapshot = await BrewCatalogService.loadPopularity(force: force) {
+            let snapshot = await BrewCatalogService.loadPopularity(force: force)
+            guard !Task.isCancelled, self.isEnabled else { return }
+            if let snapshot {
                 self.popularity = snapshot
                 self.lastPopularityLoadedAt = snapshot.fetchedAt
             }
@@ -950,6 +921,7 @@ final class BrewStore: ObservableObject {
             defer { self.isLoadingTaps = false }
 
             let result = await BrewTapService.loadTaps()
+            guard !Task.isCancelled, self.isEnabled else { return }
             guard !result.failed else {
                 self.tapError = L.t("无法读取 Tap 列表，请检查 Homebrew 是否正常。")
                 return
@@ -990,9 +962,12 @@ final class BrewStore: ObservableObject {
         let task = Task { @MainActor [weak self] in
             let entries = await BrewTapService.loadPackages(for: tap)
             guard let self else { return }
+            defer {
+                self.loadingTapPackageNames.remove(name)
+                self.tapPackageTasks[name] = nil
+            }
+            guard !Task.isCancelled, self.isEnabled, self.taps.contains(where: { $0.name == name }) else { return }
             self.tapPackages[name] = entries
-            self.loadingTapPackageNames.remove(name)
-            self.tapPackageTasks[name] = nil
         }
         tapPackageTasks[name] = task
         await task.value
@@ -1108,7 +1083,9 @@ final class BrewStore: ObservableObject {
             self.isLoadingDiscoveredTaps = true
             defer { self.isLoadingDiscoveredTaps = false }
 
-            guard let snapshot = await BrewTapDiscoveryService.load(force: force) else {
+            let discovered = await BrewTapDiscoveryService.load(force: force)
+            guard !Task.isCancelled, self.isEnabled else { return }
+            guard let snapshot = discovered else {
                 self.tapDiscoveryError = L.t("无法加载可添加的 Tap，请检查网络连接。")
                 return
             }
@@ -1188,7 +1165,12 @@ final class BrewStore: ObservableObject {
         hasAttemptedLoad = true
         defer { isLoading = false }
 
-        if let loaded = await BrewService.loadInventory() {
+        let task = Task { await BrewService.loadInventory() }
+        inventoryTask = task
+        let result = await task.value
+        guard !task.isCancelled, isEnabled else { return }
+        inventoryTask = nil
+        if let loaded = result {
             inventory = loaded
             inventoryRevision &+= 1
             lastLoadedAt = Date()
@@ -1311,6 +1293,18 @@ final class BrewStore: ObservableObject {
     private func deactivate() {
         runningProcess?.cancel()
         runningProcess = nil
+        versionTask?.cancel()
+        versionTask = nil
+        inventoryTask?.cancel()
+        inventoryTask = nil
+        tapsTask?.cancel()
+        servicesTask?.cancel()
+        configTask?.cancel()
+        doctorTask?.cancel()
+        catalogTask?.cancel()
+        popularityTask?.cancel()
+        tapDiscoveryTask?.cancel()
+        for task in tapPackageTasks.values { task.cancel() }
         inventory = nil
         inventoryRevision &+= 1
         hasLoaded = false
@@ -1351,9 +1345,8 @@ final class BrewStore: ObservableObject {
     /// 重新检测本机是否安装了 Homebrew，并刷新版本。
     func rediscover() {
         executableURL = BrewService.locateExecutable()
-        detectedVersion = Self.detectVersionSynchronously()
-        guard isAvailable else { return }
-        Task { await load(force: true) }
+        if !isInstalled { detectedVersion = nil }
+        Task { await refreshVersion() }
     }
 
     func clearLog() {
@@ -1635,16 +1628,8 @@ final class BrewStore: ObservableObject {
     /// 更新 Homebrew 索引。升级完成后会重新检测版本，
     /// 以便版本过低时界面能自动解除限制。
     func updateIndex() async {
-        await runCommand(["update"], title: L.t("更新 Homebrew 索引"))
-
-        // 升级可能已把 Homebrew 更新到受支持的版本。
-        let output = await BrewService.runQuiet(arguments: ["--version"]).output
-        if let latest = BrewVersion(output: output) {
-            detectedVersion = latest
-            if latest.isSupported && isAvailable {
-                await load(force: true)
-            }
-        }
+        guard await runCommand(["update"], title: L.t("更新 Homebrew 索引"), refreshAfter: false) else { return }
+        await refreshVersion()
     }
 
     // MARK: - 清理
@@ -1761,7 +1746,9 @@ final class BrewStore: ObservableObject {
             self.isLoadingServices = true
             defer { self.isLoadingServices = false }
 
-            if let entries = await BrewServicesService.load() {
+            let entries = await BrewServicesService.load()
+            guard !Task.isCancelled, self.isEnabled else { return }
+            if let entries {
                 self.serviceEntries = entries
                 self.lastServicesLoadedAt = Date()
             } else {
@@ -1858,7 +1845,9 @@ final class BrewStore: ObservableObject {
             guard let self else { return }
             self.isLoadingConfig = true
             defer { self.isLoadingConfig = false }
-            self.configInfo = await BrewHealthService.loadConfig()
+            let info = await BrewHealthService.loadConfig()
+            guard !Task.isCancelled, self.isEnabled else { return }
+            self.configInfo = info
         }
 
         configTask = task
@@ -1887,6 +1876,7 @@ final class BrewStore: ObservableObject {
             let started = Date()
 
             let report = await BrewHealthService.loadDoctor()
+            guard !Task.isCancelled, self.isEnabled else { return }
             self.doctorReport = report
 
             let duration = Date().timeIntervalSince(started)
