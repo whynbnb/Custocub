@@ -1471,20 +1471,22 @@ final class CustocubStore: ObservableObject {
                 return
             }
 
-            let incomingIDs = Set(imported.map(\.id))
-            let saved = try repository.save(imported)
-            snapshots.removeAll { incomingIDs.contains($0.id) }
+            let saved = try repository.importNew(imported, excluding: Set(snapshots.map(\.id)))
+            let skipped = imported.count - saved.count
             snapshots.append(contentsOf: saved)
             snapshots.sort { $0.createdAt > $1.createdAt }
             iconHistoryCache.removeAll()
 
-            if let first = imported.sorted(by: { $0.createdAt > $1.createdAt }).first {
+            if let first = saved.max(by: { $0.createdAt < $1.createdAt }) {
                 browserSnapshotID = first.id
                 sidebarSelection = .snapshots
                 selectedAppID = nil
             }
-            statusMessage = L.t("已导入 %d 个快照", imported.count)
+            statusMessage = skipped == 0
+                ? L.t("已导入 %d 个快照", saved.count)
+                : L.t("已导入 %d 个快照，跳过 %d 个重复快照", saved.count, skipped)
         } catch {
+            loadSnapshots()
             errorMessage = L.t("无法导入快照：%@", error.localizedDescription)
         }
     }

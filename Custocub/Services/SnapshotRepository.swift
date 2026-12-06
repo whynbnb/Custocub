@@ -105,6 +105,13 @@ struct SnapshotRepository: Sendable {
             withIntermediateDirectories: true
         )
 
+        let source = Self.sourceSnapshot(snapshot)
+        let url = fileURL(for: source.id)
+        try Self.encoder.encode(source).write(to: url, options: [.atomic])
+        return cachedSnapshot(source, at: url)
+    }
+
+    private static func sourceSnapshot(_ snapshot: AppSnapshot) -> AppSnapshot {
         var source = snapshot
         for index in source.apps.indices {
             if let data = source.apps[index].iconData, !data.isEmpty {
@@ -114,12 +121,12 @@ struct SnapshotRepository: Sendable {
             source.apps[index].iconSnapshotID = nil
         }
 
-        let data = try Self.encoder.encode(source)
-        let url = fileURL(for: source.id)
-        try data.write(to: url, options: [.atomic])
+        return source
+    }
 
-        let attributes = try sourceAttributes(url)
+    private func cachedSnapshot(_ source: AppSnapshot, at url: URL) -> AppSnapshot {
         do {
+            let attributes = try sourceAttributes(url)
             return try buildCache(
                 from: source,
                 sourceURL: url,
@@ -133,9 +140,38 @@ struct SnapshotRepository: Sendable {
         }
     }
 
-    @discardableResult
-    func save(_ snapshots: [AppSnapshot]) throws -> [AppSnapshot] {
-        try snapshots.map { try save($0) }
+    func importNew(_ snapshots: [AppSnapshot], excluding existingIDs: Set<UUID>) throws -> [AppSnapshot] {
+        let fileManager = FileManager.default
+        var seen = existingIDs
+        let incoming = snapshots.filter { seen.insert($0.id).inserted && !fileManager.fileExists(atPath: fileURL(for: $0.id).path) }
+        guard !incoming.isEmpty else { return [] }
+
+        let staging = directoryURL.appendingPathComponent(".import-\(UUID().uuidString)", isDirectory: true)
+        try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: staging) }
+
+        let sources = try incoming.map { snapshot in
+            let source = Self.sourceSnapshot(snapshot)
+            let temporary = staging.appendingPathComponent(fileURL(for: source.id).lastPathComponent)
+            try Self.encoder.encode(source).write(to: temporary, options: [.atomic])
+            return (source, temporary)
+        }
+
+        var published: [AppSnapshot] = []
+        do {
+            for (source, temporary) in sources {
+                // Publishing a hard link is atomic and fails if the destination already exists.
+                try fileManager.linkItem(at: temporary, to: fileURL(for: source.id))
+                published.append(source)
+            }
+        } catch {
+            for source in published {
+                try? fileManager.removeItem(at: fileURL(for: source.id))
+            }
+            throw error
+        }
+
+        return published.map { cachedSnapshot($0, at: fileURL(for: $0.id)) }
     }
 
     /// 重命名或更新备注：必须先读回原始完整数据，避免把图标写丢。

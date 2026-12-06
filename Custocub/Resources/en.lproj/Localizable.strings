@@ -104,6 +104,7 @@
 "已安装应用" = "Installed Apps";
 "显示已安装的包。取消勾选后只看还没安装的包。" = "Show installed packages. Uncheck to browse only packages you have not installed yet.";
 "已导入 %d 个快照" = "Imported %d snapshots";
+"已导入 %d 个快照，跳过 %d 个重复快照" = "Imported %d snapshots; skipped %d duplicates";
 "已导出快照 · %@" = "Snapshot exported · %@";
 "已找到 %d 个应用" = "Found %d apps";
 "已找到 %d 个应用（缓存 %d）" = "Found %d apps (cache hits: %d)";
