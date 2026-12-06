@@ -190,7 +190,8 @@ struct RegressionChecks {
             installLocations: [external.standardizedFileURL.path],
             resolvedLocations: [external.resolvingSymlinksInPath().standardizedFileURL.path]
         )
-        let first = await AppScanner().scan(roots: [root.path], toolboxIndex: toolbox)
+        let steam = SteamLibraryIndex(commonDirectories: [])
+        let first = await AppScanner().scan(roots: [root.path], toolboxIndex: toolbox, steamIndex: steam)
         let externalApp = first.apps.first { $0.path.hasSuffix("/CustocubToolboxFixture.app") }
         precondition(externalApp?.source == .jetbrainsToolbox)
         precondition(AppScanner.covers(path: external.path, roots: first.roots))
@@ -199,7 +200,7 @@ struct RegressionChecks {
         let wrapped = first.apps.first { $0.path.contains("Wrapper") }
         precondition(wrapped?.source == .manual && wrapped?.isIOSApp == true && wrapped?.executablePath == executable.path)
         try writePlist(["itemId": 123], to: wrapper.appendingPathComponent("iTunesMetadata.plist"))
-        let second = await AppScanner().scan(roots: [root.path], toolboxIndex: toolbox)
+        let second = await AppScanner().scan(roots: [root.path], toolboxIndex: toolbox, steamIndex: steam)
         precondition(second.apps.first { $0.path.contains("Wrapper") }?.source == .appStoreIOS)
     }
 
@@ -217,9 +218,11 @@ struct RegressionChecks {
         try Data("open steam://run/42\n".utf8).write(to: script)
 
         let common = directory.appendingPathComponent("Library/steamapps/common")
-        let gameDirectory = common.appendingPathComponent("Game Folder", isDirectory: true)
+        let gameDirectory = common.appendingPathComponent("Game", isDirectory: true)
         let game = gameDirectory.appendingPathComponent("Game.app")
         try FileManager.default.createDirectory(at: game, withIntermediateDirectories: true)
+        let helper = gameDirectory.appendingPathComponent("Game Helper.app")
+        try FileManager.default.createDirectory(at: helper, withIntermediateDirectories: true)
         let steam = SteamLibraryIndex(
             commonDirectories: [common.resolvingSymlinksInPath().standardizedFileURL.path],
             gameIDsByDirectory: [gameDirectory.resolvingSymlinksInPath().standardizedFileURL.path: "42"]
@@ -227,9 +230,11 @@ struct RegressionChecks {
         let toolbox = JetBrainsToolboxIndex(installLocations: [], resolvedLocations: [])
         let withShortcut = await AppScanner().scan(roots: [shortcuts.path], toolboxIndex: toolbox, steamIndex: steam)
         let withoutShortcut = await AppScanner().scan(roots: [], toolboxIndex: toolbox, steamIndex: steam)
-        let withoutManifest = SteamLibraryIndex(commonDirectories: steam.commonDirectories)
+        let offlineLibrary = directory.appendingPathComponent("Offline Steam Library/steamapps/common").path
+        let withoutManifest = SteamLibraryIndex(commonDirectories: steam.commonDirectories + [offlineLibrary])
         let sameName = await AppScanner().scan(roots: [shortcuts.path], toolboxIndex: toolbox, steamIndex: withoutManifest)
-        precondition(sameName.apps.count == 1 && sameName.apps.first?.isSteamShortcutApp == true)
+        precondition(!sameName.apps.contains { !$0.isSteamShortcutApp && $0.fileName == "Game" })
+        precondition(!sameName.roots.contains(offlineLibrary))
         precondition(SteamLibraryIndex.installDirectory(in: #""installdir" "Game Folder""#) == "Game Folder")
         precondition(withShortcut.apps.count == 1 && withShortcut.apps.first?.isSteamShortcutApp == true,
                      withShortcut.apps.map { "\($0.path) [\($0.steamAppID ?? "–")]" }.joined(separator: ", "))

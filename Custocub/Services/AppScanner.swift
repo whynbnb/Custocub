@@ -34,7 +34,9 @@ struct AppScanner: Sendable {
         let started = Date()
         let brewIndex = HomebrewIndex.build()
         let ownBundlePrefix: String? = AppConstants.developerBundlePrefix
-        let scanRoots = roots + toolboxIndex.installLocations.sorted() + steamIndex.commonDirectories
+        // An unmounted Steam library is outside the current scan, not an empty library.
+        let steamRoots = steamIndex.commonDirectories.filter { FileManager.default.fileExists(atPath: $0) }
+        let scanRoots = roots + toolboxIndex.installLocations.sorted() + steamRoots
         let (discovered, unreadablePaths) = discoverApplications(roots: scanRoots)
         let now = Date()
 
@@ -69,6 +71,18 @@ struct AppScanner: Sendable {
             let name = SteamDetector.shortcutNameKey(app.fileName ?? app.displayName)
             return !name.isEmpty && shortcutsByName[name]?.count == 1
         }
+        let steamBundles = records.filter { $0.source == .steam && !$0.isSteamShortcutApp && $0.steamAppID != nil }
+        let bundlesByFolder = Dictionary(grouping: steamBundles) { steamIndex.gameDirectory(for: $0.resolvedPath) }
+        var helperPaths = Set<String>()
+        for (folder, bundles) in bundlesByFolder where bundles.count > 1 {
+            guard let folder else { continue }
+            let gameName = SteamDetector.shortcutNameKey((folder as NSString).lastPathComponent)
+            let mainBundles = bundles.filter { SteamDetector.shortcutNameKey($0.fileName ?? "") == gameName }
+            if mainBundles.count == 1 {
+                helperPaths.formUnion(bundles.filter { $0.path != mainBundles[0].path }.map(\.path))
+            }
+        }
+        records.removeAll { helperPaths.contains($0.path) }
         records.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
         #if DEBUG
         print("[Custocub] 扫描 \(records.count) 个应用，用时 \(String(format: "%.2f", Date().timeIntervalSince(started))) 秒")
