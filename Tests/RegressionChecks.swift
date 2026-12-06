@@ -9,6 +9,7 @@ struct RegressionChecks {
         checkAppMatching()
         checkCaskComparison()
         checkSourceInference()
+        await checkBrewOutput()
         print("Custocub regression checks passed")
     }
 
@@ -98,6 +99,22 @@ struct RegressionChecks {
         let receipt = ["uninstall_artifacts": [["app": ["Example.app"]]]]
         let config = Data(#"{"default":{"appdir":"/Applications"},"explicit":{"appdir":"/Custom"}}"#.utf8)
         precondition(HomebrewIndex.appArtifactPaths(in: receipt, configData: config) == ["/custom/example.app"])
+    }
+
+    private static func checkBrewOutput() async {
+        let shell = URL(fileURLWithPath: "/bin/sh")
+        let fixture = "printf '%s' '{\"formulae\":[],\"casks\":[]}'; printf '%s' 'Warning' >&2"
+        let result = await BrewService.runQuiet(arguments: ["-c", fixture], separatesStandardError: true, executableURL: shell)
+        precondition(result.result.succeeded)
+        precondition(result.standardError == "Warning")
+        precondition(BrewService.decodeInventory(Data(result.output.utf8))?.packageCount == 0)
+
+        let task = Task {
+            await BrewService.runQuiet(arguments: ["-c", "/bin/sleep 30"], executableURL: shell)
+        }
+        task.cancel()
+        let cancelled = await task.value
+        precondition(cancelled.result.wasCancelled)
     }
 
     private static func record(name: String) -> AppRecord {

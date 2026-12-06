@@ -109,12 +109,13 @@ enum BrewService {
     static func start(
         arguments: [String],
         environment: [String: String] = [:],
-        separatesStandardError: Bool = false
+        separatesStandardError: Bool = false,
+        executableURL: URL? = locateExecutable()
     ) -> (handle: BrewProcess, stream: AsyncStream<BrewEvent>) {
         let handle = BrewProcess()
         let (stream, continuation) = AsyncStream<BrewEvent>.makeStream(bufferingPolicy: .unbounded)
 
-        guard let executable = locateExecutable() else {
+        guard let executable = executableURL else {
             continuation.yield(.output(Data(L.t("找不到 Homebrew。请确认已经安装 Homebrew。").utf8), isStandardError: true))
             continuation.yield(.finished(BrewCommandResult(exitCode: 127, wasCancelled: false)))
             continuation.finish()
@@ -124,6 +125,11 @@ enum BrewService {
         let streamBox = ContinuationBox(continuation)
 
         Task.detached(priority: .userInitiated) {
+            guard !handle.isCancelled else {
+                continuation.yield(.finished(BrewCommandResult(exitCode: -1, wasCancelled: true)))
+                continuation.finish()
+                return
+            }
             let process = Process()
             process.executableURL = executable
             process.arguments = arguments
@@ -186,7 +192,10 @@ enum BrewService {
             for (handle, isStandardError) in handles {
                 handle.readabilityHandler = { readable in
                     let chunk = readable.availableData
-                    guard !chunk.isEmpty else { return }
+                    guard !chunk.isEmpty else {
+                        readable.readabilityHandler = nil
+                        return
+                    }
                     streamBox.continuation.yield(.output(chunk, isStandardError: isStandardError))
                 }
             }
@@ -233,10 +242,10 @@ enum BrewService {
     /// 输出收集放在 detached 任务里：SwiftUI 的 `.task` 在视图消失时会被取消，
     /// 若直接在调用方的任务中迭代事件流，会被提前中断并返回**被截断的输出**，
     /// 进而导致解析结果错误（例如把 doctor 的警告当成「没有问题」）。
-    static func runQuiet(arguments: [String], separatesStandardError: Bool = false) async -> (
+    static func runQuiet(arguments: [String], separatesStandardError: Bool = false, executableURL: URL? = locateExecutable()) async -> (
         output: String, result: BrewCommandResult, standardError: String
     ) {
-        let session = start(arguments: arguments, separatesStandardError: separatesStandardError)
+        let session = start(arguments: arguments, separatesStandardError: separatesStandardError, executableURL: executableURL)
 
         let collector = Task.detached(priority: .userInitiated) {
             var output = Data()
