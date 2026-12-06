@@ -254,6 +254,7 @@ struct BrewCaskChange: Identifiable, Hashable, Sendable {
     }
 
     static func compare(_ older: AppSnapshot, _ newer: AppSnapshot) -> [BrewCaskChange] {
+        guard older.hasCaskInventory, newer.hasCaskInventory else { return [] }
         let oldCasks = Dictionary(older.casks.map { ($0.token.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
         let newCasks = Dictionary(newer.casks.map { ($0.token.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
 

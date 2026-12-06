@@ -1381,6 +1381,7 @@ final class CustocubStore: ObservableObject {
             brewVersion: inventory?.brewVersion
         )
         snapshot.captureDeviceID = Self.captureDeviceID
+        snapshot.casksCaptured = inventory?.caskListComplete ?? false
 
         do {
             let light = try repository.save(snapshot)

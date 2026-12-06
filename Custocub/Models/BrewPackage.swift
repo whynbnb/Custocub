@@ -633,6 +633,7 @@ struct BrewInventory: Codable, Sendable {
     var brewVersion: String?
     var prefix: String?
     var updatedAt: Date
+    var caskListComplete: Bool? = nil
 
     var all: [BrewPackage] { formulae + casks }
 

@@ -29,7 +29,11 @@ struct ComparisonView: View {
 
         guard let older = caskSnapshot(olderSnapshot),
               let newer = caskSnapshot(newerSnapshot) else { return false }
-        return !older.casks.isEmpty || !newer.casks.isEmpty
+        return older.hasCaskInventory || newer.hasCaskInventory || !older.casks.isEmpty || !newer.casks.isEmpty
+    }
+
+    private var hasCompleteCaskComparison: Bool {
+        caskSnapshot(olderSnapshot)?.hasCaskInventory == true && caskSnapshot(newerSnapshot)?.hasCaskInventory == true
     }
 
     /// 比较 Cask 时，用已加载的 Homebrew 清单补全「当前状态」。
@@ -39,6 +43,7 @@ struct ComparisonView: View {
         var enriched = snapshot
         enriched.casks = inventory.casks.map(BrewCaskRecord.init(from:))
         enriched.brewVersion = inventory.brewVersion
+        enriched.casksCaptured = inventory.caskListComplete ?? false
         return enriched
     }
 
@@ -48,9 +53,9 @@ struct ComparisonView: View {
             Divider()
             snapshotSelectors
             Divider()
-            if showsCasks {
+            if showsCasks && hasCompleteCaskComparison {
                 caskSummary
-            } else {
+            } else if !showsCasks {
                 summary
             }
             Divider()
@@ -144,7 +149,13 @@ struct ComparisonView: View {
 
     @ViewBuilder
     private var caskResults: some View {
-        if caskChanges.isEmpty {
+        if !hasCompleteCaskComparison {
+            ContentUnavailableView(
+                L.t("无法比较 Homebrew Cask"),
+                systemImage: "exclamationmark.circle",
+                description: Text(L.t("至少一侧没有采集到完整的 Cask 清单。"))
+            )
+        } else if caskChanges.isEmpty {
             ContentUnavailableView(
                 L.t("两个快照的 Homebrew Cask 列表相同"),
                 systemImage: "checkmark.circle",

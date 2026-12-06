@@ -297,6 +297,7 @@ enum BrewService {
         if caskListResult.result.succeeded {
             mergeInstalledCaskList(caskListResult.output, into: &inventory)
         }
+        inventory.caskListComplete = caskListResult.result.succeeded
 
         inventory.brewVersion = shortVersion(from: versionResult.output)
         let prefixPath = prefixResult.output.trimmingCharacters(in: .whitespacesAndNewlines)
