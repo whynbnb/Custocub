@@ -18,6 +18,17 @@ struct BrewSnapshotsView: View {
     }
 }
 
+struct IncompleteCaskNotice: View {
+    var body: some View {
+        Label(BrewfileBuilder.incompleteCaskNotice, systemImage: "exclamationmark.circle")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+    }
+}
+
 /// Homebrew 快照列表与详情。
 struct BrewSnapshotListView: View {
     @EnvironmentObject private var brew: BrewStore
@@ -216,6 +227,10 @@ private struct BrewSnapshotDetailView: View {
 
             Divider()
 
+            if !snapshot.hasCompleteCaskList {
+                IncompleteCaskNotice()
+            }
+
             if filtered.isEmpty {
                 ContentUnavailableView(
                     L.t("这个快照中没有对应的包"),
@@ -355,7 +370,8 @@ private struct BrewSnapshotDetailView: View {
         BrewfileBuilder.text(
             formulae: snapshot.formulaNames,
             casks: snapshot.caskTokens,
-            header: L.t("Custocub Homebrew 快照 · %@", snapshot.name)
+            header: L.t("Custocub Homebrew 快照 · %@", snapshot.name),
+            caskListComplete: snapshot.hasCompleteCaskList
         )
     }
 

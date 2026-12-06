@@ -394,6 +394,10 @@ struct HomebrewView: View {
             packageFilterBar
             Divider()
 
+            if brew.inventory?.caskListComplete == false {
+                IncompleteCaskNotice()
+            }
+
             if brew.hasLoaded && brew.filteredPackages.isEmpty {
                 emptyState
             } else {

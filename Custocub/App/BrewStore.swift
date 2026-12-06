@@ -1555,7 +1555,8 @@ final class BrewStore: ObservableObject {
         let text = BrewfileBuilder.text(
             formulae: inventory.formulae.map(\.commandName),
             casks: inventory.casks.map(\.commandName),
-            header: L.t("由 Custocub 生成 · %@", Date().formatted(date: .abbreviated, time: .shortened))
+            header: L.t("由 Custocub 生成 · %@", Date().formatted(date: .abbreviated, time: .shortened)),
+            caskListComplete: inventory.caskListComplete != false
         )
         BrewExport.save(
             text: text,
@@ -1568,7 +1569,8 @@ final class BrewStore: ObservableObject {
         let text = BrewfileBuilder.text(
             formulae: snapshot.formulaNames,
             casks: snapshot.caskTokens,
-            header: L.t("Custocub Homebrew 快照 · %@", snapshot.name)
+            header: L.t("Custocub Homebrew 快照 · %@", snapshot.name),
+            caskListComplete: snapshot.hasCompleteCaskList
         )
         BrewExport.save(
             text: text,
@@ -1596,7 +1598,8 @@ final class BrewStore: ObservableObject {
         let text = BrewfileBuilder.text(
             formulae: [],
             casks: snapshot.caskTokens,
-            header: L.t("Custocub Homebrew 快照 · %@ · Cask", snapshot.name)
+            header: L.t("Custocub Homebrew 快照 · %@ · Cask", snapshot.name),
+            caskListComplete: snapshot.hasCompleteCaskList
         )
         BrewExport.save(
             text: text,
@@ -1620,18 +1623,20 @@ final class BrewStore: ObservableObject {
         let text = BrewfileBuilder.text(
             formulae: [],
             casks: inventory.casks.map(\.commandName),
-            header: L.t("由 Custocub 生成 · %@ · Cask", Date().formatted(date: .abbreviated, time: .shortened))
+            header: L.t("由 Custocub 生成 · %@ · Cask", Date().formatted(date: .abbreviated, time: .shortened)),
+            caskListComplete: inventory.caskListComplete != false
         )
         BrewExport.save(text: text, suggestedName: "Brewfile-Cask", contentType: .brewfile)
     }
 
     func exportSnapshotInstallScript(_ snapshot: BrewSnapshot) {
-        let commands = BrewfileBuilder.installCommands(
+        let script = BrewfileBuilder.installScript(
             formulae: snapshot.formulaNames,
-            casks: snapshot.caskTokens
+            casks: snapshot.caskTokens,
+            caskListComplete: snapshot.hasCompleteCaskList
         )
         BrewExport.save(
-            text: "#!/bin/bash\n" + commands + "\n",
+            text: script,
             suggestedName: "install-\(snapshot.name).sh",
             contentType: .shellScript
         )

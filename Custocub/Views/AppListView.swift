@@ -260,7 +260,9 @@ struct SnapshotCaskListView: View {
                     Divider()
                     Button(L.t("导出安装脚本…")) {
                         BrewExport.save(
-                            text: "#!/bin/bash\n" + snapshot.caskInstallCommand + "\n",
+                            text: BrewfileBuilder.installScript(
+                                formulae: [], casks: snapshot.caskTokens, caskListComplete: snapshot.hasCaskInventory
+                            ),
                             suggestedName: "install-casks-\(snapshot.name).sh",
                             contentType: .shellScript
                         )
@@ -273,6 +275,10 @@ struct SnapshotCaskListView: View {
             .padding(.horizontal, 14)
             .frame(height: 44)
             .background(.bar)
+
+            if !snapshot.hasCaskInventory {
+                IncompleteCaskNotice()
+            }
 
             Divider()
 

@@ -123,6 +123,13 @@ struct RegressionChecks {
         var partial = BrewSnapshot(name: "Partial", formulae: [BrewPackage(kind: .formula, name: "tool")], casks: [])
         partial.caskListComplete = false
         precondition(BrewComparisonReport.changes(older: older, newer: partial).map(\.kind) == [.added])
+        let warning = "# \(BrewfileBuilder.incompleteCaskNotice)"
+        unrecorded.casksCaptured = false
+        precondition(unrecorded.brewfileText.contains(warning))
+        precondition(!recorded.brewfileText.contains(warning))
+        let script = BrewfileBuilder.installScript(formulae: ["tool"], casks: [], caskListComplete: false)
+        precondition(script.hasPrefix("#!/bin/bash\n\(warning)\n"))
+        precondition(script.contains("brew install tool"))
     }
 
     private static func checkSourceInference() {

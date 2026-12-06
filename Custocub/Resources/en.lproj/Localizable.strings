@@ -109,6 +109,7 @@
 "正在读取快照…" = "Loading snapshots…";
 "无法读取 %d 个快照文件" = "Could not read %d snapshot files";
 "无法比较 Homebrew Cask" = "Cannot Compare Homebrew Casks";
+"Cask 清单不完整，可能遗漏已安装的 Cask。" = "The Cask list is incomplete and may omit installed casks.";
 "至少一侧没有采集到完整的 Cask 清单。" = "A complete Cask inventory is unavailable on at least one side.";
 "已比较的包没有变化" = "No Changes in Compared Packages";
 "没有发现新增、移除或版本变化。" = "No additions, removals, or version changes were found.";

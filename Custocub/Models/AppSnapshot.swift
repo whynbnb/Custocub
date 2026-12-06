@@ -97,7 +97,8 @@ struct AppSnapshot: Identifiable, Codable, Hashable, Sendable {
         BrewfileBuilder.text(
             formulae: [],
             casks: caskTokens,
-            header: L.t("Custocub 应用快照 · %@ 的 Homebrew Cask", name)
+            header: L.t("Custocub 应用快照 · %@ 的 Homebrew Cask", name),
+            caskListComplete: hasCaskInventory
         )
     }
 

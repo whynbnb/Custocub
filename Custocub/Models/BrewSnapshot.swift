@@ -91,14 +91,21 @@ struct BrewSnapshot: Identifiable, Codable, Hashable, Sendable {
 /// 生成 Brewfile 与安装命令。导出后可以直接交给 `brew bundle` 或复制执行。
 /// Brewfile 与安装命令使用同一个包名列表，保证导出内容与实际安装结果一致。
 enum BrewfileBuilder {
+    static var incompleteCaskNotice: String { L.t("Cask 清单不完整，可能遗漏已安装的 Cask。") }
+
     static func text(
         formulae: [String],
         casks: [String],
-        header: String? = nil
+        header: String? = nil,
+        caskListComplete: Bool = true
     ) -> String {
         var lines: [String] = []
         if let header {
             lines.append("# \(header)")
+            lines.append("")
+        }
+        if !caskListComplete {
+            lines.append("# \(incompleteCaskNotice)")
             lines.append("")
         }
         let taps = Set((formulae + casks).compactMap { package -> String? in
@@ -128,6 +135,11 @@ enum BrewfileBuilder {
             lines.append(BrewPackage.command("install", kind: .cask, names: casks))
         }
         return lines.joined(separator: "\n")
+    }
+
+    static func installScript(formulae: [String], casks: [String], caskListComplete: Bool) -> String {
+        let warning = caskListComplete ? "" : "# \(incompleteCaskNotice)\n"
+        return "#!/bin/bash\n" + warning + installCommands(formulae: formulae, casks: casks) + "\n"
     }
 
     static func plainList(_ names: [String]) -> String {
