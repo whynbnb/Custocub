@@ -9,6 +9,7 @@ Custocub 把自己的数据放在 `~/Library/Application Support/Custocub`。应
 | `Snapshots/<UUID>.json` | 应用快照，不可变的源数据 |
 | `Snapshots/Metadata/<UUID>.json` | 保存后修改的快照名称和备注 |
 | `BrewSnapshots/<UUID>.json` | Homebrew Formula + Cask 快照 |
+| `BrewSnapshots/Metadata/<UUID>.json` | 保存后修改的 Homebrew 快照名称和备注 |
 | `collections.json` | 收藏和自定义合集 |
 | `size-cache.json` | 应用体积缓存 |
 | `SnapshotCache/` | 派生快照缓存（可重建） |

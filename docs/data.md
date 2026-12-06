@@ -9,6 +9,7 @@ Custocub keeps its own data under `~/Library/Application Support/Custocub`. It i
 | `Snapshots/<UUID>.json` | App snapshots — the immutable source of truth |
 | `Snapshots/Metadata/<UUID>.json` | Snapshot names and notes edited after capture |
 | `BrewSnapshots/<UUID>.json` | Homebrew formula + cask snapshots |
+| `BrewSnapshots/Metadata/<UUID>.json` | Edited Homebrew snapshot names and notes |
 | `collections.json` | Favorites and custom collections |
 | `size-cache.json` | Cached app sizes |
 | `SnapshotCache/` | Derived snapshot cache (rebuildable) |

@@ -1524,20 +1524,19 @@ final class BrewStore: ObservableObject {
               let index = snapshots.firstIndex(where: { $0.id == id }) else { return }
         var updated = snapshots[index]
         updated.name = trimmed
-        do {
-            try snapshotRepository.save(updated)
-            snapshots[index] = updated
-        } catch {
-            errorMessage = L.t("无法保存 Homebrew 快照：%@", error.localizedDescription)
-        }
+        updateSnapshotMetadata(updated, at: index)
     }
 
     func updateSnapshotNote(id: UUID, note: String) {
         guard let index = snapshots.firstIndex(where: { $0.id == id }) else { return }
         var updated = snapshots[index]
         updated.note = note
+        updateSnapshotMetadata(updated, at: index)
+    }
+
+    private func updateSnapshotMetadata(_ updated: BrewSnapshot, at index: Int) {
         do {
-            try snapshotRepository.save(updated)
+            try snapshotRepository.updateMetadata(for: updated)
             snapshots[index] = updated
         } catch {
             errorMessage = L.t("无法保存 Homebrew 快照：%@", error.localizedDescription)

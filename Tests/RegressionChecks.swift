@@ -6,6 +6,7 @@ struct RegressionChecks {
     static func main() async throws {
         let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try await checkSnapshots(in: directory)
+        try checkBrewSnapshotMetadata(in: directory)
         checkAppMatching()
         checkCaskComparison()
         checkSourceInference()
@@ -15,6 +16,33 @@ struct RegressionChecks {
         try await checkSteamScan(in: directory)
         await checkBrewOutput()
         print("Custocub regression checks passed")
+    }
+
+    private static func checkBrewSnapshotMetadata(in directory: URL) throws {
+        let root = directory.appendingPathComponent("BrewSnapshots")
+        let repo = BrewSnapshotRepository(directoryURL: root)
+        let original = BrewSnapshot(name: "Original", note: "Original note", formulae: [], casks: [])
+        let source = root.appendingPathComponent("\(original.id).json")
+        try repo.save(original)
+        let before = try Data(contentsOf: source)
+        let unedited = try repo.load()
+        precondition(unedited.snapshots.first?.name == original.name && unedited.unreadableFiles.isEmpty)
+
+        var renamed = original
+        renamed.name = "Renamed"
+        renamed.note = "Edited note"
+        try repo.updateMetadata(for: renamed)
+        let after = try Data(contentsOf: source)
+        precondition(after == before)
+        let edited = try repo.load()
+        precondition(edited.snapshots.first?.name == renamed.name && edited.snapshots.first?.note == renamed.note)
+
+        let metadata = root.appendingPathComponent("Metadata/\(original.id).json")
+        try Data("{".utf8).write(to: metadata)
+        let damaged = try repo.load()
+        precondition(damaged.snapshots.first?.name == original.name && damaged.unreadableFiles == ["Metadata/\(original.id).json"])
+        try repo.delete(id: original.id)
+        precondition(!FileManager.default.fileExists(atPath: source.path) && !FileManager.default.fileExists(atPath: metadata.path))
     }
 
     @MainActor
