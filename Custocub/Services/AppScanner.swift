@@ -19,19 +19,19 @@ struct AppScanner: Sendable {
     }
 
     /// 快速扫描：只解析元数据，不计算体积和图标。返回速度通常在 1 秒以内。
-    func scan() async -> Result {
+    func scan(roots: [String] = Self.roots) async -> Result {
         await Task.detached(priority: .userInitiated) {
-            Self.scanSynchronously()
+            Self.scanSynchronously(roots: roots)
         }.value
     }
 
-    private static func scanSynchronously() -> Result {
+    private static func scanSynchronously(roots: [String]) -> Result {
         let started = Date()
         let brewIndex = HomebrewIndex.build()
         let steamIndex = SteamLibraryIndex.build()
         let toolboxIndex = JetBrainsToolboxIndex.build()
         let ownBundlePrefix: String? = AppConstants.developerBundlePrefix
-        let (discovered, unreadablePaths) = discoverApplications()
+        let (discovered, unreadablePaths) = discoverApplications(roots: roots)
         let now = Date()
 
         var records: [AppRecord] = []
@@ -67,7 +67,7 @@ struct AppScanner: Sendable {
         let resolvedURL: URL
     }
 
-    private static func discoverApplications() -> ([DiscoveredApp], [String]) {
+    private static func discoverApplications(roots: [String]) -> ([DiscoveredApp], [String]) {
         let fileManager = FileManager.default
         var results: [DiscoveredApp] = []
         var seenResolvedPaths = Set<String>()
@@ -183,7 +183,7 @@ struct AppScanner: Sendable {
         let source: AppSource
         if isSystem {
             source = .system
-        } else if isIOS {
+        } else if isIOS && hasReceipt {
             source = .appStoreIOS
         } else if isSteam {
             // Steam 快捷方式的 run.sh + steam://run/<appid> 特征非常明确，
@@ -197,7 +197,7 @@ struct AppScanner: Sendable {
         } else if homebrewMatch == .installedPath {
             source = .homebrew
         } else if hasSpotlightAppStoreID(at: resolvedURL) {
-            source = .appStore
+            source = isIOS ? .appStoreIOS : .appStore
         } else if homebrewMatch == .nameOnly {
             source = .homebrew
         } else {
@@ -267,7 +267,7 @@ struct AppScanner: Sendable {
             steamAppID: steamAppID,
             isOwnApp: isOwnApp,
             isSourceInferred: (source == .homebrew && homebrewMatch == .nameOnly)
-                || (source == .appStore && !hasReceipt)
+                || (source.isAppStore && !hasReceipt)
         )
     }
 
@@ -297,17 +297,8 @@ struct AppScanner: Sendable {
 
         for wrapper in wrapperCandidates {
             if let wrapped = firstApplication(in: wrapper),
-               let infoURL = existingInfoPlist(in: wrapped),
-               let info = readInfoPlist(infoURL) {
-                return AppBundleInfo(
-                    info: info,
-                    infoURL: infoURL,
-                    bundleRoot: wrapped,
-                    isIOS: true,
-                    usesContentsLayout: false,
-                    wrappedAppURL: wrapped,
-                    wrappedAppPath: wrapped.path
-                )
+               let bundle = wrappedBundleInfo(at: wrapped) {
+                return bundle
             }
         }
 
@@ -315,17 +306,8 @@ struct AppScanner: Sendable {
         let wrappedAlias = appURL.appendingPathComponent("WrappedBundle")
         if fileManager.fileExists(atPath: wrappedAlias.path) {
             let resolved = wrappedAlias.resolvingSymlinksInPath()
-            if let infoURL = existingInfoPlist(in: resolved),
-               let info = readInfoPlist(infoURL) {
-                return AppBundleInfo(
-                    info: info,
-                    infoURL: infoURL,
-                    bundleRoot: resolved,
-                    isIOS: true,
-                    usesContentsLayout: false,
-                    wrappedAppURL: resolved,
-                    wrappedAppPath: resolved.path
-                )
+            if let bundle = wrappedBundleInfo(at: resolved) {
+                return bundle
             }
         }
 
@@ -351,6 +333,19 @@ struct AppScanner: Sendable {
             usesContentsLayout: true,
             wrappedAppURL: nil,
             wrappedAppPath: nil
+        )
+    }
+
+    private static func wrappedBundleInfo(at url: URL) -> AppBundleInfo? {
+        guard let infoURL = existingInfoPlist(in: url), let info = readInfoPlist(infoURL) else { return nil }
+        return AppBundleInfo(
+            info: info,
+            infoURL: infoURL,
+            bundleRoot: url,
+            isIOS: true,
+            usesContentsLayout: infoURL.deletingLastPathComponent().lastPathComponent == "Contents",
+            wrappedAppURL: url,
+            wrappedAppPath: url.path
         )
     }
 
@@ -385,17 +380,11 @@ struct AppScanner: Sendable {
     }
 
     private static func isIOSInfo(_ info: [String: Any]) -> Bool {
+        let platform = stringValue(info["DTPlatformName"])?.lowercased()
+        let sdk = stringValue(info["DTSDKName"])?.lowercased()
+        if platform == "iphonesimulator" || sdk?.hasPrefix("iphonesimulator") == true { return false }
         if boolValue(info["LSRequiresIPhoneOS"]) { return true }
-
-        if let platform = stringValue(info["DTPlatformName"])?.lowercased(),
-           platform == "iphoneos" || platform == "iphonesimulator" {
-            return true
-        }
-
-        if let sdk = stringValue(info["DTSDKName"])?.lowercased(),
-           sdk.hasPrefix("iphoneos") || sdk.hasPrefix("iphonesimulator") {
-            return true
-        }
+        if platform == "iphoneos" || sdk?.hasPrefix("iphoneos") == true { return true }
 
         let supported = (info["CFBundleSupportedPlatforms"] as? [String])?
             .map { $0.lowercased() } ?? []
@@ -425,9 +414,7 @@ struct AppScanner: Sendable {
             appURL.appendingPathComponent("Contents/_MASReceipt/receipt"),
             appURL.appendingPathComponent("_MASReceipt/receipt"),
             resolvedURL.appendingPathComponent("Contents/_MASReceipt/receipt"),
-            resolvedURL.appendingPathComponent("_MASReceipt/receipt"),
-            appURL.appendingPathComponent("Wrapper/iTunesMetadata.plist"),
-            appURL.appendingPathComponent("Wrapper/BundleMetadata.plist")
+            resolvedURL.appendingPathComponent("_MASReceipt/receipt")
         ]
 
         if let wrapped = bundle.wrappedAppURL {
@@ -435,7 +422,12 @@ struct AppScanner: Sendable {
             candidates.append(wrapped.appendingPathComponent("Contents/_MASReceipt/receipt"))
         }
 
-        return candidates.contains { fileManager.fileExists(atPath: $0.path) }
+        if candidates.contains(where: { fileManager.fileExists(atPath: $0.path) }) { return true }
+        guard bundle.isIOS else { return false }
+        return ["Wrapper", "Contents/Wrapper"].contains { directory in
+            let url = appURL.appendingPathComponent(directory).appendingPathComponent("iTunesMetadata.plist")
+            return readInfoPlist(url)?["itemId"] as? NSNumber != nil
+        }
     }
 
     // Spotlight 可补齐缺失的包内收据，但不应覆盖当前管理器的明确路径。

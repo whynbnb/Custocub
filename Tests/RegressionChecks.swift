@@ -9,6 +9,7 @@ struct RegressionChecks {
         checkAppMatching()
         checkCaskComparison()
         checkSourceInference()
+        try await checkIOSScan(in: directory)
         await checkBrewOutput()
         print("Custocub regression checks passed")
     }
@@ -158,6 +159,32 @@ struct RegressionChecks {
         task.cancel()
         let cancelled = await task.value
         precondition(cancelled.result.wasCancelled)
+    }
+
+    private static func checkIOSScan(in directory: URL) async throws {
+        let root = directory.appendingPathComponent("App fixtures")
+        let simulator = root.appendingPathComponent("CustocubSimulatorFixture.app/Contents/Info.plist")
+        let wrapper = root.appendingPathComponent("CustocubWrapperFixture.app/Wrapper")
+        let contents = wrapper.appendingPathComponent("Nested.app/Contents")
+        let executable = contents.appendingPathComponent("MacOS/Fixture")
+        for folder in [simulator.deletingLastPathComponent(), executable.deletingLastPathComponent()] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try writePlist(["DTPlatformName": "iphonesimulator", "LSRequiresIPhoneOS": true], to: simulator)
+        try writePlist(["DTPlatformName": "iphoneos", "CFBundleExecutable": "Fixture"], to: contents.appendingPathComponent("Info.plist"))
+        try Data().write(to: executable)
+        let first = await AppScanner().scan(roots: [root.path])
+        precondition(first.apps.first { $0.path.contains("Simulator") }?.source == .manual)
+        let wrapped = first.apps.first { $0.path.contains("Wrapper") }
+        precondition(wrapped?.source == .manual && wrapped?.isIOSApp == true && wrapped?.executablePath == executable.path)
+        try writePlist(["itemId": 123], to: wrapper.appendingPathComponent("iTunesMetadata.plist"))
+        let second = await AppScanner().scan(roots: [root.path])
+        precondition(second.apps.first { $0.path.contains("Wrapper") }?.source == .appStoreIOS)
+    }
+
+    private static func writePlist(_ dictionary: [String: Any], to url: URL) throws {
+        let data = try PropertyListSerialization.data(fromPropertyList: dictionary, format: .xml, options: 0)
+        try data.write(to: url)
     }
 
     private static func record(name: String) -> AppRecord {
