@@ -42,8 +42,8 @@ xcodegen generate
 版本号在 `project.yml` 中维护：
 
 ```yaml
-MARKETING_VERSION: "1.6"
-CURRENT_PROJECT_VERSION: "6"
+MARKETING_VERSION: "1.7"
+CURRENT_PROJECT_VERSION: "8"
 ```
 
 - `MARKETING_VERSION` 是用户看到的版本号。
