@@ -14,7 +14,7 @@ Custocub scans the standard application locations on every scan:
 /Library/Apple/System/Applications
 ```
 
-- Symlinks are de-duplicated, so the same bundle is not listed twice.
+- Custocub also scans available Steam library folders and application paths recorded by JetBrains Toolbox, including custom locations. Symlinks are de-duplicated.
 - Metadata comes directly from each bundle's `Info.plist`.
 - Architecture is read from the Mach-O header; Custocub does not call `lipo`.
 - App sizes are measured in the background, so the list appears first and fills in sizes as they become available. Disable size calculation in **Settings → Apps** if you prefer the fastest possible scan; snapshots still fill in sizes when saved.
@@ -64,16 +64,16 @@ The divider supports drag-to-resize with a preview line; the new width is applie
 | Source | Rule |
 | --- | --- |
 | System | Path under `/System/`, `/System/Cryptexes/`, or `/Library/Apple/` |
-| App Store | `Contents/_MASReceipt/receipt`, with Spotlight `kMDItemAppStoreAdamID` as a fallback |
-| App Store · iOS | `Wrapper/*.app`, `WrappedBundle`, `iTunesMetadata.plist`, or `DTPlatformName` / `LSRequiresIPhoneOS` markers |
-| Homebrew | Links into the Caskroom or matching paths from local installation receipts. Name-only matches are shown as inferred and do not count as confirmed source changes. |
-| Steam | `Contents/MacOS/run.sh` containing `steam://run/<AppID>`, or a game under a Steam library's `steamapps/common` |
-| JetBrains Toolbox | Install locations listed in `~/Library/Application Support/JetBrains/Toolbox/state.json` |
-| Manual | Anything that does not match the rules above |
+| App Store | A receipt inside the app bundle, with Spotlight metadata as a fallback |
+| App Store · iOS | An iPhone or iPad app with store evidence, such as the wrapper's `iTunesMetadata.plist` |
+| Homebrew | Links into a known Caskroom or paths recorded in local Cask and package installer receipts. Name-only matches are marked as inferred. |
+| Steam | A shortcut that launches a Steam app ID, or an app in a Steam library. When a shortcut and a game bundle match, the shortcut is kept. |
+| JetBrains Toolbox | App paths recorded in Toolbox's `state.json`, with channel files as a fallback |
+| Manual | Apps whose installation source could not be identified, including manually installed apps |
 
 System classification wins over App Store receipts, so Apple's built-in apps stay system apps even when they carry a receipt. Apple tools distributed through the App Store, such as Xcode, are still classified as App Store apps.
 
-Steam and JetBrains Toolbox use their own generated metadata and install paths rather than guessing from app names.
+Platform markers alone do not identify an installation source. Inferred and unidentified sources remain visible in the inventory, but a change to or from one does not count as a confirmed source change.
 
 ### Developer apps
 

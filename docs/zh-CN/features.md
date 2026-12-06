@@ -14,7 +14,7 @@
 /Library/Apple/System/Applications
 ```
 
-- 会自动去重符号链接，同一个应用不会出现两次。
+- 也会扫描可访问的 Steam 库和 JetBrains Toolbox 登记的应用路径，包括自定义位置。符号链接会自动去重。
 - 元数据直接读取每个应用包的 `Info.plist`。
 - 架构直接读取可执行文件的 Mach-O 头，不调用 `lipo`。
 - 应用体积在后台计算，列表先出现，体积随后补齐。如果更在意扫描速度，可以在 **设置 → 应用** 里关闭体积计算；保存快照时仍会补齐体积。
@@ -64,16 +64,16 @@
 | 来源 | 规则 |
 | --- | --- |
 | 系统应用 | 路径位于 `/System/`、`/System/Cryptexes/` 或 `/Library/Apple/` 下 |
-| App Store | `Contents/_MASReceipt/receipt`，并以 Spotlight 的 `kMDItemAppStoreAdamID` 作为后备 |
-| App Store · iOS | `Wrapper/*.app`、`WrappedBundle`、`iTunesMetadata.plist`，或 `DTPlatformName` / `LSRequiresIPhoneOS` 标记 |
-| Homebrew | 指向 Caskroom 的链接或与本地安装收据相符的路径。仅名称相符时标记为推测，不计为确认的来源变化。 |
-| Steam | `Contents/MacOS/run.sh` 中包含 `steam://run/<AppID>`，或位于 Steam 库的 `steamapps/common` 下 |
-| JetBrains Toolbox | `~/Library/Application Support/JetBrains/Toolbox/state.json` 中记录的安装位置 |
-| 手动安装 | 不匹配以上规则的应用 |
+| App Store | 应用包内的收据，找不到时参考 Spotlight 元数据 |
+| App Store · iOS | iPhone 或 iPad 应用，且有商店证据，例如包装目录内的 `iTunesMetadata.plist` |
+| Homebrew | 指向已知 Caskroom 的链接，或本地 Cask 和安装包收据记录的路径。仅名称相符时标为推测。 |
+| Steam | 实际启动 Steam App ID 的快捷方式，或 Steam 库内的应用。能匹配到同一个游戏时，保留快捷方式。 |
+| JetBrains Toolbox | `state.json` 中记录的应用路径，必要时使用频道文件作为后备 |
+| 手动安装 | 未能识别安装来源的应用，包括手动安装的应用 |
 
 系统应用的判断优先于 App Store 收据，因此 Apple 自带应用即使带有收据仍会显示为系统应用。通过 App Store 分发的 Apple 工具（例如 Xcode）仍会正确归为 App Store。
 
-Steam 和 JetBrains Toolbox 使用各自生成的元数据和安装路径，而不是根据应用名称猜测。
+平台标记本身不能证明安装来源。推测和未识别的来源仍会显示在清单中，但不参与确认安装来源变化。
 
 ### 开发者的应用
 
