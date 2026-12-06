@@ -595,7 +595,12 @@ struct BrewCaskRecord: Identifiable, Codable, Hashable, Sendable {
     var name: String?
     var tap: String?
 
-    var id: String { token }
+    var id: String { commandName }
+
+    var commandName: String {
+        guard !token.contains("/"), let tap, !tap.isEmpty, tap.lowercased() != "homebrew/cask" else { return token }
+        return "\(tap)/\(token)"
+    }
 
     /// 第三方 Tap 的胶囊标签。官方 cask Tap 不展示。
     var tapTag: BrewPackageTag? {

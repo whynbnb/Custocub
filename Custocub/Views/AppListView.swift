@@ -276,7 +276,7 @@ struct SnapshotCaskListView: View {
             .contextMenu(forSelectionType: String.self) { ids in
                 let selectedTokens = snapshot.casks
                     .filter { ids.contains($0.id) }
-                    .map(\.token)
+                    .map(\.commandName)
                 let targets = selectedTokens.isEmpty ? snapshot.caskTokens : selectedTokens
                 if !targets.isEmpty {
                     Button(L.t("复制安装命令")) {

@@ -255,8 +255,8 @@ struct BrewCaskChange: Identifiable, Hashable, Sendable {
 
     static func compare(_ older: AppSnapshot, _ newer: AppSnapshot) -> [BrewCaskChange] {
         guard older.hasCaskInventory, newer.hasCaskInventory else { return [] }
-        let oldCasks = Dictionary(older.casks.map { ($0.token.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
-        let newCasks = Dictionary(newer.casks.map { ($0.token.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+        let oldCasks = Dictionary(older.casks.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+        let newCasks = Dictionary(newer.casks.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
 
         var changes: [BrewCaskChange] = []
 
@@ -266,7 +266,7 @@ struct BrewCaskChange: Identifiable, Hashable, Sendable {
             changes.append(BrewCaskChange(
                 id: key,
                 kind: .updated,
-                token: after.token,
+                token: after.commandName,
                 name: after.name,
                 beforeVersion: before.version,
                 afterVersion: after.version
@@ -278,7 +278,7 @@ struct BrewCaskChange: Identifiable, Hashable, Sendable {
             changes.append(BrewCaskChange(
                 id: key,
                 kind: .removed,
-                token: before.token,
+                token: before.commandName,
                 name: before.name,
                 beforeVersion: before.version,
                 afterVersion: nil
@@ -290,7 +290,7 @@ struct BrewCaskChange: Identifiable, Hashable, Sendable {
             changes.append(BrewCaskChange(
                 id: key,
                 kind: .added,
-                token: after.token,
+                token: after.commandName,
                 name: after.name,
                 beforeVersion: nil,
                 afterVersion: after.version

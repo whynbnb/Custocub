@@ -74,7 +74,7 @@ struct AppSnapshot: Identifiable, Codable, Hashable, Sendable {
     var hasCaskInventory: Bool { casksCaptured ?? (!casks.isEmpty || brewVersion != nil) }
 
     /// 可导入回去重新安装的 cask token 列表。
-    var caskTokens: [String] { casks.map(\.token) }
+    var caskTokens: [String] { casks.map(\.commandName) }
 
     var caskInstallCommand: String {
         BrewPackage.command("install", kind: .cask, names: caskTokens)

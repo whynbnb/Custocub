@@ -95,6 +95,15 @@ enum BrewfileBuilder {
             lines.append("# \(header)")
             lines.append("")
         }
+        let taps = Set((formulae + casks).compactMap { package -> String? in
+            let components = package.split(separator: "/")
+            guard components.count == 3, components[0].lowercased() != "homebrew" else { return nil }
+            return components.prefix(2).joined(separator: "/")
+        })
+        for tap in taps.sorted() {
+            lines.append("tap \"\(escaped(tap))\"")
+        }
+        if !taps.isEmpty { lines.append("") }
         for name in formulae {
             lines.append("brew \"\(escaped(name))\"")
         }
