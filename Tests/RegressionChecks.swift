@@ -11,6 +11,7 @@ struct RegressionChecks {
         checkSourceInference()
         checkSteamShortcuts()
         try await checkIOSScan(in: directory)
+        try await checkSteamScan(in: directory)
         await checkBrewOutput()
         print("Custocub regression checks passed")
     }
@@ -205,6 +206,34 @@ struct RegressionChecks {
     private static func writePlist(_ dictionary: [String: Any], to url: URL) throws {
         let data = try PropertyListSerialization.data(fromPropertyList: dictionary, format: .xml, options: 0)
         try data.write(to: url)
+    }
+
+    private static func checkSteamScan(in directory: URL) async throws {
+        let shortcuts = directory.appendingPathComponent("Steam shortcuts")
+        let contents = shortcuts.appendingPathComponent("Game.app/Contents")
+        let script = contents.appendingPathComponent("MacOS/run.sh")
+        try FileManager.default.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try writePlist(["CFBundleExecutable": "run.sh"], to: contents.appendingPathComponent("Info.plist"))
+        try Data("open steam://run/42\n".utf8).write(to: script)
+
+        let common = directory.appendingPathComponent("Library/steamapps/common")
+        let gameDirectory = common.appendingPathComponent("Game Folder", isDirectory: true)
+        let game = gameDirectory.appendingPathComponent("Game.app")
+        try FileManager.default.createDirectory(at: game, withIntermediateDirectories: true)
+        let steam = SteamLibraryIndex(
+            commonDirectories: [common.resolvingSymlinksInPath().standardizedFileURL.path],
+            gameIDsByDirectory: [gameDirectory.resolvingSymlinksInPath().standardizedFileURL.path: "42"]
+        )
+        let toolbox = JetBrainsToolboxIndex(installLocations: [], resolvedLocations: [])
+        let withShortcut = await AppScanner().scan(roots: [shortcuts.path], toolboxIndex: toolbox, steamIndex: steam)
+        let withoutShortcut = await AppScanner().scan(roots: [], toolboxIndex: toolbox, steamIndex: steam)
+        precondition(SteamLibraryIndex.installDirectory(in: #""installdir" "Game Folder""#) == "Game Folder")
+        precondition(withShortcut.apps.count == 1 && withShortcut.apps.first?.isSteamShortcutApp == true,
+                     withShortcut.apps.map { "\($0.path) [\($0.steamAppID ?? "–")]" }.joined(separator: ", "))
+        precondition(withoutShortcut.apps.count == 1 && withoutShortcut.apps.first?.source == .steam)
+        precondition(withoutShortcut.apps.first?.steamAppID == "42" && withoutShortcut.apps.first?.isSteamShortcutApp == false)
+        let matches = AppChange.match(withShortcut.apps, withoutShortcut.apps)
+        precondition(matches.added.isEmpty && matches.removed.isEmpty && matches.previousByPath.count == 1)
     }
 
     private static func record(name: String) -> AppRecord {

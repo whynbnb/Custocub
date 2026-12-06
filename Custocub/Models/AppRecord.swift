@@ -30,6 +30,9 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
     var steamAppID: String? = nil
     var isOwnApp: Bool? = nil
     var isSourceInferred: Bool? = nil
+    var isSteamShortcut: Bool? = nil
+
+    var isSteamShortcutApp: Bool { source == .steam && (isSteamShortcut ?? (steamAppID != nil)) }
 
     var hasInferredSource: Bool {
         isSourceInferred ?? (source == .homebrew
@@ -222,6 +225,7 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
             && lhs.updatedAt == rhs.updatedAt
             && lhs.minimumSystemVersion == rhs.minimumSystemVersion
             && lhs.steamAppID == rhs.steamAppID
+            && lhs.isSteamShortcutApp == rhs.isSteamShortcutApp
             && lhs.isOwnApp == rhs.isOwnApp
             && lhs.hasInferredSource == rhs.hasInferredSource
     }

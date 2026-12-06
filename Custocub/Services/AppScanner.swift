@@ -20,18 +20,21 @@ struct AppScanner: Sendable {
     }
 
     /// 快速扫描：只解析元数据，不计算体积和图标。返回速度通常在 1 秒以内。
-    func scan(roots: [String] = Self.roots, toolboxIndex: JetBrainsToolboxIndex? = nil) async -> Result {
+    func scan(
+        roots: [String] = Self.roots,
+        toolboxIndex: JetBrainsToolboxIndex? = nil,
+        steamIndex: SteamLibraryIndex? = nil
+    ) async -> Result {
         await Task.detached(priority: .userInitiated) {
-            Self.scanSynchronously(roots: roots, toolboxIndex: toolboxIndex ?? .build())
+            Self.scanSynchronously(roots: roots, toolboxIndex: toolboxIndex ?? .build(), steamIndex: steamIndex ?? .build())
         }.value
     }
 
-    private static func scanSynchronously(roots: [String], toolboxIndex: JetBrainsToolboxIndex) -> Result {
+    private static func scanSynchronously(roots: [String], toolboxIndex: JetBrainsToolboxIndex, steamIndex: SteamLibraryIndex) -> Result {
         let started = Date()
         let brewIndex = HomebrewIndex.build()
-        let steamIndex = SteamLibraryIndex.build()
         let ownBundlePrefix: String? = AppConstants.developerBundlePrefix
-        let scanRoots = roots + toolboxIndex.installLocations.sorted()
+        let scanRoots = roots + toolboxIndex.installLocations.sorted() + steamIndex.commonDirectories
         let (discovered, unreadablePaths) = discoverApplications(roots: scanRoots)
         let now = Date()
 
@@ -56,6 +59,10 @@ struct AppScanner: Sendable {
             }
         }
 
+        let shortcuts = Set(records.filter(\.isSteamShortcutApp).compactMap(\.steamAppID))
+        records.removeAll { app in
+            app.source == .steam && !app.isSteamShortcutApp && app.steamAppID.map(shortcuts.contains) == true
+        }
         records.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
         #if DEBUG
         print("[Custocub] 扫描 \(records.count) 个应用，用时 \(String(format: "%.2f", Date().timeIntervalSince(started))) 秒")
@@ -172,8 +179,9 @@ struct AppScanner: Sendable {
         let isSystem = isSystemPath(originalPath) || isSystemPath(resolvedPath)
         let isIOS = bundle.isIOS
         let homebrewMatch = brewIndex.match(appURL: appURL, resolvedPath: resolvedPath)
-        let steamAppID = SteamDetector.shortcutAppID(for: appURL, info: info)
-        let isSteam = steamAppID != nil || steamIndex.contains(resolvedPath: resolvedPath)
+        let steamShortcutID = SteamDetector.shortcutAppID(for: appURL, info: info)
+        let steamGameID = steamIndex.gameDirectory(for: resolvedPath).flatMap { steamIndex.gameIDsByDirectory[$0] }
+        let isSteam = steamShortcutID != nil || steamIndex.contains(resolvedPath: resolvedPath)
         let isToolboxApp = toolboxIndex.contains(path: originalPath, resolvedPath: resolvedPath)
         let isOwnApp: Bool? = {
             guard let ownBundlePrefix,
@@ -271,10 +279,11 @@ struct AppScanner: Sendable {
             minimumSystemVersion: minimumSystemVersion,
             iconData: nil,
             lastSeenAt: now,
-            steamAppID: steamAppID,
+            steamAppID: source == .steam ? (steamShortcutID ?? steamGameID) : nil,
             isOwnApp: isOwnApp,
             isSourceInferred: (source == .homebrew && homebrewMatch == .nameOnly)
-                || (source.isAppStore && !hasReceipt)
+                || (source.isAppStore && !hasReceipt),
+            isSteamShortcut: source == .steam ? steamShortcutID != nil : nil
         )
     }
 

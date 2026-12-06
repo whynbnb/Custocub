@@ -206,6 +206,24 @@ struct AppChange: Identifiable, Hashable, Sendable {
             previousByPath[after.path] = before
         }
 
+        // Steam entries may switch between a desktop shortcut and the game bundle.
+        let oldBySteamID = Dictionary(grouping: oldApps.values.compactMap { app in
+            app.source == .steam ? app.steamAppID.map { ($0, app) } : nil
+        }, by: \.0)
+        let newBySteamID = Dictionary(grouping: newApps.values.compactMap { app in
+            app.source == .steam ? app.steamAppID.map { ($0, app) } : nil
+        }, by: \.0)
+        for id in Set(oldBySteamID.keys).intersection(newBySteamID.keys) {
+            guard let old = oldBySteamID[id], old.count == 1,
+                  let new = newBySteamID[id], new.count == 1 else { continue }
+            let before = old[0].1
+            let after = new[0].1
+            guard before.isSteamShortcutApp != after.isSteamShortcutApp else { continue }
+            oldApps.removeValue(forKey: before.path)
+            newApps.removeValue(forKey: after.path)
+            previousByPath[after.path] = before
+        }
+
         return (previousByPath, Array(oldApps.values), Array(newApps.values))
     }
 

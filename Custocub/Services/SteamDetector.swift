@@ -39,6 +39,7 @@ enum SteamDetector {
 /// 这个索引不参与游戏分类的必需条件，只作为额外兼容。
 struct SteamLibraryIndex: Sendable {
     let commonDirectories: [String]
+    var gameIDsByDirectory: [String: String] = [:]
 
     static func build() -> SteamLibraryIndex {
         let fileManager = FileManager.default
@@ -73,15 +74,45 @@ struct SteamLibraryIndex: Sendable {
         }
 
         let commonDirectories = roots
-            .map { URL(fileURLWithPath: $0, isDirectory: true).appendingPathComponent("steamapps/common", isDirectory: true).path }
+            .map { URL(fileURLWithPath: $0, isDirectory: true).appendingPathComponent("steamapps/common", isDirectory: true)
+                .resolvingSymlinksInPath().standardizedFileURL.path }
             .sorted()
 
-        return SteamLibraryIndex(commonDirectories: commonDirectories)
+        var games: [String: String] = [:]
+        for directory in commonDirectories {
+            let common = URL(fileURLWithPath: directory, isDirectory: true)
+            let manifests = (try? fileManager.contentsOfDirectory(
+                at: common.deletingLastPathComponent(), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
+            )) ?? []
+            for manifest in manifests where manifest.lastPathComponent.hasPrefix("appmanifest_") && manifest.pathExtension == "acf" {
+                guard let text = try? String(contentsOf: manifest, encoding: .utf8),
+                      let folder = Self.installDirectory(in: text) else { continue }
+                let appID = String(manifest.deletingPathExtension().lastPathComponent.dropFirst("appmanifest_".count))
+                guard UInt64(appID) != nil else { continue }
+                let game = common.appendingPathComponent(folder, isDirectory: true).resolvingSymlinksInPath().path
+                games[game] = appID
+            }
+        }
+        return SteamLibraryIndex(commonDirectories: commonDirectories, gameIDsByDirectory: games)
     }
 
     func contains(resolvedPath: String) -> Bool {
-        commonDirectories.contains { common in
-            resolvedPath == common || resolvedPath.hasPrefix(common + "/")
+        AppScanner.covers(path: resolvedPath, roots: commonDirectories) || gameDirectory(for: resolvedPath) != nil
+    }
+
+    func gameDirectory(for path: String) -> String? {
+        var directory = (path as NSString).deletingLastPathComponent
+        while !directory.isEmpty && directory != "/" {
+            if gameIDsByDirectory[directory] != nil { return directory }
+            directory = (directory as NSString).deletingLastPathComponent
         }
+        return nil
+    }
+
+    static func installDirectory(in manifest: String) -> String? {
+        guard let range = manifest.range(of: #""installdir"\s+"[^"/]+""#, options: [.regularExpression, .caseInsensitive]),
+              let folder = manifest[range].split(separator: "\"").last,
+              folder != ".", folder != ".." else { return nil }
+        return String(folder)
     }
 }

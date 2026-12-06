@@ -177,7 +177,7 @@ struct AppDetailView: View {
                         DetailRow(label: "Steam App ID", value: steamAppID, monospaced: true)
                     }
                     if app.source == .steam {
-                        Text(app.steamAppID == nil
+                        Text(!app.isSteamShortcutApp
                             ? L.t("该应用位于 Steam 库中，由 Steam 管理。")
                             : L.t("这是 Steam 创建的启动快捷方式；游戏本体由 Steam 管理。"))
                             .font(.caption)
