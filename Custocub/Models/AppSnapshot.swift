@@ -16,6 +16,7 @@ struct AppSnapshot: Identifiable, Codable, Hashable, Sendable {
     var isImported: Bool? = nil
     var captureDeviceID: UUID? = nil
     var unreadableScanPaths: [String]? = nil
+    var scanRoots: [String]? = nil
 
     init(
         id: UUID = UUID(),
@@ -53,6 +54,7 @@ struct AppSnapshot: Identifiable, Codable, Hashable, Sendable {
         case isImported
         case captureDeviceID
         case unreadableScanPaths
+        case scanRoots
     }
 
     init(from decoder: Decoder) throws {
@@ -67,15 +69,21 @@ struct AppSnapshot: Identifiable, Codable, Hashable, Sendable {
         casks = try container.decodeIfPresent([BrewCaskRecord].self, forKey: .casks) ?? []
         brewVersion = try container.decodeIfPresent(String.self, forKey: .brewVersion)
         casksCaptured = try container.decodeIfPresent(Bool.self, forKey: .casksCaptured)
+        if !container.contains(.casks) { casksCaptured = false }
         isImported = try container.decodeIfPresent(Bool.self, forKey: .isImported)
         captureDeviceID = try container.decodeIfPresent(UUID.self, forKey: .captureDeviceID)
         unreadableScanPaths = try container.decodeIfPresent([String].self, forKey: .unreadableScanPaths)
+        scanRoots = try container.decodeIfPresent([String].self, forKey: .scanRoots)
     }
 
     var caskCount: Int { casks.count }
 
     var hasCaskInventory: Bool { casksCaptured ?? (!casks.isEmpty || brewVersion != nil) }
     var scanWasIncomplete: Bool { unreadableScanPaths?.isEmpty == false }
+
+    func covers(path: String) -> Bool {
+        scanRoots.map { AppScanner.covers(path: path, roots: $0) } ?? true
+    }
 
     /// 可导入回去重新安装的 cask token 列表。
     var caskTokens: [String] { casks.map(\.commandName) }

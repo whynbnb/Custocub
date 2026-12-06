@@ -319,6 +319,7 @@ final class CustocubStore: ObservableObject {
             apps: apps
         )
         snapshot.unreadableScanPaths = unreadableScanPaths
+        snapshot.scanRoots = AppScanner.roots
         return snapshot
     }
 
@@ -481,8 +482,8 @@ final class CustocubStore: ObservableObject {
     }
 
     private func missingAppStatus(_ app: AppRecord) -> GalleryItem.Status {
-        if !hasScanned || !unreadableScanPaths.isEmpty || app.isInstalled
-            || FileManager.default.fileExists(atPath: app.resolvedPath) {
+        if !hasScanned || !unreadableScanPaths.isEmpty || !AppScanner.covers(path: app.path)
+            || app.isInstalled || FileManager.default.fileExists(atPath: app.resolvedPath) {
             return .unverified
         }
         return .uninstalled
@@ -811,8 +812,9 @@ final class CustocubStore: ObservableObject {
 
     /// 最近快照之后新安装的应用：当前有、快照里没有。
     var newlyInstalledApps: [AppRecord] {
-        guard latestSnapshot?.scanWasIncomplete == false else { return [] }
-        return (latestAppMatches?.added ?? []).sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        guard let snapshot = latestSnapshot, !snapshot.scanWasIncomplete else { return [] }
+        return (latestAppMatches?.added ?? []).filter { snapshot.covers(path: $0.path) }
+            .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
     }
 
     /// 最近快照里记录过、版本或安装来源已经变化、且当前仍在的应用。
@@ -1013,7 +1015,7 @@ final class CustocubStore: ObservableObject {
     var uninstalledSinceLastSnapshot: [AppRecord] {
         guard unreadableScanPaths.isEmpty else { return [] }
         return (latestAppMatches?.removed ?? [])
-            .filter { !$0.isInstalled && !FileManager.default.fileExists(atPath: $0.resolvedPath) }
+            .filter { missingAppStatus($0) == .uninstalled }
             .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
     }
 
@@ -1446,6 +1448,7 @@ final class CustocubStore: ObservableObject {
         )
         snapshot.captureDeviceID = Self.captureDeviceID
         snapshot.unreadableScanPaths = unreadableScanPaths
+        snapshot.scanRoots = AppScanner.roots
         snapshot.casksCaptured = inventory?.caskListComplete ?? false
 
         do {

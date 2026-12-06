@@ -220,12 +220,16 @@ struct AppChange: Identifiable, Hashable, Sendable {
             return AppChange(id: id, kind: .updated, before: before, after: after)
         }
         if !newer.scanWasIncomplete {
-            changes.append(contentsOf: matches.removed.map {
+            changes.append(contentsOf: matches.removed.filter { app in
+                newer.covers(path: app.path)
+            }.map {
                 AppChange(id: "removed:\($0.path)", kind: .removed, before: $0, after: nil)
             })
         }
         if !older.scanWasIncomplete {
-            changes.append(contentsOf: matches.added.map {
+            changes.append(contentsOf: matches.added.filter { app in
+                older.covers(path: app.path)
+            }.map {
                 AppChange(id: "added:\($0.path)", kind: .added, before: nil, after: $0)
             })
         }

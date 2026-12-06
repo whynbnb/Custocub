@@ -53,6 +53,18 @@ struct RegressionChecks {
         await store.waitForSnapshots()
         precondition(store.latestSnapshot?.id == local.id)
         precondition(store.snapshots.count == 2)
+
+        var sibling = app
+        sibling.path = "/Applications/Example RC.app"
+        var moved = app
+        moved.path = "/Applications/Utilities/Example.app"
+        let beforeMove = AppSnapshot(name: "Before move", createdAt: Date(timeIntervalSince1970: 300), apps: [app, sibling])
+        let afterMove = AppSnapshot(name: "After move", createdAt: Date(timeIntervalSince1970: 400), apps: [moved, sibling])
+        _ = try repo.save(beforeMove)
+        let savedMove = try repo.save(afterMove)
+        let reopened = CustocubStore(repository: repo, sizeCache: SizeCache(fileURL: nil))
+        await reopened.waitForSnapshots()
+        precondition(reopened.appStory(for: savedMove.apps[0]).appearances == 4)
     }
 
     private static func checkAppMatching() {
@@ -70,6 +82,11 @@ struct RegressionChecks {
         let old = AppSnapshot(name: "Old", apps: [moved, rc])
         precondition(AppChange.compare(old, incomplete).isEmpty)
         precondition(AppChange.compare(incomplete, old).isEmpty)
+
+        var restricted = AppSnapshot(name: "Different scope", apps: [])
+        restricted.scanRoots = ["/Volumes/Apps"]
+        precondition(AppChange.compare(old, restricted).isEmpty)
+        precondition(AppChange.compare(restricted, old).isEmpty)
     }
 
     private static func checkCaskComparison() {

@@ -13,6 +13,11 @@ struct AppScanner: Sendable {
          FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path]
     }
 
+    static func covers(path: String, roots: [String] = roots) -> Bool {
+        let path = URL(fileURLWithPath: path).standardizedFileURL.path
+        return roots.contains { path.hasPrefix($0 + "/") }
+    }
+
     /// 快速扫描：只解析元数据，不计算体积和图标。返回速度通常在 1 秒以内。
     func scan() async -> Result {
         await Task.detached(priority: .userInitiated) {

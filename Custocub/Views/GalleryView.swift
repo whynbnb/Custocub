@@ -565,7 +565,12 @@ private struct GalleryCard: View {
                     .lineLimit(1)
             }
 
-            if let lastSeenAt = item.lastSeenAt, item.status == .uninstalled {
+            if item.status == .unverified {
+                Text(item.status.title)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            } else if let lastSeenAt = item.lastSeenAt, item.status == .uninstalled {
                 Text(L.t("最后出现于 %@", lastSeenAt.formatted(date: .abbreviated, time: .omitted)))
                     .font(.caption2)
                     .foregroundStyle(.tertiary)

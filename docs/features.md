@@ -66,7 +66,7 @@ The divider supports drag-to-resize with a preview line; the new width is applie
 | System | Path under `/System/`, `/System/Cryptexes/`, or `/Library/Apple/` |
 | App Store | `Contents/_MASReceipt/receipt`, with Spotlight `kMDItemAppStoreAdamID` as a fallback |
 | App Store · iOS | `Wrapper/*.app`, `WrappedBundle`, `iTunesMetadata.plist`, or `DTPlatformName` / `LSRequiresIPhoneOS` markers |
-| Homebrew | Symlinks into `/opt/homebrew/Caskroom` or `/usr/local/Caskroom`, plus a cask app-name index |
+| Homebrew | Links into the Caskroom or matching paths from local installation receipts. Name-only matches are shown as inferred and do not count as confirmed source changes. |
 | Steam | `Contents/MacOS/run.sh` containing `steam://run/<AppID>`, or a game under a Steam library's `steamapps/common` |
 | JetBrains Toolbox | Install locations listed in `~/Library/Application Support/JetBrains/Toolbox/state.json` |
 | Manual | Anything that does not match the rules above |
@@ -109,7 +109,7 @@ Each record also includes Bundle ID, version, build number, minimum macOS versio
 
 - Save the current inventory as an immutable snapshot with **⌘S**.
 - Rename snapshots and add notes without rewriting other snapshots.
-- Import and export individual snapshots as JSON.
+- Import and export individual snapshots as JSON. Imports skip duplicate snapshot IDs and remain available for manual comparison. The sidebar uses the latest local snapshot as its baseline.
 - Delete snapshots from the snapshot list.
 - Snapshots store apps, size, install/update time, Bundle ID, version, architecture, source, and a 192 px PNG icon.
 - App snapshots also include the current Homebrew cask list, when Homebrew is available. Older snapshots without that field still load.
@@ -123,7 +123,7 @@ Select two snapshots to compare:
 - Added, removed, and updated apps.
 - Field-level changes for each app.
 - A **Current State** target, so you can compare a snapshot with the live scan without saving first.
-- A **Homebrew Cask** tab when app snapshots contain cask data.
+- A **Homebrew Cask** tab when app snapshots contain cask data. An incomplete inventory cannot be compared as an empty list.
 - A visual comparison strip with old and new icons side by side.
 - Markdown export of the comparison report.
 

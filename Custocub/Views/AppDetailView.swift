@@ -267,8 +267,8 @@ struct AppDetailView: View {
                         if app.isOwn {
                             OwnAppBadge()
                         }
-                        if let item = context.galleryItem, item.status == .uninstalled {
-                            GalleryStatusBadge(status: .uninstalled)
+                        if let item = context.galleryItem, !item.isInstalled {
+                            GalleryStatusBadge(status: item.status)
                         }
                         Spacer(minLength: 0)
                     }

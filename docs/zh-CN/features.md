@@ -66,7 +66,7 @@
 | 系统应用 | 路径位于 `/System/`、`/System/Cryptexes/` 或 `/Library/Apple/` 下 |
 | App Store | `Contents/_MASReceipt/receipt`，并以 Spotlight 的 `kMDItemAppStoreAdamID` 作为后备 |
 | App Store · iOS | `Wrapper/*.app`、`WrappedBundle`、`iTunesMetadata.plist`，或 `DTPlatformName` / `LSRequiresIPhoneOS` 标记 |
-| Homebrew | 指向 `/opt/homebrew/Caskroom` 或 `/usr/local/Caskroom` 的符号链接，以及 Cask 名称索引 |
+| Homebrew | 指向 Caskroom 的链接或与本地安装收据相符的路径。仅名称相符时标记为推测，不计为确认的来源变化。 |
 | Steam | `Contents/MacOS/run.sh` 中包含 `steam://run/<AppID>`，或位于 Steam 库的 `steamapps/common` 下 |
 | JetBrains Toolbox | `~/Library/Application Support/JetBrains/Toolbox/state.json` 中记录的安装位置 |
 | 手动安装 | 不匹配以上规则的应用 |
@@ -109,7 +109,7 @@ Custocub 直接读取主可执行文件的 Mach-O 头，并显示：
 
 - 按 **⌘S** 把当前清单保存为不可变快照。
 - 可以重命名快照、添加备注，不会重写其他快照。
-- 可以导入、导出单个快照（JSON）。
+- 可以导入、导出单个快照（JSON）。导入时跳过相同 ID，导入记录可手动对比；侧边栏以最近的本机快照为基准。
 - 可以在快照列表中删除快照。
 - 快照保存应用、体积、安装/更新时间、Bundle ID、版本、架构、来源和 192px PNG 图标。
 - Homebrew 可用时，应用快照还会保存当时的 Cask 列表。旧快照没有该字段也能正常加载。
@@ -123,7 +123,7 @@ Custocub 直接读取主可执行文件的 Mach-O 头，并显示：
 - 新增、移除和更新的应用。
 - 每个应用的字段级变化。
 - 可以和 **当前状态** 对比，不必先保存一个快照。
-- 应用快照包含 Cask 数据时，会显示 **Homebrew Cask** 标签页。
+- 应用快照包含 Cask 数据时，会显示 **Homebrew Cask** 标签页。未完整采集的清单不会按空清单比较。
 - 视觉对比条会把图标变化的应用并排显示新旧图标。
 - 可以导出 Markdown 对比报告。
 
