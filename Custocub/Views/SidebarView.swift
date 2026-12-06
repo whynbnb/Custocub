@@ -94,6 +94,15 @@ struct SidebarView: View {
                 .help(Text(L.t("基于当前扫描和历史快照的只读统计")))
 
                 SidebarRow(
+                    title: "体积地图",
+                    symbol: "rectangle.3.group.fill",
+                    count: 0,
+                    tint: .blue,
+                    isSelected: store.sidebarSelection == .sizeMap
+                )
+                .tag(SidebarSelection.sizeMap)
+
+                SidebarRow(
                     title: "全部快照",
                     symbol: "camera.fill",
                     count: store.snapshots.count,

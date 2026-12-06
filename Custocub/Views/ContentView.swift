@@ -250,6 +250,8 @@ struct ContentView: View {
             UninstalledAppsView()
         case .insights:
             InsightsView()
+        case .sizeMap:
+            AppSizeMapView()
         case .brew:
             HomebrewView()
         case .brewSnapshots:

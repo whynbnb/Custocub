@@ -59,6 +59,10 @@ The detail pane keeps the most common actions visible — **Open**, **Reveal in 
 
 The divider supports drag-to-resize with a preview line; the new width is applied when the drag ends so the list does not reflow while dragging.
 
+### Size Map
+
+Open **Apps → Size Map** to see disk usage across the current app inventory. Rectangle area is proportional to measured size, and colors group apps by installation source. Hover for the app name and size, or click to select it and use the standard detail pane. Switch to **App List** to search the full inventory by name or path, including apps with zero or unknown size. The map fills in as measurements finish.
+
 ## Source detection
 
 | Source | Rule |

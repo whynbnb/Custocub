@@ -6,6 +6,7 @@ enum SidebarSelection: Hashable {
     case updated
     case uninstalled
     case insights
+    case sizeMap
     case own
     case gallery
     case favorites
@@ -218,7 +219,7 @@ final class CustocubStore: ObservableObject {
     /// 时间机器里的应用本来就不在当前扫描结果中，不能一律清空。
     private var selectionDependsOnLiveApps: Bool {
         switch activeSelection {
-        case .own, .source, .newlyInstalled, .updated:
+        case .own, .source, .newlyInstalled, .updated, .sizeMap:
             return true
         case .gallery, .favorites, .collection:
             // 展示框里可能选中已卸载的历史应用，刷新扫描结果时不能清掉。
@@ -379,7 +380,7 @@ final class CustocubStore: ObservableObject {
         guard let selectedAppID else { return nil }
 
         switch activeSelection {
-        case .own, .source:
+        case .own, .source, .sizeMap:
             guard let app = installedListApps.first(where: { $0.id == selectedAppID }) else { return nil }
             return SelectedAppContext(app: app, galleryItem: nil, snapshot: nil)
 

@@ -9,6 +9,7 @@ struct RegressionChecks {
         try await checkSnapshots(in: directory)
         try checkBrewSnapshotMetadata(in: directory)
         checkInventoryReportCoverage()
+        checkTreemapLayout()
         try checkDirectorySize(in: directory)
         checkAppMatching()
         checkCaskComparison()
@@ -19,6 +20,28 @@ struct RegressionChecks {
         try await checkSteamScan(in: directory)
         await checkBrewOutput()
         print("Custocub regression checks passed")
+    }
+
+    private static func checkTreemapLayout() {
+        let bounds = CGRect(x: 12, y: 24, width: 920, height: 460)
+        precondition(TreemapLayout.rectangles(for: [], in: bounds).isEmpty)
+        precondition(TreemapLayout.rectangles(for: [1], in: .zero).isEmpty)
+        precondition(TreemapLayout.rectangles(for: [1], in: bounds) == [bounds])
+
+        for weights: [Double] in [[55, 34, 21, 13, 8, 5, 3, 2, 1], [1_000_000_000, 1, 1], Array(repeating: 1, count: 370)] {
+            let rectangles = TreemapLayout.rectangles(for: weights, in: bounds)
+            precondition(rectangles.count == weights.count)
+            let total = weights.reduce(0, +)
+            for (index, rectangle) in rectangles.enumerated() {
+                let expectedArea = bounds.width * bounds.height * (weights[index] / total)
+                precondition(abs(rectangle.width * rectangle.height / expectedArea - 1) < 1e-6)
+                precondition(bounds.insetBy(dx: -1e-9, dy: -1e-9).contains(rectangle))
+                for other in rectangles.prefix(index) {
+                    let overlap = rectangle.intersection(other)
+                    precondition(overlap.isNull || overlap.width * overlap.height < 1e-8)
+                }
+            }
+        }
     }
 
     private static func checkDirectorySize(in directory: URL) throws {

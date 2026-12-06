@@ -12,6 +12,7 @@
 		020D9F0EF618B0DB8AC16A4F /* FileActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E776D8D8CDDD0D61BC927FC1 /* FileActions.swift */; };
 		0264632A7BD956E10F06318A /* GalleryItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD2333F60586494596629257 /* GalleryItem.swift */; };
 		03067CD0CA970901A58A1421 /* SizeCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E304477F8D3049D1B72C716 /* SizeCache.swift */; };
+		06CD7DD8D38C1B9B7AB24E97 /* TreemapLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37B15EC31EF0794D20D03554 /* TreemapLayout.swift */; };
 		0D7F6F5292D758C13DE25672 /* HomebrewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3644757FC6B3509B262907AC /* HomebrewView.swift */; };
 		0F86417C040121F1A6A982E6 /* BrewService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF96434F85ECAF7ED80D2B2 /* BrewService.swift */; };
 		1221CF60C450EC2DA2BAF2B1 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200ED805DD11C178CF51804A /* Localization.swift */; };
@@ -42,6 +43,7 @@
 		662C0BF0CF5FE1B8CC79842F /* BrewCleanupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EAE89A7D8689273BD5A94E0 /* BrewCleanupView.swift */; };
 		68B7E537A66F6FF3CA2A8FC5 /* BrewCatalogHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7636CE9B8ADF12F376650818 /* BrewCatalogHistory.swift */; };
 		6A26085E75627050B88D20E9 /* BrewServicesService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A104774C7EA14DC7B94A3CD /* BrewServicesService.swift */; };
+		6BBE9988DAFE470573EB14C2 /* AppSizeMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FE4FDEF02FCFB98947A0A43 /* AppSizeMapView.swift */; };
 		6E84E076179D6914B348819E /* WorkspaceLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B6743FC8C960368DC89A96B /* WorkspaceLayout.swift */; };
 		70E69DA51CDE753461D2E85C /* AppChange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E54E4AC77EF16FC5B78C837 /* AppChange.swift */; };
 		7F24243B44E35F0D0ED42FEE /* BrewTapService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C258E1F2056AC76CDF62F30 /* BrewTapService.swift */; };
@@ -95,6 +97,7 @@
 		06EF3B55FA1DFD5F2A66FF05 /* TableRowScroller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TableRowScroller.swift; sourceTree = "<group>"; };
 		09F29629C132BBF4E5C57E74 /* AppStory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStory.swift; sourceTree = "<group>"; };
 		0D524AEB924A34D1313EDD62 /* BrewUpgradeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrewUpgradeView.swift; sourceTree = "<group>"; };
+		0FE4FDEF02FCFB98947A0A43 /* AppSizeMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSizeMapView.swift; sourceTree = "<group>"; };
 		10218A4D8E942BF11055040B /* BrewConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrewConsoleView.swift; sourceTree = "<group>"; };
 		19126D44D4FF5CDC424E134B /* GalleryPresentationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryPresentationView.swift; sourceTree = "<group>"; };
 		1A104774C7EA14DC7B94A3CD /* BrewServicesService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrewServicesService.swift; sourceTree = "<group>"; };
@@ -111,6 +114,7 @@
 		30C7D9CF9EE5A8A26DFDA8B7 /* BrewSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrewSnapshot.swift; sourceTree = "<group>"; };
 		32FC1CD964603D78201C400F /* ComparisonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComparisonView.swift; sourceTree = "<group>"; };
 		3644757FC6B3509B262907AC /* HomebrewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomebrewView.swift; sourceTree = "<group>"; };
+		37B15EC31EF0794D20D03554 /* TreemapLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreemapLayout.swift; sourceTree = "<group>"; };
 		3C258E1F2056AC76CDF62F30 /* BrewTapService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrewTapService.swift; sourceTree = "<group>"; };
 		3E304477F8D3049D1B72C716 /* SizeCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SizeCache.swift; sourceTree = "<group>"; };
 		41545F06BD88AF828182BD88 /* BrewTapDiscoveryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrewTapDiscoveryService.swift; sourceTree = "<group>"; };
@@ -208,6 +212,7 @@
 				BED4ACC0C504A0B206AB7BFE /* BrewUpgradePolicy.swift */,
 				C02A3B679698FCFEC104893A /* BrewVersion.swift */,
 				BD2333F60586494596629257 /* GalleryItem.swift */,
+				37B15EC31EF0794D20D03554 /* TreemapLayout.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -227,6 +232,7 @@
 				B844A82A4A7559A059AEE0E3 /* AppDetailView.swift */,
 				A6D97BB0861124D1642EB69C /* AppListView.swift */,
 				8711FABA1E82EE1C308549D3 /* AppShareCard.swift */,
+				0FE4FDEF02FCFB98947A0A43 /* AppSizeMapView.swift */,
 				303726FA2C5FB18B39976E68 /* AppStoryView.swift */,
 				7E892912C11442B60B80700A /* BrewCatalogDetailView.swift */,
 				7EAE89A7D8689273BD5A94E0 /* BrewCleanupView.swift */,
@@ -400,6 +406,7 @@
 				43598E67937BC21B5E8BA946 /* AppRecord.swift in Sources */,
 				F03530AC880B6F95CD2C45D0 /* AppScanner.swift in Sources */,
 				45AE4129096C55D3E25AC629 /* AppShareCard.swift in Sources */,
+				6BBE9988DAFE470573EB14C2 /* AppSizeMapView.swift in Sources */,
 				9483234C449CDAAB343C5D5B /* AppSnapshot.swift in Sources */,
 				437FCBFA0EF068A8963F7369 /* AppSource.swift in Sources */,
 				F204502746C4234055B05DA7 /* AppStory.swift in Sources */,
@@ -467,6 +474,7 @@
 				EE7436E08B65444A9430C1BA /* SwiftLensIntegration.swift in Sources */,
 				38F1B17B593D0BA49F40A6FB /* TableRowScroller.swift in Sources */,
 				95C5491CE5381349336E06D1 /* TerminationCoordinator.swift in Sources */,
+				06CD7DD8D38C1B9B7AB24E97 /* TreemapLayout.swift in Sources */,
 				6E84E076179D6914B348819E /* WorkspaceLayout.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
