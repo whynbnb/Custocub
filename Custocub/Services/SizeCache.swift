@@ -44,7 +44,7 @@ struct SizeCache: Sendable {
     }
 
     func size(for app: AppRecord, now: Date = Date()) -> Int64? {
-        guard let entry = entries[app.resolvedPath] else { return nil }
+        guard !app.isSteamShortcutApp, let entry = entries[app.resolvedPath] else { return nil }
         guard FileManager.default.fileExists(atPath: app.resolvedPath) else { return nil }
         guard now.timeIntervalSince1970 - entry.cachedAt <= Self.ttl else { return nil }
 

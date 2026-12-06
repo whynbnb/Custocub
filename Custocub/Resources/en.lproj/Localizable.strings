@@ -972,11 +972,11 @@
 "应用列表" = "App List";
 "显示方式" = "View Mode";
 "搜索应用" = "Search Apps";
-"矩形面积按应用的实际占用分配，颜色表示安装来源。体积为零或未知的应用可在列表中查看。" = "Rectangle area represents disk usage, and color indicates installation source. Apps with zero or unknown size are available in the list.";
+"矩形面积按应用的实际占用分配，颜色表示安装来源。体积为零、未知或不适用的应用可在列表中查看。" = "Rectangle area represents disk usage, and color indicates installation source. The list also shows apps with zero, unknown, or inapplicable sizes.";
 "已测量 %d / %d 个应用" = "Measured %d of %d apps";
 "正在测量应用体积…" = "Measuring app sizes…";
 "没有可绘制的应用体积" = "No app sizes to plot";
-"应用体积为零或尚未测量。可以在列表中查看所有应用。" = "App sizes are zero or have not been measured. See all apps in the list.";
+"体积为零、未知或不适用的应用可在列表中查看。" = "See the list for apps with zero, unknown, or inapplicable sizes.";
 "查看应用列表" = "View App List";
 "将指针移到矩形上查看体积，点击即可选中应用。" = "Hover over a rectangle for its size. Click to select the app.";
 "切换到应用列表可查看和选择所有应用。" = "Switch to App List to view and select any app.";

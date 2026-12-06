@@ -493,6 +493,27 @@ struct RegressionChecks {
         let matches = AppChange.match(withShortcut.apps, withoutShortcut.steamLibraryApps)
         precondition(matches.added.isEmpty && matches.removed.isEmpty && matches.previousByPath.count == 1)
 
+        var shortcut = withShortcut.apps[0]
+        precondition(shortcut.sizeInBytes == nil && !shortcut.needsSizeMeasurement)
+        shortcut.isSteamShortcut = nil // Older snapshots inferred this from the Steam App ID.
+        shortcut.sizeInBytes = 102_400
+        precondition(shortcut.displaySize == "—" && shortcut.inventorySizeInBytes == nil && shortcut.sizeSortValue == -1)
+        var cache = SizeCache(fileURL: nil)
+        cache.update(app: shortcut, size: 102_400)
+        precondition(cache.size(for: shortcut) == nil)
+
+        var gameApp = withoutShortcut.steamLibraryApps[0]
+        precondition(gameApp.needsSizeMeasurement)
+        gameApp.sizeInBytes = 5_000_000
+        let legacy = AppSnapshot(name: "Legacy Steam sizes", apps: [shortcut, gameApp])
+        precondition(legacy.totalSize == 5_000_000 && legacy.totalSizeText == gameApp.displaySize)
+        let report = InventoryReportSource.snapshot(legacy)
+        precondition(!InventoryReport.csv(report).contains(",102400,"))
+        precondition(InventoryReport.csv(report).contains(",5000000,"))
+        precondition(!InventoryReport.html(report).contains(L.t("%d 个应用的体积未知，未计入总占用。", 1)))
+        shortcut.sizeInBytes = nil
+        precondition(AppChange.compare(legacy, AppSnapshot(name: "Current Steam sizes", apps: [shortcut, gameApp])).changes.isEmpty)
+
         let linkedApps = directory.appendingPathComponent("Linked Apps")
         try FileManager.default.createDirectory(at: linkedApps, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: linkedApps.appendingPathComponent("Game.app"), withDestinationURL: game)

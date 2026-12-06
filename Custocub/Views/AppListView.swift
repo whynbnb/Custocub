@@ -784,7 +784,7 @@ private struct AppTable: View {
             TableColumn("大小", value: \.sizeSortValue) { app in
                 Text(app.displaySize)
                     .monospacedDigit()
-                    .foregroundStyle(app.sizeInBytes == nil ? .secondary : .primary)
+                    .foregroundStyle(app.inventorySizeInBytes == nil ? .secondary : .primary)
                     .lineLimit(1)
             }
             .width(min: 70, ideal: 90, max: 130)

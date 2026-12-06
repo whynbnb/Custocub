@@ -138,7 +138,7 @@ enum InventoryReport {
             system: system,
             thirdParty: apps.count - system,
             totalSizeText: AppRecord.totalSizeText(for: apps),
-            missingSizes: apps.count { $0.sizeInBytes == nil },
+            missingSizes: apps.count(where: \.needsSizeMeasurement),
             sources: sources
         )
     }
@@ -179,7 +179,7 @@ enum InventoryReport {
         let rows = apps.map { app in
             let bundleID = app.bundleIdentifier.flatMap { $0.isEmpty ? nil : $0 }
             let subtitle = bundleID.map { "<div class=\"bundle\">\(escape($0))</div>" } ?? ""
-            let size = app.sizeInBytes?.formatted(.byteCount(style: .file)) ?? "—"
+            let size = app.inventorySizeInBytes?.formatted(.byteCount(style: .file)) ?? "—"
             let updated = app.updatedAt?.formatted(date: .numeric, time: .omitted) ?? "—"
 
             return """
@@ -338,7 +338,7 @@ enum InventoryReport {
                 app.platform.shortTitle,
                 app.architectureText,
                 app.typeTitle,
-                app.sizeInBytes.map(String.init) ?? "",
+                app.inventorySizeInBytes.map(String.init) ?? "",
                 app.updatedAt.map { isoDate($0) } ?? "",
                 app.path,
                 coverage
@@ -686,7 +686,7 @@ enum InventoryReport {
             }
 
             let textTop = rowTop + (rowHeight - rowLineHeight) / 2
-            let sizeText = app.sizeInBytes?.formatted(.byteCount(style: .file)) ?? "—"
+            let sizeText = app.inventorySizeInBytes?.formatted(.byteCount(style: .file)) ?? "—"
             let updatedText = app.updatedAt?.formatted(date: .numeric, time: .omitted) ?? "—"
             let values = [
                 app.displayName,

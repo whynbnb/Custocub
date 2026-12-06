@@ -105,7 +105,7 @@ struct AppSnapshot: Identifiable, Codable, Hashable, Sendable {
     var appCount: Int { apps.count }
 
     var totalSize: Int64 {
-        apps.compactMap(\.sizeInBytes).reduce(0, +)
+        apps.compactMap(\.inventorySizeInBytes).reduce(0, +)
     }
 
     var totalSizeText: String {

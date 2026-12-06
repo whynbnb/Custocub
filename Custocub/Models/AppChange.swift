@@ -85,7 +85,7 @@ struct AppChange: Identifiable, Hashable, Sendable {
         append(.ownApp, before.isOwn ? L.t("是") : L.t("否"), after.isOwn ? L.t("是") : L.t("否"))
         append(.systemType, before.typeTitle, after.typeTitle)
         append(.architecture, before.architectureText, after.architectureText)
-        if let oldSize = before.sizeInBytes, let newSize = after.sizeInBytes, oldSize != newSize {
+        if let oldSize = before.inventorySizeInBytes, let newSize = after.inventorySizeInBytes, oldSize != newSize {
             changes.append(FieldChange(
                 field: .size,
                 oldValue: oldSize.formatted(.byteCount(style: .file)),
@@ -161,7 +161,7 @@ struct AppChange: Identifiable, Hashable, Sendable {
         }
         old.isSourceInferred = new.hasInferredSource
 
-        if old.sizeInBytes == nil || new.sizeInBytes == nil {
+        if before.inventorySizeInBytes == nil || after.inventorySizeInBytes == nil {
             old.sizeInBytes = nil
             new.sizeInBytes = nil
         }

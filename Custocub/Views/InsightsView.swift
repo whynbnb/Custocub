@@ -325,7 +325,7 @@ struct InsightsView: View {
                     id: snapshot.id.uuidString,
                     date: snapshot.createdAt,
                     count: snapshot.apps.count,
-                    bytes: snapshot.scanWasIncomplete || snapshot.apps.contains { $0.sizeInBytes == nil } ? nil : snapshot.totalSize
+                    bytes: snapshot.scanWasIncomplete || snapshot.apps.contains(where: \.needsSizeMeasurement) ? nil : snapshot.totalSize
                 )
             }
 
@@ -334,7 +334,7 @@ struct InsightsView: View {
                 id: "today",
                 date: store.lastScanAt ?? Date(),
                 count: store.apps.count,
-                bytes: store.unreadableScanPaths.isEmpty && store.apps.allSatisfy { $0.sizeInBytes != nil } ? store.totalSize : nil
+                bytes: store.unreadableScanPaths.isEmpty && !store.apps.contains(where: \.needsSizeMeasurement) ? store.totalSize : nil
             ))
         }
         return points
@@ -360,7 +360,7 @@ struct InsightsView: View {
 
     private var largestApps: [SizeItem] {
         store.apps.compactMap { app in
-            guard let size = app.sizeInBytes else { return nil }
+            guard let size = app.inventorySizeInBytes else { return nil }
             return SizeItem(id: app.id, name: store.displayName(for: app), bytes: size)
         }
         .sorted { $0.bytes > $1.bytes }

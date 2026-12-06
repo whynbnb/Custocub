@@ -158,15 +158,20 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
         return architectures.joined(separator: " + ")
     }
 
+    /// Historical snapshots may contain the size of the launcher itself.
+    var inventorySizeInBytes: Int64? { isSteamShortcutApp ? nil : sizeInBytes }
+
+    var needsSizeMeasurement: Bool { !isSteamShortcutApp && sizeInBytes == nil }
+
     var displaySize: String {
-        guard let sizeInBytes else { return L.t("未知") }
-        return sizeInBytes.formatted(.byteCount(style: .file))
+        if isSteamShortcutApp { return "—" }
+        return sizeInBytes?.formatted(.byteCount(style: .file)) ?? L.t("未知")
     }
 
     static func totalSizeText(for apps: [AppRecord]) -> String {
-        let sizes = apps.compactMap(\.sizeInBytes)
+        let sizes = apps.compactMap(\.inventorySizeInBytes)
         let total = sizes.reduce(0, +).formatted(.byteCount(style: .file))
-        if sizes.count == apps.count { return total }
+        if !apps.contains(where: \.needsSizeMeasurement) { return total }
         guard !sizes.isEmpty else { return L.t("未知") }
         return L.t("%@（仅已测量）", total)
     }
@@ -208,7 +213,7 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
         name(for: .preferred, language: AppLanguage.current.effectiveLanguageCode)
     }
     var versionSortValue: String { displayVersion }
-    var sizeSortValue: Int64 { sizeInBytes ?? -1 }
+    var sizeSortValue: Int64 { inventorySizeInBytes ?? -1 }
     var updatedSortValue: Date { updatedAt ?? .distantPast }
     var sourceSortValue: String { source.title }
     var platformSortValue: String { platform.shortTitle }

@@ -185,7 +185,7 @@ final class CustocubStore: ObservableObject {
     private let liveSnapshotID = UUID()
     private var cachedSidebar: SidebarCache?
 
-    private static let sidebarCacheKey = "sidebarCache.v5"
+    private static let sidebarCacheKey = "sidebarCache.v6"
 
     init(
         repository: SnapshotRepository = SnapshotRepository(),
@@ -292,7 +292,7 @@ final class CustocubStore: ObservableObject {
 
     var ownTotalSizeText: String {
         let ownApps = apps.filter(\.isOwn)
-        if isEnriching && ownApps.contains(where: { $0.sizeInBytes == nil }) {
+        if isEnriching && ownApps.contains(where: \.needsSizeMeasurement) {
             return L.t("计算中…")
         }
         return AppRecord.totalSizeText(for: ownApps)
@@ -323,7 +323,7 @@ final class CustocubStore: ObservableObject {
         if usesCachedSidebar, let cachedSidebar, let cached = cachedSidebar.totalSizeBytes {
             return cached
         }
-        return apps.compactMap(\.sizeInBytes).reduce(0, +)
+        return apps.compactMap(\.inventorySizeInBytes).reduce(0, +)
     }
 
     var totalSizeText: String {
@@ -333,7 +333,7 @@ final class CustocubStore: ObservableObject {
             }
             return L.t("未知")
         }
-        if isEnriching && apps.contains(where: { $0.sizeInBytes == nil }) {
+        if isEnriching && apps.contains(where: \.needsSizeMeasurement) {
             return L.t("计算中…")
         }
         return AppRecord.totalSizeText(for: apps)
@@ -1015,7 +1015,7 @@ final class CustocubStore: ObservableObject {
                         build: item.build,
                         source: item.source,
                         sourceDisplayTitle: item.sourceDisplayTitle,
-                        sizeInBytes: item.sizeInBytes
+                        sizeInBytes: item.inventorySizeInBytes
                     )
                 )
                 lastVersion = version
@@ -1185,7 +1185,7 @@ final class CustocubStore: ObservableObject {
         guard let lastScanAt else { return }
 
         let gallery = galleryItems
-        let sizesComplete = !apps.contains(where: { $0.sizeInBytes == nil })
+        let sizesComplete = !apps.contains(where: \.needsSizeMeasurement)
         let cache = SidebarCache(
             installedCount: apps.count,
             ownAppCount: apps.count { $0.isOwn },
@@ -1357,7 +1357,7 @@ final class CustocubStore: ObservableObject {
         }
 
         let records = apps + steamLibraryApps
-        let pending = records.indices.filter { records[$0].sizeInBytes == nil }
+        let pending = records.indices.filter { records[$0].needsSizeMeasurement }
         guard !pending.isEmpty else {
             isEnriching = false
             persistSizeCache()
@@ -1448,7 +1448,7 @@ final class CustocubStore: ObservableObject {
     }
 
     private func persistSizeCache() {
-        sizeCache.prune(validPaths: Set((apps + steamLibraryApps).map(\.resolvedPath)))
+        sizeCache.prune(validPaths: Set((apps + steamLibraryApps).lazy.filter { !$0.isSteamShortcutApp }.map(\.resolvedPath)))
         sizeCache.save()
     }
 
@@ -1519,7 +1519,7 @@ final class CustocubStore: ObservableObject {
         }
 
         var result = apps
-        let indices = result.indices.filter { result[$0].sizeInBytes == nil }
+        let indices = result.indices.filter { result[$0].needsSizeMeasurement }
 
         if !indices.isEmpty {
             let paths = indices.map { result[$0].resolvedPath }

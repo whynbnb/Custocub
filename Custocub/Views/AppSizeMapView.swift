@@ -7,8 +7,8 @@ struct AppSizeMapView: View {
 
     private var orderedApps: [AppRecord] {
         store.apps.sorted { first, second in
-            let firstSize = first.sizeInBytes ?? -1
-            let secondSize = second.sizeInBytes ?? -1
+            let firstSize = first.sizeSortValue
+            let secondSize = second.sizeSortValue
             return firstSize == secondSize ? first.path < second.path : firstSize > secondSize
         }
     }
@@ -32,7 +32,7 @@ struct AppSizeMapView: View {
             } else if showsList {
                 appList(apps)
             } else {
-                let measurableApps = apps.prefix { ($0.sizeInBytes ?? 0) > 0 }
+                let measurableApps = apps.prefix { $0.sizeSortValue > 0 }
                 if measurableApps.isEmpty {
                     if store.isEnriching {
                         ProgressView("正在测量应用体积…")
@@ -41,7 +41,7 @@ struct AppSizeMapView: View {
                         ContentUnavailableView {
                             Label("没有可绘制的应用体积", systemImage: "rectangle.3.group.fill")
                         } description: {
-                            Text("应用体积为零或尚未测量。可以在列表中查看所有应用。")
+                            Text("体积为零、未知或不适用的应用可在列表中查看。")
                         } actions: {
                             Button("查看应用列表") { showsList = true }
                         }
@@ -57,7 +57,8 @@ struct AppSizeMapView: View {
     }
 
     private func header(apps: [AppRecord]) -> some View {
-        let measuredCount = apps.count { $0.sizeInBytes != nil }
+        let measuredCount = apps.count { $0.inventorySizeInBytes != nil }
+        let measurableCount = measuredCount + apps.count(where: \.needsSizeMeasurement)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
                 Text("应用体积地图")
@@ -72,13 +73,13 @@ struct AppSizeMapView: View {
                 .fixedSize()
                 .disabled(apps.isEmpty)
             }
-            Text("矩形面积按应用的实际占用分配，颜色表示安装来源。体积为零或未知的应用可在列表中查看。")
+            Text("矩形面积按应用的实际占用分配，颜色表示安装来源。体积为零、未知或不适用的应用可在列表中查看。")
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
             if store.hasScanned {
                 HStack(spacing: 8) {
-                    Text(L.t("已测量 %d / %d 个应用", measuredCount, apps.count))
+                    Text(L.t("已测量 %d / %d 个应用", measuredCount, measurableCount))
                     Text("·").accessibilityHidden(true)
                     Text(L.t("总占用：%@", AppRecord.totalSizeText(for: apps)))
                 }
@@ -117,7 +118,7 @@ struct AppSizeMapView: View {
                 TableColumn("大小") { app in
                     Text(app.displaySize)
                         .monospacedDigit()
-                        .foregroundStyle(app.sizeInBytes == nil ? .secondary : .primary)
+                        .foregroundStyle(app.inventorySizeInBytes == nil ? .secondary : .primary)
                 }
                 .width(min: 80, ideal: 110, max: 140)
             }
@@ -146,7 +147,7 @@ private struct AppSizeTreemap: View {
         init(source: AppSource, apps: [AppRecord]) {
             id = source
             self.apps = apps
-            weights = apps.compactMap { $0.sizeInBytes.map(Double.init) }
+            weights = apps.compactMap { $0.inventorySizeInBytes.map(Double.init) }
             total = weights.reduce(0, +)
         }
     }
