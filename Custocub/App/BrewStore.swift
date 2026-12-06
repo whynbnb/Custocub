@@ -1464,13 +1464,13 @@ final class BrewStore: ObservableObject {
         }
     }
 
-    /// 保存 Homebrew 快照。若当前清单尚未加载会先读取。
+    /// 保存 Homebrew 快照前读取清单；刷新失败时不把旧缓存写成新快照。
     func saveSnapshot() async {
         guard isAvailable else {
             errorMessage = L.t("Homebrew 功能当前不可用，无法保存快照。")
             return
         }
-        guard !isSavingSnapshot else { return }
+        guard !isSavingSnapshot, !isRunningCommand else { return }
         isSavingSnapshot = true
         TerminationCoordinator.shared.beginSave()
         defer {
@@ -1478,10 +1478,9 @@ final class BrewStore: ObservableObject {
             isSavingSnapshot = false
         }
         await snapshotLoadTask?.value
-        if inventory == nil {
-            await load(force: true)
-        }
-        guard let inventory else {
+        let requestedAt = Date()
+        await load(force: true)
+        guard let inventory, let lastLoadedAt, lastLoadedAt >= requestedAt else {
             errorMessage = L.t("当前没有可保存的 Homebrew 包列表。")
             return
         }
@@ -1490,17 +1489,19 @@ final class BrewStore: ObservableObject {
         formatter.locale = Locale.current
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
 
-        let snapshot = BrewSnapshot(
+        var snapshot = BrewSnapshot(
             name: formatter.string(from: Date()),
             brewVersion: inventory.brewVersion,
             prefix: inventory.prefix,
             formulae: inventory.formulae,
             casks: inventory.casks
         )
+        snapshot.caskListComplete = inventory.caskListComplete
 
         do {
+            let captured = snapshot
             try await Task.detached(priority: .userInitiated) { [snapshotRepository] in
-                try snapshotRepository.save(snapshot)
+                try snapshotRepository.save(captured)
             }.value
             snapshots.insert(snapshot, at: 0)
         } catch {

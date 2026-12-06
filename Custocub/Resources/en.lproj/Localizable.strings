@@ -110,6 +110,8 @@
 "无法读取 %d 个快照文件" = "Could not read %d snapshot files";
 "无法比较 Homebrew Cask" = "Cannot Compare Homebrew Casks";
 "至少一侧没有采集到完整的 Cask 清单。" = "A complete Cask inventory is unavailable on at least one side.";
+"已比较的包没有变化" = "No Changes in Compared Packages";
+"没有发现新增、移除或版本变化。" = "No additions, removals, or version changes were found.";
 "保存本机快照后即可查看应用变化。导入的快照可在快照比较中手动选择。" = "Save a local snapshot to see app changes. You can select imported snapshots manually in Compare Snapshots.";
 "已导出快照 · %@" = "Snapshot exported · %@";
 "已找到 %d 个应用" = "Found %d apps";

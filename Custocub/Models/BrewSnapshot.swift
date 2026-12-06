@@ -13,6 +13,7 @@ struct BrewSnapshot: Identifiable, Codable, Hashable, Sendable {
     var prefix: String?
     var formulae: [BrewPackage]
     var casks: [BrewPackage]
+    var caskListComplete: Bool? = nil
 
     private enum CodingKeys: String, CodingKey {
         case id
@@ -25,6 +26,7 @@ struct BrewSnapshot: Identifiable, Codable, Hashable, Sendable {
         case prefix
         case formulae
         case casks
+        case caskListComplete
     }
 
     /// 旧快照可能没有备注、主机名或系统版本字段，缺失时使用默认值。
@@ -44,6 +46,8 @@ struct BrewSnapshot: Identifiable, Codable, Hashable, Sendable {
         prefix = try container.decodeIfPresent(String.self, forKey: .prefix)
         formulae = try container.decodeIfPresent([BrewPackage].self, forKey: .formulae) ?? []
         casks = try container.decodeIfPresent([BrewPackage].self, forKey: .casks) ?? []
+        caskListComplete = try container.decodeIfPresent(Bool.self, forKey: .caskListComplete)
+        if !container.contains(.casks) { caskListComplete = false }
     }
 
     init(
@@ -71,6 +75,7 @@ struct BrewSnapshot: Identifiable, Codable, Hashable, Sendable {
     }
 
     var packages: [BrewPackage] { formulae + casks }
+    var hasCompleteCaskList: Bool { caskListComplete ?? true }
 
     var packageCount: Int { formulae.count + casks.count }
     var formulaCount: Int { formulae.count }

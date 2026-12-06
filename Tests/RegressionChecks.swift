@@ -101,6 +101,11 @@ struct RegressionChecks {
         precondition(BrewService.decodeInventory(Data("{}".utf8)) == nil)
         precondition(BrewTapService.decodeTapInfo(Data("[]".utf8))?.isEmpty == true)
         precondition(BrewTapService.decodeTapInfo(Data("{}".utf8)) == nil)
+
+        let older = BrewSnapshot(name: "Older", formulae: [], casks: [BrewPackage(kind: .cask, name: "example")])
+        var partial = BrewSnapshot(name: "Partial", formulae: [BrewPackage(kind: .formula, name: "tool")], casks: [])
+        partial.caskListComplete = false
+        precondition(BrewComparisonReport.changes(older: older, newer: partial).map(\.kind) == [.added])
     }
 
     private static func checkSourceInference() {

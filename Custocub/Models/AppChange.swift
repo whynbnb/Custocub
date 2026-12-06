@@ -381,8 +381,11 @@ enum ComparisonReport {
 /// Homebrew 快照之间的对比。
 enum BrewComparisonReport {
     static func changes(older: BrewSnapshot, newer: BrewSnapshot) -> [BrewCaskChange] {
-        let oldPackages = Dictionary(older.packages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let newPackages = Dictionary(newer.packages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let compareCasks = older.hasCompleteCaskList && newer.hasCompleteCaskList
+        let oldList = compareCasks ? older.packages : older.formulae
+        let newList = compareCasks ? newer.packages : newer.formulae
+        let oldPackages = Dictionary(oldList.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let newPackages = Dictionary(newList.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         var changes: [BrewCaskChange] = []
         for key in Set(oldPackages.keys).intersection(newPackages.keys) {

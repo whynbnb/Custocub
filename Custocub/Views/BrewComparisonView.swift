@@ -64,6 +64,13 @@ struct BrewComparisonView: View {
 
             Divider()
 
+            if older?.hasCompleteCaskList == false || newer?.hasCompleteCaskList == false {
+                Label("至少一侧没有采集到完整的 Cask 清单。", systemImage: "exclamationmark.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(8)
+            }
+
             if older == nil || newer == nil {
                 ContentUnavailableView(
                     L.t("请选择两个 Homebrew 快照"),
@@ -72,9 +79,9 @@ struct BrewComparisonView: View {
                 )
             } else if changes.isEmpty {
                 ContentUnavailableView(
-                    L.t("两个快照完全一致"),
+                    L.t("已比较的包没有变化"),
                     systemImage: "checkmark.circle",
-                    description: Text(L.t("Formula 与 Cask 的版本都没有变化。"))
+                    description: Text(L.t("没有发现新增、移除或版本变化。"))
                 )
             } else {
                 List(changes) { change in
