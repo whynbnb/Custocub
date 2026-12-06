@@ -43,7 +43,7 @@ struct HomebrewIndex: Sendable {
             // 普通 cask 会把 .app 放在 Caskroom 里（可能是符号链接）。
             if let enumerator = fileManager.enumerator(
                 at: rootURL,
-                includingPropertiesForKeys: [.isDirectoryKey],
+                includingPropertiesForKeys: [],
                 options: [.skipsHiddenFiles]
             ) {
                 for case let url as URL in enumerator where url.pathExtension.lowercased() == "app" {
@@ -57,13 +57,14 @@ struct HomebrewIndex: Sendable {
                 let receiptURL = cask
                     .appendingPathComponent(".metadata", isDirectory: true)
                     .appendingPathComponent("INSTALL_RECEIPT.json")
-                guard fileManager.fileExists(atPath: receiptURL.path) else { continue }
                 guard let data = try? Data(contentsOf: receiptURL),
                       let receipt = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
 
-                let configURL = receiptURL.deletingLastPathComponent().appendingPathComponent("config.json")
-                let configData = try? Data(contentsOf: configURL)
-                installedAppPaths.formUnion(appArtifactPaths(in: receipt, configData: configData))
+                let appPaths = appArtifactPaths(in: receipt) {
+                    let configURL = receiptURL.deletingLastPathComponent().appendingPathComponent("config.json")
+                    return try? Data(contentsOf: configURL)
+                }
+                installedAppPaths.formUnion(appPaths)
 
                 if receiptIndex == nil {
                     receiptIndex = ReceiptIndex()
@@ -108,10 +109,9 @@ struct HomebrewIndex: Sendable {
         caskroomRoots.contains { path.hasPrefix($0 + "/") }
     }
 
-    static func appArtifactPaths(in receipt: [String: Any], configData: Data?) -> Set<String> {
+    static func appArtifactPaths(in receipt: [String: Any], loadConfig: () -> Data?) -> Set<String> {
         guard let artifacts = receipt["uninstall_artifacts"] as? [[String: Any]] else { return [] }
-        let config = configData.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-        let layers = ["explicit", "env", "default"].compactMap { config[$0] as? [String: Any] }
+        var configLayers: [[String: Any]]?
         return Set(artifacts.compactMap { artifact in
             let key = artifact["app"] == nil ? "app_image" : "app"
             let directoryKey = key == "app" ? "appdir" : "appimagedir"
@@ -124,27 +124,42 @@ struct HomebrewIndex: Sendable {
             if expanded.hasPrefix("/") {
                 return URL(fileURLWithPath: expanded).standardizedFileURL.path.lowercased()
             }
-            guard let directory = layers.compactMap({ $0[directoryKey] as? String }).first else { return nil }
+            if configLayers == nil {
+                let config = loadConfig().flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+                configLayers = ["explicit", "env", "default"].compactMap { config[$0] as? [String: Any] }
+            }
+            guard let directory = configLayers?.lazy.compactMap({ $0[directoryKey] as? String }).first else { return nil }
             let url = URL(fileURLWithPath: (directory as NSString).expandingTildeInPath, isDirectory: true)
             return url.appendingPathComponent(expanded).standardizedFileURL.path.lowercased()
         })
     }
 
     static func packageAppPaths(files: String, volume: String, installLocation: String) -> Set<String> {
+        packageAppPaths(entries: packageAppEntries(in: files), volume: volume, installLocation: installLocation)
+    }
+
+    private static func packageAppEntries(in files: String) -> [Substring] {
+        files.split(whereSeparator: \.isNewline).filter { line in
+            guard line.suffix(4).lowercased() == ".app" || line.last == "/" else { return false }
+            let components = line.split(separator: "/")
+            guard let name = components.last, name.suffix(4).lowercased() == ".app", !name.hasPrefix("._") else { return false }
+            return !components.dropLast().contains { $0.suffix(4).lowercased() == ".app" }
+        }
+    }
+
+    private static func packageAppPaths(entries: [Substring], volume: String, installLocation: String) -> Set<String> {
         let base = URL(fileURLWithPath: volume, isDirectory: true)
             .appendingPathComponent(installLocation, isDirectory: true)
-        return Set(files.split(whereSeparator: \.isNewline).compactMap { line in
-            let components = line.split(separator: "/")
-            guard let name = components.last, name.lowercased().hasSuffix(".app"), !name.hasPrefix("._"),
-                  !components.dropLast().contains(where: { $0.lowercased().hasSuffix(".app") }) else { return nil }
-            return base.appendingPathComponent(String(line)).standardizedFileURL.path.lowercased()
-        })
+        return Set(entries.map { base.appendingPathComponent(String($0)).standardizedFileURL.path.lowercased() })
     }
 
     /// 解析 Homebrew 安装收据里的 pkgutil 收据 ID，再查询这些 pkg 安装了哪些 .app。
     private final class ReceiptIndex {
         private var filePathsByReceipt: [String: Set<String>] = [:]
-        private var installedReceipts: [String]?
+        private lazy var installedReceipts: Set<String> = {
+            guard let output = Self.runPkgutil(arguments: ["--pkgs"]) else { return [] }
+            return Set(output.split(whereSeparator: \.isNewline).map(String.init))
+        }()
 
         private static let pkgutilPath = "/usr/sbin/pkgutil"
 
@@ -184,27 +199,21 @@ struct HomebrewIndex: Sendable {
 
         /// Homebrew 收据里的 ID 可能带通配符，例如 `com.microsoft.dotnet.*`。
         private func matchingReceipts(for pattern: String) -> [String] {
-            if let installedReceipts, !pattern.contains("*"), !pattern.contains("?") {
+            if !pattern.contains("*"), !pattern.contains("?") {
                 return installedReceipts.contains(pattern) ? [pattern] : []
             }
-
-            if installedReceipts == nil {
-                installedReceipts = Self.runPkgutil(arguments: ["--pkgs"])
-                    .flatMap { $0.split(separator: "\n").map(String.init) }
-                    ?? []
+            guard let regex = try? NSRegularExpression(pattern: Self.globRegex(for: pattern)) else { return [] }
+            return installedReceipts.filter { receipt in
+                regex.firstMatch(in: receipt, range: NSRange(receipt.startIndex..., in: receipt)) != nil
             }
-
-            if !pattern.contains("*"), !pattern.contains("?") {
-                return (installedReceipts ?? []).contains(pattern) ? [pattern] : []
-            }
-
-            let regex = Self.globRegex(for: pattern)
-            return (installedReceipts ?? []).filter { $0.range(of: regex, options: .regularExpression) != nil }
         }
 
         private func filesInstalledBy(receipt: String) -> Set<String> {
             if let cached = filePathsByReceipt[receipt] { return cached }
-            guard let output = Self.runPkgutil(arguments: ["--files", receipt]),
+            let entries = Self.runPkgutil(arguments: ["--files", receipt]).map(HomebrewIndex.packageAppEntries) ?? []
+            // CLI tools, drivers and supporting packages often contain no top-level app.
+            // Only ask for the volume and install location if there's an app path to reconstruct.
+            guard !entries.isEmpty,
                   let metadata = Self.runPkgutil(arguments: ["--pkg-info-plist", receipt]),
                   let info = try? PropertyListSerialization.propertyList(from: Data(metadata.utf8), format: nil) as? [String: Any] else {
                 filePathsByReceipt[receipt] = []
@@ -212,7 +221,7 @@ struct HomebrewIndex: Sendable {
             }
 
             let paths = HomebrewIndex.packageAppPaths(
-                files: output,
+                entries: entries,
                 volume: info["volume"] as? String ?? "/",
                 installLocation: info["install-location"] as? String ?? ""
             )

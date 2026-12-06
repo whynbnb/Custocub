@@ -137,12 +137,14 @@ struct RegressionChecks {
         precondition(!spotlight.hasSourceChange(from: inferred))
         let receipt = ["uninstall_artifacts": [["app": ["Example.app"]]]]
         let config = Data(#"{"default":{"appdir":"/Applications"},"explicit":{"appdir":"/Custom"}}"#.utf8)
-        precondition(HomebrewIndex.appArtifactPaths(in: receipt, configData: config) == ["/custom/example.app"])
-        let pkgFiles = "VirtualBox.app\nVirtualBox.app/Contents/Resources/Helper.app\n._VirtualBox.app"
+        precondition(HomebrewIndex.appArtifactPaths(in: receipt, loadConfig: { config }) == ["/custom/example.app"])
+        let pkgFiles = "VirtualBox.app/\nVirtualBox.app/Contents/Resources/Helper.app\n._VirtualBox.app\nusr/bin/vboxmanage"
         precondition(HomebrewIndex.packageAppPaths(files: pkgFiles, volume: "/", installLocation: "Applications/") == ["/applications/virtualbox.app"])
         precondition(HomebrewIndex.packageAppPaths(files: "Applications/Utilities/XQuartz.app", volume: "/", installLocation: "/") == ["/applications/utilities/xquartz.app"])
         let absoluteReceipt = ["uninstall_artifacts": [["app": ["Example.app", ["target": "/Other/Renamed.app"]] as [Any]]]]
-        precondition(HomebrewIndex.appArtifactPaths(in: absoluteReceipt, configData: nil) == ["/other/renamed.app"])
+        precondition(HomebrewIndex.appArtifactPaths(in: absoluteReceipt, loadConfig: {
+            preconditionFailure("Absolute targets do not need Cask configuration")
+        }) == ["/other/renamed.app"])
         var customIndex = index
         customIndex.knownCaskroomRoots.insert("/Custom/Caskroom")
         precondition(customIndex.match(appURL: URL(fileURLWithPath: app.path), resolvedPath: "/Custom/Caskroom/example/Example.app") == .installedPath)
