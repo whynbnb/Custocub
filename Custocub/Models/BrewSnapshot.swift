@@ -45,9 +45,10 @@ struct BrewSnapshot: Identifiable, Codable, Hashable, Sendable {
         brewVersion = try container.decodeIfPresent(String.self, forKey: .brewVersion)
         prefix = try container.decodeIfPresent(String.self, forKey: .prefix)
         formulae = try container.decodeIfPresent([BrewPackage].self, forKey: .formulae) ?? []
-        casks = try container.decodeIfPresent([BrewPackage].self, forKey: .casks) ?? []
+        let storedCasks = try container.decodeIfPresent([BrewPackage].self, forKey: .casks)
+        casks = storedCasks ?? []
         caskListComplete = try container.decodeIfPresent(Bool.self, forKey: .caskListComplete)
-        if !container.contains(.casks) { caskListComplete = false }
+        if storedCasks == nil { caskListComplete = false }
     }
 
     init(

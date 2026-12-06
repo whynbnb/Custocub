@@ -184,7 +184,7 @@ private struct NoSnapshotPrompt: View {
                 Button("保存快照") {
                     Task { await store.saveSnapshot() }
                 }
-                .disabled(store.isScanning || store.isSavingSnapshot || !store.hasScanned || store.apps.isEmpty)
+                .disabled(store.isScanning || store.isSavingSnapshot || store.isImportingSnapshots || !store.hasScanned || store.apps.isEmpty)
             }
         }
     }

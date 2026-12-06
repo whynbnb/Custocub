@@ -166,7 +166,7 @@ struct ContentView: View {
                 Label("保存快照", systemImage: "camera.fill")
             }
             .help("把当前应用清单保存为历史快照")
-            .disabled(store.isScanning || store.isSavingSnapshot || !store.hasScanned || store.apps.isEmpty)
+            .disabled(store.isScanning || store.isSavingSnapshot || store.isImportingSnapshots || !store.hasScanned || store.apps.isEmpty)
 
             Menu {
                 Button("导入快照…") {

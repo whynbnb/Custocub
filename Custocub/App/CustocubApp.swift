@@ -62,7 +62,7 @@ struct CustocubCommands: Commands {
                 Task { await store.saveSnapshot() }
             }
             .keyboardShortcut("s", modifiers: [.command])
-            .disabled(store.isScanning || store.isSavingSnapshot || !store.hasScanned || store.apps.isEmpty)
+            .disabled(store.isScanning || store.isSavingSnapshot || store.isImportingSnapshots || !store.hasScanned || store.apps.isEmpty)
 
             Button("打开 Homebrew") {
                 store.sidebarSelection = .brew
@@ -98,6 +98,7 @@ struct CustocubCommands: Commands {
                 FileActions.importSnapshots(into: store)
             }
             .keyboardShortcut("o", modifiers: [.command, .shift])
+            .disabled(store.isSavingSnapshot || store.isImportingSnapshots)
 
             Button("导出当前快照…") {
                 FileActions.exportSelected(from: store)

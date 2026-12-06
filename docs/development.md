@@ -33,6 +33,10 @@ After editing `project.yml`, regenerate the project:
 xcodegen generate
 ```
 
+## Regression checks
+
+Run `bash Tests/run.sh` on macOS with Xcode. The checks use temporary snapshots and a local subprocess fixture; they do not require Homebrew. GitHub Actions also builds the app for arm64 and x86_64.
+
 ## Versioning
 
 Version numbers live in `project.yml`:

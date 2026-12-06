@@ -66,10 +66,11 @@ struct AppSnapshot: Identifiable, Codable, Hashable, Sendable {
         hostName = try container.decodeIfPresent(String.self, forKey: .hostName) ?? "Mac"
         osVersion = try container.decodeIfPresent(String.self, forKey: .osVersion) ?? ""
         apps = try container.decode([AppRecord].self, forKey: .apps)
-        casks = try container.decodeIfPresent([BrewCaskRecord].self, forKey: .casks) ?? []
+        let storedCasks = try container.decodeIfPresent([BrewCaskRecord].self, forKey: .casks)
+        casks = storedCasks ?? []
         brewVersion = try container.decodeIfPresent(String.self, forKey: .brewVersion)
         casksCaptured = try container.decodeIfPresent(Bool.self, forKey: .casksCaptured)
-        if !container.contains(.casks) { casksCaptured = false }
+        if storedCasks == nil { casksCaptured = false }
         isImported = try container.decodeIfPresent(Bool.self, forKey: .isImported)
         captureDeviceID = try container.decodeIfPresent(UUID.self, forKey: .captureDeviceID)
         unreadableScanPaths = try container.decodeIfPresent([String].self, forKey: .unreadableScanPaths)

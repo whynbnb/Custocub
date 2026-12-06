@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 enum FileActions {
     @MainActor
     static func importSnapshots(into store: CustocubStore) {
+        guard !store.isSavingSnapshot, !store.isImportingSnapshots else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false

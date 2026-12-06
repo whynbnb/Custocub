@@ -43,6 +43,13 @@ struct RegressionChecks {
         let exported = try repo.decodeImport(from: export).first
         precondition(exported?.name == edited.name && exported?.note == edited.note)
         precondition(exported?.apps.first?.iconData == app.iconData)
+        let legacyExport = try JSONSerialization.jsonObject(with: Data(contentsOf: export)) as? [String: Any]
+        var absentCasks = legacyExport ?? [:]
+        absentCasks.removeValue(forKey: "casks")
+        absentCasks["brewVersion"] = "7.0"
+        try JSONSerialization.data(withJSONObject: absentCasks).write(to: export)
+        let legacy = try repo.decodeImport(from: export).first
+        precondition(legacy?.hasCaskInventory == false)
 
         let badFile = repo.directoryURL.appendingPathComponent("broken.json")
         try Data("{".utf8).write(to: badFile)

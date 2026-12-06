@@ -33,6 +33,10 @@ xcodebuild -project Custocub.xcodeproj \
 xcodegen generate
 ```
 
+## 回归检查
+
+在装有 Xcode 的 macOS 上运行 `bash Tests/run.sh`。检查使用临时快照和本地子进程样例，无需 Homebrew。GitHub Actions 还会构建 arm64 和 x86_64 两种架构。
+
 ## 版本号
 
 版本号在 `project.yml` 中维护：

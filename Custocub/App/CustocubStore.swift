@@ -98,7 +98,7 @@ final class CustocubStore: ObservableObject {
     @Published private(set) var isLoadingSnapshots = true
     @Published private(set) var unreadableSnapshotFiles: [String] = []
     private var snapshotLoadTask: Task<Void, Never>?
-    private var isImportingSnapshots = false
+    @Published private(set) var isImportingSnapshots = false
     /// 图标历史按应用缓存；快照列表变化时清空。
     private var iconHistoryCache: [String: [AppIconHistoryEntry]] = [:]
     /// 只记录图标版本数量的轻量缓存。卡片和洞察页只需要知道
@@ -1410,7 +1410,7 @@ final class CustocubStore: ObservableObject {
     // MARK: - Snapshots
 
     func saveSnapshot() async {
-        guard hasScanned, !isScanning, !isSavingSnapshot else { return }
+        guard hasScanned, !isScanning, !isSavingSnapshot, !isImportingSnapshots else { return }
         guard !apps.isEmpty else {
             errorMessage = L.t("当前扫描结果为空，无法保存快照。")
             return
@@ -1508,6 +1508,7 @@ final class CustocubStore: ObservableObject {
     }
 
     func deleteSnapshot(id: UUID) {
+        guard !isLoadingSnapshots else { return }
         do {
             // 先删除磁盘文件，成功后再更新界面。否则删除失败时
             // 快照会从列表里消失，重启后又重新出现。
@@ -1516,11 +1517,11 @@ final class CustocubStore: ObservableObject {
 
             switch activeSelection {
             case .snapshot(let selectedID) where selectedID == id:
-                browserSnapshotID = snapshots.first?.id
+                browserSnapshotID = nil
                 sidebarSelection = .snapshots
                 selectedAppID = nil
             case .snapshots where browserSnapshotID == id:
-                browserSnapshotID = snapshots.first?.id
+                browserSnapshotID = nil
                 selectedAppID = nil
             default:
                 break
@@ -1533,7 +1534,7 @@ final class CustocubStore: ObservableObject {
 
     func renameSnapshot(id: UUID, name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
+        guard !isLoadingSnapshots, !trimmed.isEmpty,
               let index = snapshots.firstIndex(where: { $0.id == id }) else { return }
         var updated = snapshots[index]
         updated.name = trimmed
@@ -1541,7 +1542,7 @@ final class CustocubStore: ObservableObject {
     }
 
     func updateSnapshotNote(id: UUID, note: String) {
-        guard let index = snapshots.firstIndex(where: { $0.id == id }) else { return }
+        guard !isLoadingSnapshots, let index = snapshots.firstIndex(where: { $0.id == id }) else { return }
         var updated = snapshots[index]
         updated.note = note
         updateSnapshotMetadata(updated, at: index)
@@ -1557,7 +1558,7 @@ final class CustocubStore: ObservableObject {
     }
 
     func importSnapshots(from url: URL) async {
-        guard !isImportingSnapshots else { return }
+        guard !isImportingSnapshots, !isSavingSnapshot else { return }
         isImportingSnapshots = true
         TerminationCoordinator.shared.beginSave()
         defer {
@@ -1591,6 +1592,7 @@ final class CustocubStore: ObservableObject {
                 ? L.t("已导入 %d 个快照", saved.count)
                 : L.t("已导入 %d 个快照，跳过 %d 个重复快照", saved.count, skipped)
         } catch {
+            await loadSnapshots()
             errorMessage = L.t("无法导入快照：%@", error.localizedDescription)
         }
     }
@@ -1613,6 +1615,7 @@ final class CustocubStore: ObservableObject {
     }
 
     private func loadSnapshots() async {
+        isLoadingSnapshots = true
         defer {
             isLoadingSnapshots = false
             if hasScanned { migrateCollectionsIfNeeded() }
