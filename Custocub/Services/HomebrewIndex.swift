@@ -10,9 +10,7 @@ struct HomebrewIndex: Sendable {
 
     let appNames: Set<String>
     let caskNames: Set<String>
-    /// pkg 安装型 cask 实际写入 `/Applications` 的 .app 路径。
-    /// 例如 karabiner-elements 的 pkg 同时安装了 Karabiner-Elements.app
-    /// 和 Karabiner-EventViewer.app，但 Caskroom 里只有 .pkg。
+    /// Cask 安装收据记录的 .app 目标路径。
     let installedAppPaths: Set<String>
 
     static func build() -> HomebrewIndex {
@@ -135,6 +133,17 @@ struct HomebrewIndex: Sendable {
         })
     }
 
+    static func packageAppPaths(files: String, volume: String, installLocation: String) -> Set<String> {
+        let base = URL(fileURLWithPath: volume, isDirectory: true)
+            .appendingPathComponent(installLocation, isDirectory: true)
+        return Set(files.split(whereSeparator: \.isNewline).compactMap { line in
+            let components = line.split(separator: "/")
+            guard let name = components.last, name.lowercased().hasSuffix(".app"), !name.hasPrefix("._"),
+                  !components.dropLast().contains(where: { $0.lowercased().hasSuffix(".app") }) else { return nil }
+            return base.appendingPathComponent(String(line)).standardizedFileURL.path.lowercased()
+        })
+    }
+
     /// 解析 Homebrew 安装收据里的 pkgutil 收据 ID，再查询这些 pkg 安装了哪些 .app。
     private final class ReceiptIndex {
         private var filePathsByReceipt: [String: Set<String>] = [:]
@@ -198,21 +207,18 @@ struct HomebrewIndex: Sendable {
 
         private func filesInstalledBy(receipt: String) -> Set<String> {
             if let cached = filePathsByReceipt[receipt] { return cached }
-            guard let output = Self.runPkgutil(arguments: ["--files", receipt]) else {
+            guard let output = Self.runPkgutil(arguments: ["--files", receipt]),
+                  let metadata = Self.runPkgutil(arguments: ["--pkg-info-plist", receipt]),
+                  let info = try? PropertyListSerialization.propertyList(from: Data(metadata.utf8), format: nil) as? [String: Any] else {
                 filePathsByReceipt[receipt] = []
                 return []
             }
 
-            var paths = Set<String>()
-            for line in output.split(separator: "\n") {
-                let path = String(line)
-                // 只关心顶层 Applications/Foo.app，忽略 pkg 内部的文件。
-                guard path.hasPrefix("Applications/"),
-                      path.lowercased().hasSuffix(".app") else { continue }
-                let components = path.split(separator: "/")
-                guard components.count == 2 else { continue }
-                paths.insert("/" + path.lowercased())
-            }
+            let paths = HomebrewIndex.packageAppPaths(
+                files: output,
+                volume: info["volume"] as? String ?? "/",
+                installLocation: info["install-location"] as? String ?? ""
+            )
             filePathsByReceipt[receipt] = paths
             return paths
         }

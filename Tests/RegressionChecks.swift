@@ -128,6 +128,9 @@ struct RegressionChecks {
         let receipt = ["uninstall_artifacts": [["app": ["Example.app"]]]]
         let config = Data(#"{"default":{"appdir":"/Applications"},"explicit":{"appdir":"/Custom"}}"#.utf8)
         precondition(HomebrewIndex.appArtifactPaths(in: receipt, configData: config) == ["/custom/example.app"])
+        let pkgFiles = "VirtualBox.app\nVirtualBox.app/Contents/Resources/Helper.app\n._VirtualBox.app"
+        precondition(HomebrewIndex.packageAppPaths(files: pkgFiles, volume: "/", installLocation: "Applications/") == ["/applications/virtualbox.app"])
+        precondition(HomebrewIndex.packageAppPaths(files: "Applications/Utilities/XQuartz.app", volume: "/", installLocation: "/") == ["/applications/utilities/xquartz.app"])
     }
 
     private static func checkBrewOutput() async {
