@@ -101,12 +101,11 @@ struct AppScanner: Sendable {
                 enumerator.skipDescendants()
 
                 let resolved = url.resolvingSymlinksInPath()
+                var isDirectory: ObjCBool = false
+                guard fileManager.fileExists(atPath: resolved.path, isDirectory: &isDirectory), isDirectory.boolValue else { continue }
                 let key = resolved.standardizedFileURL.path
                 guard seenResolvedPaths.insert(key).inserted else { continue }
-
-                if fileManager.fileExists(atPath: url.path) || fileManager.fileExists(atPath: resolved.path) {
-                    results.append(DiscoveredApp(url: url, resolvedURL: resolved))
-                }
+                results.append(DiscoveredApp(url: url, resolvedURL: resolved))
             }
         }
 

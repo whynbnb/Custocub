@@ -181,7 +181,10 @@ struct RegressionChecks {
         try writePlist(["DTPlatformName": "iphonesimulator", "LSRequiresIPhoneOS": true], to: simulator)
         try writePlist(["DTPlatformName": "iphoneos", "CFBundleExecutable": "Fixture"], to: contents.appendingPathComponent("Info.plist"))
         try Data().write(to: executable)
+        let nonBundle = root.appendingPathComponent("CustocubRegularFileFixture.app")
+        try Data().write(to: nonBundle)
         let first = await AppScanner().scan(roots: [root.path])
+        precondition(!first.apps.contains { $0.path == nonBundle.path })
         precondition(first.apps.first { $0.path.contains("Simulator") }?.source == .manual)
         let wrapped = first.apps.first { $0.path.contains("Wrapper") }
         precondition(wrapped?.source == .manual && wrapped?.isIOSApp == true && wrapped?.executablePath == executable.path)
