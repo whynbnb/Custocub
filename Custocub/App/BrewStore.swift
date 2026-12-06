@@ -1235,18 +1235,18 @@ final class BrewStore: ObservableObject {
         let session = BrewService.start(arguments: arguments)
         runningProcess = session.handle
 
-        var buffer = ""
+        var buffer = Data()
         var pendingLines: [String] = []
 
         // 将输出按行聚合，避免每条 chunk 都触发一次 UI 刷新。
         func flushBuffer(force: Bool = false) {
-            while let index = buffer.firstIndex(of: "\n") {
-                let line = String(buffer[buffer.startIndex..<index])
+            while let index = buffer.firstIndex(of: 0x0A) {
+                let line = String(decoding: buffer[buffer.startIndex..<index], as: UTF8.self)
                 buffer.removeSubrange(buffer.startIndex...index)
                 pendingLines.append(line)
             }
             if force, !buffer.isEmpty {
-                pendingLines.append(buffer)
+                pendingLines.append(String(decoding: buffer, as: UTF8.self))
                 buffer.removeAll()
             }
             guard !pendingLines.isEmpty else { return }
@@ -1260,8 +1260,8 @@ final class BrewStore: ObservableObject {
         var result = BrewCommandResult(exitCode: -1, wasCancelled: false)
         for await event in session.stream {
             switch event {
-            case .output(let chunk):
-                buffer += chunk
+            case .output(let chunk, _):
+                buffer.append(chunk)
                 flushBuffer()
             case .finished(let finished):
                 result = finished

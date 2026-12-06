@@ -19,20 +19,18 @@ enum BrewTapService {
         }
 
         async let infoResult = BrewService.runQuiet(
-            arguments: ["tap-info", "--json", "--installed"]
+            arguments: ["tap-info", "--json", "--installed"], separatesStandardError: true
         )
         async let trustResult = BrewService.runQuiet(
-            arguments: ["trust", "--json=v1"]
+            arguments: ["trust", "--json=v1"], separatesStandardError: true
         )
 
         let (info, trust) = await (infoResult, trustResult)
         guard info.result.succeeded,
-              let data = info.output.data(using: .utf8) else {
+              let taps = decodeTapInfo(Data(info.output.utf8), trustedTaps: decodeTrustedTaps(trust.output)) else {
             return LoadResult(taps: [], failed: true)
         }
 
-        let trustedTaps = decodeTrustedTaps(trust.output)
-        let taps = decodeTapInfo(data, trustedTaps: trustedTaps)
         return LoadResult(taps: taps, failed: false)
     }
 
@@ -65,9 +63,9 @@ enum BrewTapService {
         return Set(root["taps"] as? [String] ?? [])
     }
 
-    static func decodeTapInfo(_ data: Data, trustedTaps: Set<String> = []) -> [BrewTapInfo] {
+    static func decodeTapInfo(_ data: Data, trustedTaps: Set<String> = []) -> [BrewTapInfo]? {
         guard let items = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
-            return []
+            return nil
         }
 
         let taps: [BrewTapInfo] = items.compactMap { item in

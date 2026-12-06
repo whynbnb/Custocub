@@ -93,7 +93,7 @@ enum BrewServicesService {
     static func load() async -> [BrewServiceInfo]? {
         guard BrewService.isAvailable else { return nil }
 
-        let result = await BrewService.runQuiet(arguments: ["services", "info", "--all", "--json"])
+        let result = await BrewService.runQuiet(arguments: ["services", "info", "--all", "--json"], separatesStandardError: true)
         guard result.result.exitCode == 0 || !result.output.isEmpty else { return nil }
 
         return parse(result.output)

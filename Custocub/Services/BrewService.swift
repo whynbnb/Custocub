@@ -10,7 +10,7 @@ struct BrewCommandResult: Sendable {
 
 /// brew 进程产生的事件流。
 enum BrewEvent: Sendable {
-    case output(String)
+    case output(Data, isStandardError: Bool)
     case finished(BrewCommandResult)
 }
 
@@ -18,7 +18,9 @@ enum BrewEvent: Sendable {
 final class BrewProcess: @unchecked Sendable {
     private let lock = NSLock()
     private var process: Process?
+    private var processGroup: pid_t?
     private var cancelled = false
+    private var cancellationStarted = false
 
     var isCancelled: Bool {
         lock.lock()
@@ -26,32 +28,49 @@ final class BrewProcess: @unchecked Sendable {
         return cancelled
     }
 
-    func register(_ process: Process) {
+    func didStart(_ process: Process) {
         lock.lock()
         self.process = process
+        let pid = process.processIdentifier
+        if getpgid(pid) == pid { processGroup = pid }
+        let shouldCancel = cancelled
         lock.unlock()
+        if shouldCancel { cancel() }
     }
 
     func cancel() {
         lock.lock()
         cancelled = true
-        let running = process
+        guard let process, !cancellationStarted else {
+            lock.unlock()
+            return
+        }
+        cancellationStarted = true
+        let group = processGroup
         lock.unlock()
 
-        guard let running, running.isRunning else { return }
-
-        // 先发 SIGINT，让 Homebrew 有机会清理临时文件；超时后再强制结束。
-        kill(running.processIdentifier, SIGINT)
-
+        Self.signal(SIGINT, group: group, process: process)
         Task.detached {
             try? await Task.sleep(for: .seconds(4))
-            if running.isRunning {
-                kill(running.processIdentifier, SIGTERM)
-            }
+            guard Self.isRunning(group: group, process: process) else { return }
+            Self.signal(SIGTERM, group: group, process: process)
             try? await Task.sleep(for: .seconds(2))
-            if running.isRunning {
-                kill(running.processIdentifier, SIGKILL)
+            if Self.isRunning(group: group, process: process) {
+                Self.signal(SIGKILL, group: group, process: process)
             }
+        }
+    }
+
+    private static func isRunning(group: pid_t?, process: Process) -> Bool {
+        if let group { return kill(-group, 0) == 0 || errno == EPERM }
+        return process.isRunning
+    }
+
+    private static func signal(_ signal: Int32, group: pid_t?, process: Process) {
+        if let group {
+            kill(-group, signal)
+        } else if process.isRunning {
+            kill(process.processIdentifier, signal)
         }
     }
 }
@@ -89,13 +108,14 @@ enum BrewService {
     /// 启动一条 brew 命令，返回可取消的句柄和实时事件流。
     static func start(
         arguments: [String],
-        environment: [String: String] = [:]
+        environment: [String: String] = [:],
+        separatesStandardError: Bool = false
     ) -> (handle: BrewProcess, stream: AsyncStream<BrewEvent>) {
         let handle = BrewProcess()
         let (stream, continuation) = AsyncStream<BrewEvent>.makeStream(bufferingPolicy: .unbounded)
 
         guard let executable = locateExecutable() else {
-            continuation.yield(.output(L.t("找不到 Homebrew。请确认已经安装 Homebrew。")))
+            continuation.yield(.output(Data(L.t("找不到 Homebrew。请确认已经安装 Homebrew。").utf8), isStandardError: true))
             continuation.yield(.finished(BrewCommandResult(exitCode: 127, wasCancelled: false)))
             continuation.finish()
             return (handle, stream)
@@ -110,8 +130,9 @@ enum BrewService {
             process.standardInput = FileHandle.nullDevice
 
             let pipe = Pipe()
+            let errorPipe = separatesStandardError ? Pipe() : nil
             process.standardOutput = pipe
-            process.standardError = pipe
+            process.standardError = errorPipe ?? pipe
 
             var processEnvironment = ProcessInfo.processInfo.environment
             processEnvironment["HOMEBREW_NO_ENV_HINTS"] = "1"
@@ -161,41 +182,41 @@ enum BrewService {
             }
             process.environment = processEnvironment
 
-            let fileHandle = pipe.fileHandleForReading
-            fileHandle.readabilityHandler = { readable in
-                let chunk = readable.availableData
-                guard !chunk.isEmpty else { return }
-                streamBox.continuation.yield(.output(String(decoding: chunk, as: UTF8.self)))
+            let handles = [(pipe.fileHandleForReading, false)] + (errorPipe.map { [($0.fileHandleForReading, true)] } ?? [])
+            for (handle, isStandardError) in handles {
+                handle.readabilityHandler = { readable in
+                    let chunk = readable.availableData
+                    guard !chunk.isEmpty else { return }
+                    streamBox.continuation.yield(.output(chunk, isStandardError: isStandardError))
+                }
             }
 
-            handle.register(process)
             ChildProcessRegistry.register(process)
             defer { ChildProcessRegistry.unregister(process) }
 
             do {
                 try process.run()
             } catch {
-                fileHandle.readabilityHandler = nil
-                streamBox.continuation.yield(.output(L.t("无法启动 Homebrew：%@", error.localizedDescription)))
+                for (fileHandle, _) in handles { fileHandle.readabilityHandler = nil }
+                streamBox.continuation.yield(.output(Data(L.t("无法启动 Homebrew：%@", error.localizedDescription).utf8), isStandardError: true))
                 streamBox.continuation.yield(.finished(BrewCommandResult(exitCode: 126, wasCancelled: false)))
                 streamBox.continuation.finish()
                 return
             }
 
-            // 如果用户在进程真正启动前就点了停止，这里补一次终止。
-            if handle.isCancelled {
-                kill(process.processIdentifier, SIGINT)
-            }
+            handle.didStart(process)
 
             process.waitUntilExit()
-            fileHandle.readabilityHandler = nil
 
             // 进程退出后把管道里剩余的数据读完。使用非阻塞读取，避免
             // brew 派生的后台进程（例如 services）仍然持有写端时永久阻塞。
-            Self.drainNonBlocking(fileHandle) { chunk in
-                streamBox.continuation.yield(.output(chunk))
+            for (fileHandle, isStandardError) in handles {
+                fileHandle.readabilityHandler = nil
+                Self.drainNonBlocking(fileHandle) { chunk in
+                    streamBox.continuation.yield(.output(chunk, isStandardError: isStandardError))
+                }
+                try? fileHandle.close()
             }
-            try? fileHandle.close()
 
             streamBox.continuation.yield(.finished(BrewCommandResult(
                 exitCode: process.terminationStatus,
@@ -212,28 +233,40 @@ enum BrewService {
     /// 输出收集放在 detached 任务里：SwiftUI 的 `.task` 在视图消失时会被取消，
     /// 若直接在调用方的任务中迭代事件流，会被提前中断并返回**被截断的输出**，
     /// 进而导致解析结果错误（例如把 doctor 的警告当成「没有问题」）。
-    static func runQuiet(arguments: [String]) async -> (output: String, result: BrewCommandResult) {
-        let session = start(arguments: arguments)
+    static func runQuiet(arguments: [String], separatesStandardError: Bool = false) async -> (
+        output: String, result: BrewCommandResult, standardError: String
+    ) {
+        let session = start(arguments: arguments, separatesStandardError: separatesStandardError)
 
-        return await Task.detached(priority: .userInitiated) {
-            var output = ""
+        let collector = Task.detached(priority: .userInitiated) {
+            var output = Data()
+            var standardError = Data()
             var result = BrewCommandResult(exitCode: -1, wasCancelled: false)
 
             for await event in session.stream {
                 switch event {
-                case .output(let chunk):
-                    output += chunk
+                case .output(let chunk, let isStandardError):
+                    if separatesStandardError && isStandardError {
+                        standardError.append(chunk)
+                    } else {
+                        output.append(chunk)
+                    }
                 case .finished(let finished):
                     result = finished
                 }
             }
 
-            return (output, result)
-        }.value
+            return (String(decoding: output, as: UTF8.self), result, String(decoding: standardError, as: UTF8.self))
+        }
+        return await withTaskCancellationHandler {
+            await collector.value
+        } onCancel: {
+            session.handle.cancel()
+        }
     }
 
     /// 非阻塞地读取管道剩余内容，最多等待 1 秒。
-    private static func drainNonBlocking(_ handle: FileHandle, yield: (String) -> Void) {
+    private static func drainNonBlocking(_ handle: FileHandle, yield: (Data) -> Void) {
         let descriptor = handle.fileDescriptor
         let flags = fcntl(descriptor, F_GETFL)
         if flags >= 0 {
@@ -246,7 +279,7 @@ enum BrewService {
         while Date() < deadline {
             let count = read(descriptor, &buffer, buffer.count)
             if count > 0 {
-                yield(String(decoding: buffer[0..<count], as: UTF8.self))
+                yield(Data(buffer[0..<count]))
                 continue
             }
             if count == 0 { break }
@@ -274,10 +307,10 @@ enum BrewService {
     static func loadInventory() async -> BrewInventory? {
         guard isAvailable else { return nil }
 
-        async let info = runQuiet(arguments: ["info", "--json=v2", "--installed"])
-        async let version = runQuiet(arguments: ["--version"])
-        async let prefix = runQuiet(arguments: ["--prefix"])
-        async let caskList = runQuiet(arguments: ["list", "--cask", "--versions"])
+        async let info = runQuiet(arguments: ["info", "--json=v2", "--installed"], separatesStandardError: true)
+        async let version = runQuiet(arguments: ["--version"], separatesStandardError: true)
+        async let prefix = runQuiet(arguments: ["--prefix"], separatesStandardError: true)
+        async let caskList = runQuiet(arguments: ["list", "--cask", "--versions"], separatesStandardError: true)
 
         let infoResult = await info
         let versionResult = await version
@@ -299,9 +332,9 @@ enum BrewService {
         }
         inventory.caskListComplete = caskListResult.result.succeeded
 
-        inventory.brewVersion = shortVersion(from: versionResult.output)
+        inventory.brewVersion = versionResult.result.succeeded ? shortVersion(from: versionResult.output) : nil
         let prefixPath = prefixResult.output.trimmingCharacters(in: .whitespacesAndNewlines)
-        inventory.prefix = prefixPath.isEmpty ? nil : prefixPath
+        inventory.prefix = prefixResult.result.succeeded && !prefixPath.isEmpty ? prefixPath : nil
         inventory.updatedAt = Date()
         return inventory
     }
@@ -348,12 +381,14 @@ enum BrewService {
 
     /// 解析 `brew info --json=v2 --installed`。
     static func decodeInventory(_ data: Data) -> BrewInventory? {
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let formulaItems = root["formulae"] as? [[String: Any]],
+              let caskItems = root["casks"] as? [[String: Any]] else {
             return nil
         }
 
         var formulae: [BrewPackage] = []
-        for item in root["formulae"] as? [[String: Any]] ?? [] {
+        for item in formulaItems {
             guard let name = item["name"] as? String else { continue }
             let installed = (item["installed"] as? [[String: Any]])?.first
             let installedTime = (installed?["time"] as? NSNumber)?.doubleValue
@@ -388,7 +423,7 @@ enum BrewService {
         }
 
         var casks: [BrewPackage] = []
-        for item in root["casks"] as? [[String: Any]] ?? [] {
+        for item in caskItems {
             guard let token = item["token"] as? String else { continue }
             let installedTime = (item["installed_time"] as? NSNumber)?.doubleValue
             let displayName = (item["name"] as? [String])?.first

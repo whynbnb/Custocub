@@ -156,7 +156,7 @@ enum BrewHealthService {
     static func loadDoctor() async -> BrewDoctorReport? {
         guard BrewService.isAvailable else { return nil }
 
-        let json = await BrewService.runQuiet(arguments: ["doctor", "--json"])
+        let json = await BrewService.runQuiet(arguments: ["doctor", "--json"], separatesStandardError: true)
 
         // 只有在真正拿到完整 JSON 时才采用；被截断或解析失败都视为不可用。
         if let report = parseDoctorJSON(json.output, exitCode: json.result.exitCode) {
