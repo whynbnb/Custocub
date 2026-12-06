@@ -12,7 +12,7 @@ struct InsightsView: View {
         let id: String
         let date: Date
         let count: Int
-        let bytes: Int64
+        let bytes: Int64?
     }
 
     private struct CountItem: Identifiable {
@@ -133,14 +133,21 @@ struct InsightsView: View {
     }
 
     private var sizeCard: some View {
-        SectionCard(title: "总体积变化", minHeight: chartCardHeight) {
-            if timeline.count < 2 {
-                Text("保存更多快照后，这里会显示体积的变化趋势。")
+        let points = timeline
+        let measured = points.compactMap { point in point.bytes.map { (id: point.id, date: point.date, bytes: $0) } }
+        return SectionCard(title: "总体积变化", minHeight: chartCardHeight) {
+            if measured.count < points.count {
+                Text("体积不完整的记录不计入趋势。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if measured.count < 2 {
+                Text("至少需要两次完整的体积统计才能显示趋势。")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .frame(height: 170)
             } else {
-                Chart(timeline) { point in
+                Chart(measured, id: \.id) { point in
                     AreaMark(
                         x: .value("日期", point.date),
                         y: .value("GB", Double(point.bytes) / 1_000_000_000)
@@ -318,7 +325,7 @@ struct InsightsView: View {
                     id: snapshot.id.uuidString,
                     date: snapshot.createdAt,
                     count: snapshot.apps.count,
-                    bytes: snapshot.apps.compactMap(\.sizeInBytes).reduce(0, +)
+                    bytes: snapshot.scanWasIncomplete || snapshot.apps.contains { $0.sizeInBytes == nil } ? nil : snapshot.totalSize
                 )
             }
 
@@ -327,7 +334,7 @@ struct InsightsView: View {
                 id: "today",
                 date: store.lastScanAt ?? Date(),
                 count: store.apps.count,
-                bytes: measuredAppsSize
+                bytes: store.unreadableScanPaths.isEmpty && store.apps.allSatisfy { $0.sizeInBytes != nil } ? store.totalSize : nil
             ))
         }
         return points
@@ -367,10 +374,6 @@ struct InsightsView: View {
             .sorted { ($0.installedAt ?? .distantPast) < ($1.installedAt ?? .distantPast) }
             .prefix(6)
             .map { $0 }
-    }
-
-    private var measuredAppsSize: Int64 {
-        store.apps.compactMap(\.sizeInBytes).reduce(0, +)
     }
 
     private var iconChangeCount: Int {

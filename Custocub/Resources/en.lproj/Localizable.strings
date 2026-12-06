@@ -847,7 +847,10 @@
 "总占用" = "Total Size";
 "按来源：%@" = "By source: %@";
 "报告中没有应用" = "No apps in this report";
-"部分应用体积尚未测量" = "Some app sizes are still being measured";
+"%d 个应用的体积未知，未计入总占用。" = "Sizes are unknown for %d apps and excluded from the total.";
+"%@（仅已测量）" = "%@ (measured only)";
+"体积不完整的记录不计入趋势。" = "Records with incomplete size data are excluded from the trend.";
+"至少需要两次完整的体积统计才能显示趋势。" = "The trend needs at least two complete size measurements.";
 "Bundle ID" = "Bundle ID";
 "大小（字节）" = "Size (bytes)";
 "应用总数：%d" = "Total apps: %d";

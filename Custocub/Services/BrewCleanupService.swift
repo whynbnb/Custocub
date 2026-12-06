@@ -121,8 +121,8 @@ enum BrewCleanupService {
         // 目录大小统计在后台线程执行。
         let sizes = await Task.detached(priority: .utility) { () -> (categories: [BrewCleanupReport.CacheCategory], logsBytes: Int64, cellarBytes: Int64) in
             let categories = measureCache(at: cachePath)
-            let logsBytes = DirectorySize.bytes(at: URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/Homebrew"))
-            let cellarBytes = DirectorySize.bytes(at: URL(fileURLWithPath: prefix + "/Cellar"))
+            let logsBytes = DirectorySize.estimatedBytes(at: URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/Homebrew"))
+            let cellarBytes = DirectorySize.estimatedBytes(at: URL(fileURLWithPath: prefix + "/Cellar"))
             return (categories, logsBytes, cellarBytes)
         }.value
 
@@ -175,7 +175,7 @@ enum BrewCleanupService {
             guard fileManager.fileExists(atPath: url.path) else { continue }
             measuredRoots.insert(key)
 
-            let bytes = DirectorySize.bytes(at: url)
+            let bytes = DirectorySize.estimatedBytes(at: url)
             let items = (try? fileManager.contentsOfDirectory(atPath: url.path).count)
             categories.append(BrewCleanupReport.CacheCategory(
                 id: key,
@@ -187,7 +187,7 @@ enum BrewCleanupService {
         }
 
         // 其他零散文件（.json、符号链接、portable-ruby 等）合并统计。
-        let rootBytes = DirectorySize.bytes(at: root)
+        let rootBytes = DirectorySize.estimatedBytes(at: root)
         let knownBytes = categories.reduce(Int64(0)) { $0 + $1.bytes }
         let otherBytes = max(0, rootBytes - knownBytes)
         if otherBytes > 0 {

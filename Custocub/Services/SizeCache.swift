@@ -9,6 +9,13 @@ struct CachedAppSize: Codable, Sendable {
 
 /// 体积缓存：按应用解析路径保存体积，并在应用更新时间/安装时间变化或超过 TTL 后失效。
 struct SizeCache: Sendable {
+    private static let formatVersion = 2
+
+    private struct Document: Codable {
+        let version: Int
+        let entries: [String: CachedAppSize]
+    }
+
     static let ttl: TimeInterval = 7 * 24 * 60 * 60
 
     static let defaultFileURL: URL = {
@@ -28,10 +35,11 @@ struct SizeCache: Sendable {
 
     static func load(fileURL: URL = SizeCache.defaultFileURL) -> SizeCache {
         guard let data = try? Data(contentsOf: fileURL),
-              let decoded = try? JSONDecoder().decode([String: CachedAppSize].self, from: data) else {
+               let document = try? JSONDecoder().decode(Document.self, from: data),
+               document.version == formatVersion else {
             return SizeCache(fileURL: fileURL)
         }
-        return SizeCache(fileURL: fileURL, entries: decoded)
+        return SizeCache(fileURL: fileURL, entries: document.entries)
     }
 
     func size(for app: AppRecord, now: Date = Date()) -> Int64? {
@@ -76,7 +84,7 @@ struct SizeCache: Sendable {
                 at: fileURL.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
-            let data = try JSONEncoder().encode(entries)
+            let data = try JSONEncoder().encode(Document(version: Self.formatVersion, entries: entries))
             try data.write(to: fileURL, options: [.atomic])
         } catch {
             print("[Custocub] 无法保存体积缓存: \(error)")

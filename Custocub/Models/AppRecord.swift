@@ -159,8 +159,16 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
     }
 
     var displaySize: String {
-        guard let sizeInBytes else { return L.t("计算中…") }
+        guard let sizeInBytes else { return L.t("未知") }
         return sizeInBytes.formatted(.byteCount(style: .file))
+    }
+
+    static func totalSizeText(for apps: [AppRecord]) -> String {
+        let sizes = apps.compactMap(\.sizeInBytes)
+        let total = sizes.reduce(0, +).formatted(.byteCount(style: .file))
+        if sizes.count == apps.count { return total }
+        guard !sizes.isEmpty else { return L.t("未知") }
+        return L.t("%@（仅已测量）", total)
     }
 
     var typeTitle: String {

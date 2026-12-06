@@ -109,7 +109,7 @@ struct AppSnapshot: Identifiable, Codable, Hashable, Sendable {
     }
 
     var totalSizeText: String {
-        totalSize.formatted(.byteCount(style: .file))
+        AppRecord.totalSizeText(for: apps)
     }
 
     var sourceCounts: [AppSource: Int] {

@@ -92,14 +92,10 @@ enum InventoryReport {
         let total: Int
         let system: Int
         let thirdParty: Int
-        let measuredBytes: Int64
+        let totalSizeText: String
         let missingSizes: Int
         /// 来源名称直接存字符串，便于插入「开发者的应用」这个非 AppSource 分类。
         let sources: [(title: String, count: Int)]
-
-        var totalSizeText: String {
-            measuredBytes.formatted(.byteCount(style: .file))
-        }
 
         var sourceText: String {
             sources
@@ -117,7 +113,6 @@ enum InventoryReport {
 
     private static func summarize(_ apps: [AppRecord]) -> Summary {
         let system = apps.count { $0.isSystemApp }
-        let measured = apps.compactMap(\.sizeInBytes)
         var counts = Dictionary(grouping: apps, by: \.source).mapValues(\.count)
 
         // 与侧边栏保持同一口径：开启「开发者的应用」时，手动安装的
@@ -142,8 +137,8 @@ enum InventoryReport {
             total: apps.count,
             system: system,
             thirdParty: apps.count - system,
-            measuredBytes: measured.reduce(0, +),
-            missingSizes: apps.count - measured.count,
+            totalSizeText: AppRecord.totalSizeText(for: apps),
+            missingSizes: apps.count { $0.sizeInBytes == nil },
             sources: sources
         )
     }
@@ -205,7 +200,7 @@ enum InventoryReport {
         """
 
         let missingNote = summary.missingSizes > 0
-            ? "<p class=\"note\">\(escape(L.t("部分应用体积尚未测量")))</p>"
+            ? "<p class=\"note\">\(escape(L.t("%d 个应用的体积未知，未计入总占用。", summary.missingSizes)))</p>"
             : ""
 
         return """
@@ -316,6 +311,7 @@ enum InventoryReport {
 
     static func csv(_ source: InventoryReportSource) -> String {
         let apps = sortedApps(source.apps)
+        let coverage = source.coverageText
         let header = [
             L.t("应用"),
             L.t("Bundle ID"),
@@ -345,13 +341,13 @@ enum InventoryReport {
                 app.sizeInBytes.map(String.init) ?? "",
                 app.updatedAt.map { isoDate($0) } ?? "",
                 app.path,
-                source.coverageText
+                coverage
             ]
             lines.append(row.map(csvField).joined(separator: ","))
         }
         // Keep scan coverage visible even when no apps were found, without changing the CSV schema.
         if apps.isEmpty {
-            let row = Array(repeating: "", count: header.count - 1) + [source.coverageText]
+            let row = Array(repeating: "", count: header.count - 1) + [coverage]
             lines.append(row.map(csvField).joined(separator: ","))
         }
 
@@ -547,7 +543,7 @@ enum InventoryReport {
 
             if summary.missingSizes > 0 {
                 drawText(
-                    L.t("部分应用体积尚未测量"),
+                    L.t("%d 个应用的体积未知，未计入总占用。", summary.missingSizes),
                     font: bodyFont,
                     color: CGColor(red: 0.70, green: 0.32, blue: 0, alpha: 1),
                     x: margin,

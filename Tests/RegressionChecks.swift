@@ -9,6 +9,7 @@ struct RegressionChecks {
         try await checkSnapshots(in: directory)
         try checkBrewSnapshotMetadata(in: directory)
         checkInventoryReportCoverage()
+        try checkDirectorySize(in: directory)
         checkAppMatching()
         checkCaskComparison()
         checkSourceInference()
@@ -18,6 +19,55 @@ struct RegressionChecks {
         try await checkSteamScan(in: directory)
         await checkBrewOutput()
         print("Custocub regression checks passed")
+    }
+
+    private static func checkDirectorySize(in directory: URL) throws {
+        let root = directory.appendingPathComponent("Size fixture", isDirectory: true)
+        let blocked = root.appendingPathComponent("Blocked", isDirectory: true)
+        let file = root.appendingPathComponent("Readable")
+        try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 8192).write(to: file)
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("Link"), withDestinationURL: file)
+
+        let measured = DirectorySize.bytes(at: root)
+        precondition(measured != nil && measured == DirectorySize.bytes(at: file))
+        precondition(DirectorySize.bytes(at: blocked) == 0)
+        precondition(DirectorySize.bytes(at: root.appendingPathComponent("Missing")) == nil)
+
+        try Data(repeating: 2, count: 8192).write(to: blocked.appendingPathComponent("Hidden data"))
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: blocked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: blocked.path) }
+        // A root test runner can bypass these permissions.
+        if (try? FileManager.default.contentsOfDirectory(atPath: blocked.path)) == nil {
+            precondition(DirectorySize.bytes(at: blocked) == nil)
+            precondition(DirectorySize.bytes(at: root) == nil)
+            precondition(DirectorySize.estimatedBytes(at: root) == measured)
+        }
+
+        var app = record(name: "Size Fixture")
+        var measuredApp = record(name: "Measured")
+        measuredApp.sizeInBytes = measured
+        precondition(app.displaySize == L.t("未知"))
+        precondition(AppRecord.totalSizeText(for: [app]) == L.t("未知"))
+        precondition(AppRecord.totalSizeText(for: [app, measuredApp]) == L.t("%@（仅已测量）", measuredApp.displaySize))
+        let source = InventoryReportSource.currentScan(apps: [app, measuredApp], lastScanAt: nil, unreadableScanPaths: [])
+        precondition(InventoryReport.html(source).contains(L.t("%d 个应用的体积未知，未计入总占用。", 1)))
+        let csv = InventoryReport.csv(source).components(separatedBy: "\r\n")
+        let unmeasuredRow = csv.first { $0.hasPrefix("Size Fixture,") }
+        precondition(unmeasuredRow?.split(separator: ",", omittingEmptySubsequences: false)[8].isEmpty == true)
+        let before = AppSnapshot(name: "Before", apps: [app])
+        app.sizeInBytes = measured
+        precondition(AppChange.compare(before, AppSnapshot(name: "After", apps: [app])).changes.isEmpty)
+
+        let cacheURL = directory.appendingPathComponent("size-cache.json")
+        let old = [file.path: CachedAppSize(size: 1, updatedAt: nil, installedAt: nil, cachedAt: Date().timeIntervalSince1970)]
+        try JSONEncoder().encode(old).write(to: cacheURL)
+        var cache = SizeCache.load(fileURL: cacheURL)
+        precondition(cache.entries.isEmpty)
+        app.resolvedPath = file.path
+        cache.update(app: app, size: 0)
+        cache.save()
+        precondition(SizeCache.load(fileURL: cacheURL).size(for: app) == 0)
     }
 
     private static func checkInventoryReportCoverage() {
