@@ -1210,6 +1210,7 @@ final class CustocubStore: ObservableObject {
         statusMessage = fullRefresh ? L.t("正在全量刷新应用…") : L.t("正在扫描应用…")
 
         enrichmentTask?.cancel()
+        enrichmentTask = nil
         enrichmentToken = UUID()
         isEnriching = false
         iconPrefetchTask?.cancel()
@@ -1338,7 +1339,8 @@ final class CustocubStore: ObservableObject {
             return
         }
 
-        let pending = (apps + steamLibraryApps).filter { $0.sizeInBytes == nil }
+        let records = apps + steamLibraryApps
+        let pending = records.indices.filter { records[$0].sizeInBytes == nil }
         guard !pending.isEmpty else {
             isEnriching = false
             persistSizeCache()
@@ -1349,40 +1351,47 @@ final class CustocubStore: ObservableObject {
         enrichmentTotal = pending.count
         isEnriching = true
 
-        enrichmentTask = Task { [weak self] in
-            await self?.computeSizes(records: pending, token: token)
+        let paths = pending.map { records[$0].resolvedPath }
+        enrichmentTask = Task(priority: .utility) { [weak self] in
+            await self?.computeSizes(paths: paths, indices: pending, token: token)
         }
     }
 
-    private func computeSizes(records: [AppRecord], token: UUID) async {
-        let chunkSize = 12
-        var start = 0
+    private func computeSizes(paths: [String], indices: [Int], token: UUID) async {
+        guard token == enrichmentToken else { return }
+        let inventoryCount = apps.count
+        var inventoryUpdates: [(index: Int, size: Int64)] = []
+        var steamUpdates: [(index: Int, size: Int64)] = []
+        var done = 0
+        let clock = ContinuousClock()
+        var lastUpdate = clock.now
 
-        while start < records.count {
-            if Task.isCancelled || token != enrichmentToken { break }
-            let end = min(start + chunkSize, records.count)
-            let chunk = Array(records[start..<end])
-
-            let updates = await measureSizes(for: chunk)
-
-            guard token == enrichmentToken, !Task.isCancelled else { break }
-
-            // 批量写回，避免逐个应用刷新整张表。
-            var updatedApps = apps + steamLibraryApps
-            var changed = false
-            for (path, size) in updates {
-                guard let index = updatedApps.firstIndex(where: { $0.path == path }) else { continue }
-                updatedApps[index].sizeInBytes = size
-                sizeCache.update(app: updatedApps[index], size: size)
-                changed = true
+        await measureSizes(at: paths) { index, size in
+            guard token == enrichmentToken, !Task.isCancelled else { return }
+            if let size {
+                let appIndex = indices[index]
+                if appIndex < inventoryCount {
+                    inventoryUpdates.append((appIndex, size))
+                } else {
+                    steamUpdates.append((appIndex - inventoryCount, size))
+                }
             }
-            if changed {
-                let inventoryCount = apps.count
-                apps = Array(updatedApps.prefix(inventoryCount))
-                steamLibraryApps = Array(updatedApps.dropFirst(inventoryCount))
+            done += 1
+
+            // 先显示首条结果，之后合并更新，避免测完一个应用就刷新列表。
+            let now = clock.now
+            guard done == 1 || done == paths.count || done - enrichmentDone >= 12
+                    || lastUpdate.duration(to: now) >= .milliseconds(125) else { return }
+            if !inventoryUpdates.isEmpty {
+                apps = applyingSizes(inventoryUpdates, to: apps)
+                inventoryUpdates.removeAll(keepingCapacity: true)
             }
-            enrichmentDone += chunk.count
-            start = end
+            if !steamUpdates.isEmpty {
+                steamLibraryApps = applyingSizes(steamUpdates, to: steamLibraryApps)
+                steamUpdates.removeAll(keepingCapacity: true)
+            }
+            enrichmentDone = done
+            lastUpdate = now
         }
 
         if token == enrichmentToken {
@@ -1394,22 +1403,31 @@ final class CustocubStore: ObservableObject {
         }
     }
 
-    private func measureSizes(for records: [AppRecord]) async -> [String: Int64] {
-        await withTaskGroup(of: (String, Int64?).self) { group in
-            for record in records {
-                group.addTask {
-                    let size = DirectorySize.bytes(at: URL(fileURLWithPath: record.resolvedPath))
-                    return (record.path, size)
-                }
+    private func measureSizes(at paths: [String], onResult: (Int, Int64?) -> Void) async {
+        await withTaskGroup(of: (Int, Int64?).self) { group in
+            // 一个应用测完就补上下一个，慢目录不会拖住同批的其他应用。
+            let maxConcurrent = 6
+            for (index, path) in paths.enumerated() {
+                let completed = index >= maxConcurrent ? await group.next() : nil
+                guard group.addTaskUnlessCancelled(operation: {
+                    (index, DirectorySize.bytes(at: URL(fileURLWithPath: path)))
+                }) else { return }
+                if let (index, size) = completed { onResult(index, size) }
             }
-            var result: [String: Int64] = [:]
-            for await (path, size) in group {
-                if let size {
-                    result[path] = size
-                }
+            for await (index, size) in group {
+                guard !Task.isCancelled else { break }
+                onResult(index, size)
             }
-            return result
         }
+    }
+
+    private func applyingSizes(_ updates: [(index: Int, size: Int64)], to records: [AppRecord]) -> [AppRecord] {
+        var records = records
+        for (index, size) in updates {
+            records[index].sizeInBytes = size
+            sizeCache.update(app: records[index], size: size)
+        }
+        return records
     }
 
     private func persistSizeCache() {
@@ -1487,19 +1505,17 @@ final class CustocubStore: ObservableObject {
         let indices = result.indices.filter { result[$0].sizeInBytes == nil }
 
         if !indices.isEmpty {
-            let chunkSize = 12
-            for start in stride(from: 0, to: indices.count, by: chunkSize) {
-                let batch = indices[start..<min(start + chunkSize, indices.count)]
-                let sizes = await measureSizes(for: batch.map { result[$0] })
-                for index in batch {
-                    guard let size = sizes[result[index].path] else { continue }
-                    result[index].sizeInBytes = size
-                    sizeCache.update(app: result[index], size: size)
-                }
+            let paths = indices.map { result[$0].resolvedPath }
+            var updates: [(index: Int, size: Int64)] = []
+            await measureSizes(at: paths) { index, size in
+                if let size { updates.append((indices[index], size)) }
             }
-            apps = result
-            persistSizeCache()
-            saveSidebarCache()
+            if !updates.isEmpty {
+                result = applyingSizes(updates, to: result)
+                apps = result
+                persistSizeCache()
+                saveSidebarCache()
+            }
         }
 
         let missingIconPaths = result.filter { $0.iconData == nil }.map(\.path)
