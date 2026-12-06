@@ -163,26 +163,31 @@ struct AppChange: Identifiable, Hashable, Sendable {
         return old != new
     }
 
-    static func compare(_ older: AppSnapshot, _ newer: AppSnapshot) -> [AppChange] {
-        var oldApps = Dictionary(older.apps.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
-        var newApps = Dictionary(newer.apps.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
-        var changes: [AppChange] = []
+    typealias Matches = (
+        previousByPath: [String: AppRecord], removed: [AppRecord], added: [AppRecord]
+    )
+
+    static func match(_ older: [AppRecord], _ newer: [AppRecord]) -> Matches {
+        var oldApps = Dictionary(older.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+        var newApps = Dictionary(newer.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+        var previousByPath: [String: AppRecord] = [:]
 
         // 先按安装路径匹配。
         for path in Set(oldApps.keys).intersection(newApps.keys) {
-            guard let before = oldApps.removeValue(forKey: path),
-                  let after = newApps.removeValue(forKey: path) else { continue }
-            if hasMaterialChange(before: before, after: after) {
-                changes.append(AppChange(id: path, kind: .updated, before: before, after: after))
-            }
+            guard let before = oldApps[path], let after = newApps[path],
+                  before.bundleIdentifier?.isEmpty != false || after.bundleIdentifier?.isEmpty != false
+                    || before.bundleIdentifier == after.bundleIdentifier else { continue }
+            previousByPath[path] = before
+            oldApps.removeValue(forKey: path)
+            newApps.removeValue(forKey: path)
         }
 
         // 再按唯一的 Bundle ID 匹配，识别被移动过位置的应用。
         let oldByBundleID = Dictionary(grouping: oldApps.values.compactMap { app in
-            app.bundleIdentifier.map { ($0, app) }
+            app.bundleIdentifier.flatMap { $0.isEmpty ? nil : ($0, app) }
         }, by: \.0)
         let newByBundleID = Dictionary(grouping: newApps.values.compactMap { app in
-            app.bundleIdentifier.map { ($0, app) }
+            app.bundleIdentifier.flatMap { $0.isEmpty ? nil : ($0, app) }
         }, by: \.0)
 
         for bundleID in Set(oldByBundleID.keys).intersection(newByBundleID.keys) {
@@ -192,21 +197,27 @@ struct AppChange: Identifiable, Hashable, Sendable {
                   let after = newByBundleID[bundleID]?.first?.1 else { continue }
             oldApps.removeValue(forKey: before.path)
             newApps.removeValue(forKey: after.path)
-            if hasMaterialChange(before: before, after: after) {
-                changes.append(AppChange(
-                    id: "\(before.path)→\(after.path)",
-                    kind: .updated,
-                    before: before,
-                    after: after
-                ))
-            }
+            previousByPath[after.path] = before
         }
 
-        changes.append(contentsOf: oldApps.values.map {
-            AppChange(id: $0.path, kind: .removed, before: $0, after: nil)
+        return (previousByPath, Array(oldApps.values), Array(newApps.values))
+    }
+
+    static func compare(_ older: AppSnapshot, _ newer: AppSnapshot) -> [AppChange] {
+        let matches = match(older.apps, newer.apps)
+        var seenAfterPaths = Set<String>()
+        var changes = newer.apps.compactMap { after -> AppChange? in
+            guard seenAfterPaths.insert(after.path).inserted else { return nil }
+            guard let before = matches.previousByPath[after.path],
+                  hasMaterialChange(before: before, after: after) else { return nil }
+            let id = before.path == after.path ? after.path : "\(before.path)→\(after.path)"
+            return AppChange(id: id, kind: .updated, before: before, after: after)
+        }
+        changes.append(contentsOf: matches.removed.map {
+            AppChange(id: "removed:\($0.path)", kind: .removed, before: $0, after: nil)
         })
-        changes.append(contentsOf: newApps.values.map {
-            AppChange(id: $0.path, kind: .added, before: nil, after: $0)
+        changes.append(contentsOf: matches.added.map {
+            AppChange(id: "added:\($0.path)", kind: .added, before: nil, after: $0)
         })
 
         return changes.sorted {

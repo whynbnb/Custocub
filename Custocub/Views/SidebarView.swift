@@ -71,7 +71,7 @@ struct SidebarView: View {
                     isSelected: store.sidebarSelection == .updated
                 )
                 .tag(SidebarSelection.updated)
-                .help(Text(L.t("与最近一次快照对比，版本或安装来源发生变化的应用")))
+                .help(Text(L.t("版本、构建号或安装来源与最近本机快照不同的应用")))
 
                 SidebarRow(
                     title: "已卸载",

@@ -66,13 +66,13 @@ struct UpdatedAppsView: View {
                     symbol: "arrow.up.circle.fill",
                     tint: .blue,
                     count: store.updatedCount,
-                    summary: "版本或安装来源与最近快照不同的应用",
+                    summary: "版本、构建号或安装来源与最近本机快照不同的应用",
                     snapshot: snapshot
                 )
                 Divider()
                 FilterBar()
                 Divider()
-                AppTable(apps: store.updatedApps, emptyMessage: "没有版本或来源变化的应用")
+                AppTable(apps: store.updatedApps, emptyMessage: "没有版本、构建号或来源变化的应用")
             } else {
                 NoSnapshotPrompt()
             }

@@ -47,6 +47,7 @@ struct SelectedAppContext {
     let snapshot: AppSnapshot?
     /// 「已更新」列表里，这个应用在最近快照中的旧版本号。
     var previousVersion: String? = nil
+    var previousBuild: String? = nil
     /// 「已更新」列表里，安装来源发生变化时最近快照中的旧来源。
     var previousSource: AppSource? = nil
 }
@@ -79,10 +80,13 @@ final class CustocubStore: ObservableObject {
             if identityChanged {
                 invalidateIdentityCaches()
             }
+            latestMatchesCache = nil
         }
     }
     @Published private(set) var snapshots: [AppSnapshot] = [] {
         didSet {
+            historicalMatches.removeAll()
+            latestMatchesCache = nil
             iconHistoryCache.removeAll()
             iconHistoryCountCache.removeAll()
             duplicateBundleCache = nil
@@ -98,6 +102,13 @@ final class CustocubStore: ObservableObject {
     private var iconHistoryCountCache: [String: Int] = [:]
     /// 同一 Bundle ID 同时出现在多份应用里时，用路径区分这些变体。
     private var duplicateBundleCache: Set<String>?
+    private var historicalMatches: [HistoryPair: [String: AppRecord]] = [:]
+    private var latestMatchesCache: AppChange.Matches?
+
+    private struct HistoryPair: Hashable {
+        let older: UUID
+        let newer: UUID
+    }
     @Published var sidebarSelection: SidebarSelection? = .source(nil)
     @Published var selectedAppID: String?
     /// 「全部快照」页面里当前浏览的快照。
@@ -340,12 +351,13 @@ final class CustocubStore: ObservableObject {
 
         case .updated:
             guard let app = updatedApps.first(where: { $0.id == selectedAppID }) else { return nil }
-            let old = latestSnapshot?.apps.first { comparisonKey(for: $0) == comparisonKey(for: app) }
+            let old = latestAppMatches?.previousByPath[app.path]
             return SelectedAppContext(
                 app: app,
                 galleryItem: nil,
                 snapshot: nil,
-                previousVersion: old.flatMap { Self.versionChanged(from: $0, to: app) ? $0.version : nil },
+                previousVersion: old.flatMap { normalized($0.version) != normalized(app.version) ? $0.displayVersion : nil },
+                previousBuild: old.flatMap { normalized($0.build) != normalized(app.build) ? ($0.build ?? L.t("未知")) : nil },
                 previousSource: old.flatMap { Self.sourceChanged(from: $0, to: app) ? $0.source : nil }
             )
 
@@ -435,12 +447,12 @@ final class CustocubStore: ObservableObject {
     var galleryDisplayItems: [GalleryItem] {
         guard let snapshot = gallerySnapshot else { return galleryItems }
 
-        let liveKeys = Set(apps.map { comparisonKey(for: $0) })
+        let installedPaths = Set(previousAppsForLiveHistory(in: snapshot).values.map(\.path))
         return snapshot.apps.map { app in
             GalleryItem(
                 id: app.path,
                 app: app,
-                status: liveKeys.contains(comparisonKey(for: app)) ? .installed : .uninstalled,
+                status: installedPaths.contains(app.path) ? .installed : .uninstalled,
                 lastSeenAt: snapshot.createdAt,
                 snapshotName: snapshot.name
             )
@@ -766,30 +778,80 @@ final class CustocubStore: ObservableObject {
         iconHistoryCountCache.removeAll()
     }
 
+    private var latestAppMatches: AppChange.Matches? {
+        guard hasScanned, let snapshot = latestSnapshot else { return nil }
+        if let latestMatchesCache { return latestMatchesCache }
+        let matches = AppChange.match(snapshot.apps, apps)
+        latestMatchesCache = matches
+        return matches
+    }
+
     /// 最近快照之后新安装的应用：当前有、快照里没有。
     var newlyInstalledApps: [AppRecord] {
-        guard hasScanned, let snapshot = latestSnapshot else { return [] }
-        let snapshotKeys = Set(snapshot.apps.map { comparisonKey(for: $0) })
-        return apps.filter { !snapshotKeys.contains(comparisonKey(for: $0)) }
+        (latestAppMatches?.added ?? []).sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
     }
 
     /// 最近快照里记录过、版本或安装来源已经变化、且当前仍在的应用。
     var updatedApps: [AppRecord] {
-        guard hasScanned, let snapshot = latestSnapshot else { return [] }
-        var previous: [String: AppRecord] = [:]
-        for app in snapshot.apps {
-            previous[comparisonKey(for: app)] = app
-        }
+        guard let previous = latestAppMatches?.previousByPath else { return [] }
         return apps.filter { app in
-            guard let old = previous[comparisonKey(for: app)] else { return false }
-            return Self.versionChanged(from: old, to: app)
+            guard let old = previous[app.path] else { return false }
+            return normalized(old.version) != normalized(app.version)
+                || normalized(old.build) != normalized(app.build)
                 || Self.sourceChanged(from: old, to: app)
         }
     }
 
+    private func previousApps(in older: AppSnapshot, before newer: AppSnapshot) -> [String: AppRecord] {
+        let key = HistoryPair(older: older.id, newer: newer.id)
+        if let matches = historicalMatches[key] { return matches }
+        let matches = AppChange.match(older.apps, newer.apps).previousByPath
+        historicalMatches[key] = matches
+        return matches
+    }
+
+    // Walk captures so a moved variant stays connected when its sibling can be matched by path.
+    private func historicalAppearances(for app: AppRecord) -> [(AppSnapshot, AppRecord)] {
+        let ordered = snapshots.sorted { $0.createdAt < $1.createdAt }
+        let anchor = app.iconSnapshotID.flatMap { id in ordered.firstIndex { $0.id == id } }
+        let historicalAnchor = anchor ?? (apps.contains(where: { $0.path == app.path && $0.lastSeenAt == app.lastSeenAt })
+            ? nil : ordered.lastIndex { $0.apps.contains(app) })
+        var following = app
+        var newer = historicalAnchor.map { ordered[$0] }
+        var result: [(AppSnapshot, AppRecord)] = []
+        if let newer { result.append((newer, app)) }
+
+        for snapshot in ordered.prefix(historicalAnchor ?? ordered.count).reversed() {
+            let matches = newer.map { previousApps(in: snapshot, before: $0) }
+                ?? previousAppsForLiveHistory(in: snapshot)
+            guard let previous = matches[following.path] else { continue }
+            result.append((snapshot, previous))
+            following = previous
+            newer = snapshot
+        }
+        result.reverse()
+        if let anchor = historicalAnchor {
+            following = app
+            var older = ordered[anchor]
+            for snapshot in ordered.dropFirst(anchor + 1) {
+                let matches = previousApps(in: older, before: snapshot)
+                guard let next = snapshot.apps.first(where: { matches[$0.path]?.path == following.path }) else { continue }
+                result.append((snapshot, next))
+                following = next
+                older = snapshot
+            }
+        }
+        return result
+    }
+
+    private func previousAppsForLiveHistory(in snapshot: AppSnapshot) -> [String: AppRecord] {
+        // A live scan has a stable identity until the next scan.
+        previousApps(in: snapshot, before: AppSnapshot(id: liveSnapshotID, name: "", apps: apps))
+    }
+
     /// 从历史快照中提取图标变化；连续相同的图标只保留第一次出现的快照。
     func iconHistory(for app: AppRecord) -> [AppIconHistoryEntry] {
-        let key = comparisonKey(for: app)
+        let key = "\(app.path)|\(app.bundleIdentifier ?? "")|\(app.iconSnapshotID?.uuidString ?? "")"
         if let cached = iconHistoryCache[key] {
             return cached
         }
@@ -797,10 +859,7 @@ final class CustocubStore: ObservableObject {
         var entries: [AppIconHistoryEntry] = []
         var lastFingerprint: String?
 
-        for snapshot in snapshots.sorted(by: { $0.createdAt < $1.createdAt }) {
-            guard let item = snapshot.apps.first(where: { comparisonKey(for: $0) == key }) else {
-                continue
-            }
+        for (snapshot, item) in historicalAppearances(for: app) {
             let fingerprint = item.iconFingerprint
                 ?? item.iconData.map { SnapshotIconStore.fingerprint(for: $0) }
             guard let fingerprint, !fingerprint.isEmpty else { continue }
@@ -838,17 +897,14 @@ final class CustocubStore: ObservableObject {
     }
 
     private func iconHistoryFingerprintCount(for app: AppRecord) -> Int {
-        let key = comparisonKey(for: app)
+        let key = "\(app.path)|\(app.bundleIdentifier ?? "")|\(app.iconSnapshotID?.uuidString ?? "")"
         if let cached = iconHistoryCountCache[key] {
             return cached
         }
 
         var count = 0
         var lastFingerprint: String?
-        for snapshot in snapshots.sorted(by: { $0.createdAt < $1.createdAt }) {
-            guard let item = snapshot.apps.first(where: { comparisonKey(for: $0) == key }) else {
-                continue
-            }
+        for (snapshot, item) in historicalAppearances(for: app) {
             let fingerprint = item.iconFingerprint
                 ?? item.iconData.map { SnapshotIconStore.fingerprint(for: $0) }
             guard let fingerprint, !fingerprint.isEmpty else { continue }
@@ -863,9 +919,6 @@ final class CustocubStore: ObservableObject {
 
     /// 汇总一个应用在全部历史快照中的档案。
     func appStory(for app: AppRecord) -> AppStory {
-        let key = comparisonKey(for: app)
-        let ordered = snapshots.sorted { $0.createdAt < $1.createdAt }
-
         var firstSeen: AppSnapshot?
         var lastSeen: AppSnapshot?
         var appearances = 0
@@ -875,11 +928,7 @@ final class CustocubStore: ObservableObject {
         var lastBuild: String?
         var lastSource: AppSource?
 
-        for snapshot in ordered {
-            guard let item = snapshot.apps.first(where: { comparisonKey(for: $0) == key }) else {
-                continue
-            }
-
+        for (snapshot, item) in historicalAppearances(for: app) {
             appearances += 1
             if firstSeen == nil { firstSeen = snapshot }
             lastSeen = snapshot
@@ -915,7 +964,9 @@ final class CustocubStore: ObservableObject {
             }
         }
 
-        let liveKeys = Set(apps.map { comparisonKey(for: $0) })
+        let referenceApps = snapshots.first { $0.id == app.iconSnapshotID }?.apps
+            ?? snapshots.first { $0.apps.contains(app) }?.apps ?? [app]
+        let isCurrentlyInstalled = AppChange.match(referenceApps, apps).previousByPath.values.contains { $0.path == app.path }
 
         return AppStory(
             app: app,
@@ -926,7 +977,7 @@ final class CustocubStore: ObservableObject {
             versions: versions,
             sourceChanges: sourceChanges,
             iconHistory: iconHistory(for: app),
-            isCurrentlyInstalled: liveKeys.contains(key)
+            isCurrentlyInstalled: isCurrentlyInstalled
         )
     }
 
@@ -936,9 +987,7 @@ final class CustocubStore: ObservableObject {
 
     /// 最近快照里记录过、但当前已经没有安装的应用。
     var uninstalledSinceLastSnapshot: [AppRecord] {
-        guard hasScanned, let snapshot = latestSnapshot else { return [] }
-        let liveKeys = Set(apps.map { comparisonKey(for: $0) })
-        return snapshot.apps.filter { !liveKeys.contains(comparisonKey(for: $0)) }
+        (latestAppMatches?.removed ?? []).sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
     }
 
     var newlyInstalledCount: Int { newlyInstalledApps.count }
@@ -953,17 +1002,6 @@ final class CustocubStore: ObservableObject {
     /// 安装来源（App Store、Homebrew、Steam 等）是否发生变化。
     private static func sourceChanged(from old: AppRecord, to new: AppRecord) -> Bool {
         old.source != new.source
-    }
-
-    private static func versionChanged(from old: AppRecord, to new: AppRecord) -> Bool {
-        let oldVersion = old.version?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let newVersion = new.version?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !oldVersion.isEmpty || !newVersion.isEmpty {
-            return oldVersion != newVersion
-        }
-        let oldBuild = old.build?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let newBuild = new.build?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return oldBuild != newBuild
     }
 
     // MARK: - Filtering
@@ -1173,6 +1211,7 @@ final class CustocubStore: ObservableObject {
         let iconChangePaths = Set(iconChanges.map(\.path))
 
         apps = scannedApps
+        historicalMatches.removeAll()
         hasScanned = true
         lastScanAt = Date()
         isScanning = false
