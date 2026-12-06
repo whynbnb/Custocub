@@ -363,7 +363,8 @@ final class BrewStore: ObservableObject {
     // MARK: - 版本检测
 
     private var versionTask: Task<Void, Never>?
-    private var inventoryTask: Task<BrewInventory?, Never>?
+    private var inventoryTask: Task<Void, Never>?
+    private var cleanupTask: Task<BrewCleanupReport?, Never>?
 
     /// 重新检测版本，用于用户升级 Homebrew 后手动刷新。
     func refreshVersion() async {
@@ -1157,34 +1158,40 @@ final class BrewStore: ObservableObject {
     // MARK: - 加载
 
     func load(force: Bool = false) async {
-        guard !isLoading, !isRunningCommand else { return }
+        guard isAvailable, !isRunningCommand else { return }
+        if let inventoryTask {
+            await inventoryTask.value
+            guard inventoryTask.isCancelled, isAvailable, !isRunningCommand else { return }
+            if self.inventoryTask != nil { return }
+        }
         if !force, let lastLoadedAt, Date().timeIntervalSince(lastLoadedAt) < 15 {
             return
         }
-        // 开关关闭或本机未安装 Homebrew 时界面会显示对应状态，无需弹出错误。
-        guard isAvailable else { return }
 
         isLoading = true
         hasAttemptedLoad = true
-        defer { isLoading = false }
-
-        let task = Task { await BrewService.loadInventory() }
-        inventoryTask = task
-        let result = await task.value
-        guard !task.isCancelled, isEnabled else { return }
-        inventoryTask = nil
-        if let loaded = result {
-            inventory = loaded
-            inventoryRevision &+= 1
-            lastLoadedAt = Date()
-            hasLoaded = true
-            let validIDs = Set(loaded.all.map(\.id))
-            if let selectedPackageID, !validIDs.contains(selectedPackageID) {
-                self.selectedPackageID = nil
+        let task = Task {
+            defer {
+                isLoading = false
+                inventoryTask = nil
             }
-        } else {
-            errorMessage = L.t("无法读取 Homebrew 包列表。")
+            let result = await BrewService.loadInventory()
+            guard !Task.isCancelled, isEnabled else { return }
+            if let loaded = result {
+                inventory = loaded
+                inventoryRevision &+= 1
+                lastLoadedAt = Date()
+                hasLoaded = true
+                let validIDs = Set(loaded.all.map(\.id))
+                if let selectedPackageID, !validIDs.contains(selectedPackageID) {
+                    self.selectedPackageID = nil
+                }
+            } else {
+                errorMessage = L.t("无法读取 Homebrew 包列表。")
+            }
         }
+        inventoryTask = task
+        await task.value
     }
 
     // MARK: - 命令执行
@@ -1214,6 +1221,7 @@ final class BrewStore: ObservableObject {
 
         let commandLine = (["brew"] + arguments).joined(separator: " ")
         isRunningCommand = true
+        inventoryTask?.cancel()
         appendLog(.command, "$ " + commandLine)
 
         let started = Date()
@@ -1299,11 +1307,11 @@ final class BrewStore: ObservableObject {
         versionTask?.cancel()
         versionTask = nil
         inventoryTask?.cancel()
-        inventoryTask = nil
         tapsTask?.cancel()
         servicesTask?.cancel()
         configTask?.cancel()
         doctorTask?.cancel()
+        cleanupTask?.cancel()
         catalogTask?.cancel()
         popularityTask?.cancel()
         tapDiscoveryTask?.cancel()
@@ -1652,9 +1660,15 @@ final class BrewStore: ObservableObject {
         }
 
         isAnalyzingCleanup = true
-        defer { isAnalyzingCleanup = false }
-
-        cleanupReport = await BrewCleanupService.analyze()
+        defer {
+            isAnalyzingCleanup = false
+            cleanupTask = nil
+        }
+        let task = Task { await BrewCleanupService.analyze() }
+        cleanupTask = task
+        let report = await task.value
+        guard !task.isCancelled, isEnabled else { return }
+        cleanupReport = report
         lastCleanupAnalyzedAt = Date()
     }
 
