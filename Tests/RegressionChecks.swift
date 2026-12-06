@@ -199,9 +199,17 @@ struct RegressionChecks {
         precondition(first.apps.first { $0.path.contains("Simulator") }?.source == .manual)
         let wrapped = first.apps.first { $0.path.contains("Wrapper") }
         precondition(wrapped?.source == .manual && wrapped?.isIOSApp == true && wrapped?.executablePath == executable.path)
+        let otherBundle = wrapper.appendingPathComponent("AHelper.app", isDirectory: true)
+        try FileManager.default.createDirectory(at: otherBundle, withIntermediateDirectories: true)
+        try writePlist(["CFBundleIdentifier": "test.helper"], to: otherBundle.appendingPathComponent("Info.plist"))
+        try FileManager.default.createSymbolicLink(
+            at: wrapper.deletingLastPathComponent().appendingPathComponent("WrappedBundle"),
+            withDestinationURL: contents.deletingLastPathComponent()
+        )
         try writePlist(["itemId": 123], to: wrapper.appendingPathComponent("iTunesMetadata.plist"))
         let second = await AppScanner().scan(roots: [root.path], toolboxIndex: toolbox, steamIndex: steam)
         precondition(second.apps.first { $0.path.contains("Wrapper") }?.source == .appStoreIOS)
+        precondition(second.apps.first { $0.path.contains("Wrapper") }?.executablePath?.hasSuffix("/Nested.app/Contents/MacOS/Fixture") == true)
     }
 
     private static func writePlist(_ dictionary: [String: Any], to url: URL) throws {

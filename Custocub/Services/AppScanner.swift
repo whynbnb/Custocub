@@ -325,24 +325,21 @@ struct AppScanner: Sendable {
             )
         }
 
-        // 2. Apple 芯片上运行的 iPhone / iPad 应用：App.app/Wrapper/xxx.app/Info.plist
+        // 2. WrappedBundle 指向实际运行的应用，优先于枚举包装目录。
+        let wrappedAlias = appURL.appendingPathComponent("WrappedBundle")
+        if fileManager.fileExists(atPath: wrappedAlias.path),
+           let bundle = wrappedBundleInfo(at: wrappedAlias.resolvingSymlinksInPath()) {
+            return bundle
+        }
+
+        // 3. 兼容没有 WrappedBundle 链接的包装结构。
         let wrapperCandidates = [
             appURL.appendingPathComponent("Wrapper", isDirectory: true),
             appURL.appendingPathComponent("Contents/Wrapper", isDirectory: true)
         ]
 
         for wrapper in wrapperCandidates {
-            if let wrapped = firstApplication(in: wrapper),
-               let bundle = wrappedBundleInfo(at: wrapped) {
-                return bundle
-            }
-        }
-
-        // 3. WrappedBundle 符号链接
-        let wrappedAlias = appURL.appendingPathComponent("WrappedBundle")
-        if fileManager.fileExists(atPath: wrappedAlias.path) {
-            let resolved = wrappedAlias.resolvingSymlinksInPath()
-            if let bundle = wrappedBundleInfo(at: resolved) {
+            if let bundle = firstWrappedApplication(in: wrapper) {
                 return bundle
             }
         }
@@ -385,17 +382,17 @@ struct AppScanner: Sendable {
         )
     }
 
-    private static func firstApplication(in directory: URL) -> URL? {
+    private static func firstWrappedApplication(in directory: URL) -> AppBundleInfo? {
         guard let contents = try? FileManager.default.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: [.isDirectoryKey],
             options: [.skipsHiddenFiles]
         ) else { return nil }
 
-        return contents
+        let candidates = contents
             .filter { $0.pathExtension.lowercased() == "app" }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-            .first { existingInfoPlist(in: $0) != nil }
+        return candidates.lazy.compactMap { wrappedBundleInfo(at: $0) }.first
     }
 
     private static func existingInfoPlist(in appURL: URL) -> URL? {
@@ -462,7 +459,8 @@ struct AppScanner: Sendable {
         guard bundle.isIOS else { return false }
         return ["Wrapper", "Contents/Wrapper"].contains { directory in
             let url = appURL.appendingPathComponent(directory).appendingPathComponent("iTunesMetadata.plist")
-            return readInfoPlist(url)?["itemId"] as? NSNumber != nil
+            let id = readInfoPlist(url).flatMap { stringValue($0["itemId"]) }.flatMap(Int64.init)
+            return (id ?? 0) > 0
         }
     }
 
