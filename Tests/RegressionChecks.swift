@@ -10,6 +10,7 @@ struct RegressionChecks {
         checkCaskComparison()
         checkSourceInference()
         checkSteamShortcuts()
+        try await checkSourcePrecedence(in: directory)
         try await checkIOSScan(in: directory)
         try await checkSteamScan(in: directory)
         await checkBrewOutput()
@@ -170,6 +171,40 @@ struct RegressionChecks {
         precondition(SteamDetector.shortcutAppID(in: "open steam://run/42other\n") == nil)
     }
 
+    private static func checkSourcePrecedence(in directory: URL) async throws {
+        let root = directory.appendingPathComponent("Source fixtures")
+        var brewPaths = Set<String>()
+        for name in ["Store", "Brew", "Toolbox", "Steam"] {
+            let app = root.appendingPathComponent("\(name).app")
+            let contents = app.appendingPathComponent("Contents")
+            try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+            brewPaths.insert(app.standardizedFileURL.path.lowercased())
+            if name != "Brew" {
+                let receipt = contents.appendingPathComponent("_MASReceipt/receipt")
+                try FileManager.default.createDirectory(at: receipt.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data().write(to: receipt)
+            }
+        }
+        let brew = HomebrewIndex(appNames: [], caskNames: [], installedAppPaths: brewPaths)
+        let toolboxPath = root.appendingPathComponent("Toolbox.app").standardizedFileURL.path
+        let toolbox = JetBrainsToolboxIndex(installLocations: [toolboxPath], resolvedLocations: [])
+        let steam = root.appendingPathComponent("Steam.app/Contents")
+        let script = steam.appendingPathComponent("MacOS/run.sh")
+        try FileManager.default.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try writePlist(["CFBundleExecutable": "run.sh"], to: steam.appendingPathComponent("Info.plist"))
+        try Data("open steam://run/42\n".utf8).write(to: script)
+
+        let result = await AppScanner().scan(
+            roots: [root.path], toolboxIndex: toolbox, steamIndex: SteamLibraryIndex(commonDirectories: []), brewIndex: brew
+        )
+        let sources = Dictionary(uniqueKeysWithValues: result.apps.map { ($0.displayName, $0.source) })
+        precondition(sources == [
+            "Store": .appStore, "Brew": .homebrew, "Toolbox": .jetbrainsToolbox, "Steam": .steam
+        ], "\(sources)")
+        precondition(result.apps.allSatisfy { !$0.hasInferredSource })
+        precondition(result.apps.first { $0.source == .steam }?.steamAppID == "42")
+    }
+
     private static func checkIOSScan(in directory: URL) async throws {
         let root = directory.appendingPathComponent("App fixtures")
         let simulator = root.appendingPathComponent("CustocubSimulatorFixture.app/Contents/Info.plist")
@@ -191,7 +226,8 @@ struct RegressionChecks {
             resolvedLocations: [external.resolvingSymlinksInPath().standardizedFileURL.path]
         )
         let steam = SteamLibraryIndex(commonDirectories: [])
-        let first = await AppScanner().scan(roots: [root.path], toolboxIndex: toolbox, steamIndex: steam)
+        let brew = HomebrewIndex(appNames: [], caskNames: [], installedAppPaths: [])
+        let first = await AppScanner().scan(roots: [root.path], toolboxIndex: toolbox, steamIndex: steam, brewIndex: brew)
         let externalApp = first.apps.first { $0.path.hasSuffix("/CustocubToolboxFixture.app") }
         precondition(externalApp?.source == .jetbrainsToolbox)
         precondition(AppScanner.covers(path: external.path, roots: first.roots))
@@ -207,7 +243,7 @@ struct RegressionChecks {
             withDestinationURL: contents.deletingLastPathComponent()
         )
         try writePlist(["itemId": 123], to: wrapper.appendingPathComponent("iTunesMetadata.plist"))
-        let second = await AppScanner().scan(roots: [root.path], toolboxIndex: toolbox, steamIndex: steam)
+        let second = await AppScanner().scan(roots: [root.path], toolboxIndex: toolbox, steamIndex: steam, brewIndex: brew)
         precondition(second.apps.first { $0.path.contains("Wrapper") }?.source == .appStoreIOS)
         precondition(second.apps.first { $0.path.contains("Wrapper") }?.executablePath?.hasSuffix("/Nested.app/Contents/MacOS/Fixture") == true)
     }
@@ -236,11 +272,12 @@ struct RegressionChecks {
             gameIDsByDirectory: [gameDirectory.resolvingSymlinksInPath().standardizedFileURL.path: "42"]
         )
         let toolbox = JetBrainsToolboxIndex(installLocations: [], resolvedLocations: [])
-        let withShortcut = await AppScanner().scan(roots: [shortcuts.path], toolboxIndex: toolbox, steamIndex: steam)
-        let withoutShortcut = await AppScanner().scan(roots: [], toolboxIndex: toolbox, steamIndex: steam)
+        let brew = HomebrewIndex(appNames: [], caskNames: [], installedAppPaths: [])
+        let withShortcut = await AppScanner().scan(roots: [shortcuts.path], toolboxIndex: toolbox, steamIndex: steam, brewIndex: brew)
+        let withoutShortcut = await AppScanner().scan(roots: [], toolboxIndex: toolbox, steamIndex: steam, brewIndex: brew)
         let offlineLibrary = directory.appendingPathComponent("Offline Steam Library/steamapps/common").path
         let withoutManifest = SteamLibraryIndex(commonDirectories: steam.commonDirectories + [offlineLibrary])
-        let sameName = await AppScanner().scan(roots: [shortcuts.path], toolboxIndex: toolbox, steamIndex: withoutManifest)
+        let sameName = await AppScanner().scan(roots: [shortcuts.path], toolboxIndex: toolbox, steamIndex: withoutManifest, brewIndex: brew)
         precondition(!sameName.steamLibraryApps.contains { $0.fileName == "Game" })
         precondition(!sameName.roots.contains(offlineLibrary))
         precondition(SteamLibraryIndex.installDirectory(in: #""installdir" "Game Folder""#) == "Game Folder")
@@ -256,7 +293,7 @@ struct RegressionChecks {
         let linkedApps = directory.appendingPathComponent("Linked Apps")
         try FileManager.default.createDirectory(at: linkedApps, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: linkedApps.appendingPathComponent("Game.app"), withDestinationURL: game)
-        let withLink = await AppScanner().scan(roots: [linkedApps.path], toolboxIndex: toolbox, steamIndex: steam)
+        let withLink = await AppScanner().scan(roots: [linkedApps.path], toolboxIndex: toolbox, steamIndex: steam, brewIndex: brew)
         precondition(withLink.apps.count == 1 && withLink.apps.first?.source == .steam)
         precondition(withLink.steamLibraryApps.isEmpty)
     }

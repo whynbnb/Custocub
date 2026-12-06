@@ -100,11 +100,13 @@ struct SteamLibraryIndex: Sendable {
         return SteamLibraryIndex(commonDirectories: commonDirectories, gameIDsByDirectory: games)
     }
 
-    func contains(resolvedPath: String) -> Bool {
-        AppScanner.covers(path: resolvedPath, roots: commonDirectories) || gameDirectory(for: resolvedPath) != nil
+    func isInsideLibrary(resolvedPath: String) -> Bool {
+        // The scanner already standardized this path.
+        commonDirectories.contains { resolvedPath == $0 || resolvedPath.hasPrefix($0 + "/") }
     }
 
     func gameDirectory(for path: String) -> String? {
+        guard !gameIDsByDirectory.isEmpty else { return nil }
         var directory = (path as NSString).deletingLastPathComponent
         while !directory.isEmpty && directory != "/" {
             if gameIDsByDirectory[directory] != nil { return directory }

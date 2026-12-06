@@ -25,16 +25,22 @@ struct AppScanner: Sendable {
     func scan(
         roots: [String] = Self.roots,
         toolboxIndex: JetBrainsToolboxIndex? = nil,
-        steamIndex: SteamLibraryIndex? = nil
+        steamIndex: SteamLibraryIndex? = nil,
+        brewIndex: HomebrewIndex? = nil
     ) async -> Result {
         await Task.detached(priority: .userInitiated) {
-            Self.scanSynchronously(roots: roots, toolboxIndex: toolboxIndex ?? .build(), steamIndex: steamIndex ?? .build())
+            let started = Date()
+            return Self.scanSynchronously(
+                roots: roots, toolboxIndex: toolboxIndex ?? .build(), steamIndex: steamIndex ?? .build(),
+                brewIndex: brewIndex ?? .build(), started: started
+            )
         }.value
     }
 
-    private static func scanSynchronously(roots: [String], toolboxIndex: JetBrainsToolboxIndex, steamIndex: SteamLibraryIndex) -> Result {
-        let started = Date()
-        let brewIndex = HomebrewIndex.build()
+    private static func scanSynchronously(
+        roots: [String], toolboxIndex: JetBrainsToolboxIndex, steamIndex: SteamLibraryIndex,
+        brewIndex: HomebrewIndex, started: Date
+    ) -> Result {
         let ownBundlePrefix: String? = AppConstants.developerBundlePrefix
         // An unmounted Steam library is outside the current scan, not an empty library.
         let steamRoots = steamIndex.commonDirectories.filter { FileManager.default.fileExists(atPath: $0) }
@@ -211,48 +217,16 @@ struct AppScanner: Sendable {
         let architectures = executableURL.map { MachOReader.architectures(of: $0) } ?? []
 
         let isSystem = isSystemPath(originalPath) || isSystemPath(resolvedPath)
-        let isIOS = bundle.isIOS
-        let homebrewMatch = brewIndex.match(appURL: appURL, resolvedPath: resolvedPath)
-        let steamShortcutID = SteamDetector.shortcutAppID(for: appURL, info: info)
-        let steamGameID = steamIndex.gameDirectory(for: resolvedPath).flatMap { steamIndex.gameIDsByDirectory[$0] }
-        let isSteam = steamShortcutID != nil || steamIndex.contains(resolvedPath: resolvedPath)
-        let isToolboxApp = toolboxIndex.contains(path: originalPath, resolvedPath: resolvedPath)
+        let source = isSystem ? SourceMatch(source: .system) : classifySource(
+            appURL: appURL, resolvedURL: resolvedURL, resolvedPath: resolvedPath, bundle: bundle,
+            brewIndex: brewIndex, steamIndex: steamIndex, toolboxIndex: toolboxIndex
+        )
         let isOwnApp: Bool? = {
             guard let ownBundlePrefix,
                   let bundleIdentifier,
                   !bundleIdentifier.isEmpty else { return nil }
             return bundleIdentifier.lowercased().hasPrefix(ownBundlePrefix)
         }()
-        let hasReceipt = hasAppStoreReceipt(
-            appURL: appURL,
-            resolvedURL: resolvedURL,
-            bundle: bundle
-        )
-
-        let source: AppSource
-        if isSystem {
-            source = .system
-        } else if isIOS && hasReceipt {
-            source = .appStoreIOS
-        } else if isSteam {
-            // Steam 快捷方式的 run.sh + steam://run/<appid> 特征非常明确，
-            // 优先于名称可能撞车的 Homebrew Cask 判断。
-            source = .steam
-        } else if isToolboxApp {
-            // 只认 Toolbox state.json 中记录的真实安装路径。
-            source = .jetbrainsToolbox
-        } else if hasReceipt {
-            source = .appStore
-        } else if homebrewMatch == .installedPath {
-            source = .homebrew
-        } else if hasSpotlightAppStoreID(at: resolvedURL) {
-            source = isIOS ? .appStoreIOS : .appStore
-        } else if homebrewMatch == .nameOnly {
-            source = .homebrew
-        } else {
-            source = .manual
-        }
-
         let bundleValues = try? resolvedURL.resourceValues(forKeys: [
             .creationDateKey,
             .contentModificationDateKey,
@@ -302,10 +276,10 @@ struct AppScanner: Sendable {
             version: version,
             build: build,
             executablePath: executablePath,
-            source: source,
+            source: source.source,
             isSystemApp: isSystem,
             architectures: architectures,
-            isIOSApp: isIOS,
+            isIOSApp: bundle.isIOS,
             wrappedAppPath: bundle.wrappedAppPath,
             sizeInBytes: nil,
             installedAt: installedAt,
@@ -313,12 +287,52 @@ struct AppScanner: Sendable {
             minimumSystemVersion: minimumSystemVersion,
             iconData: nil,
             lastSeenAt: now,
-            steamAppID: source == .steam ? (steamShortcutID ?? steamGameID) : nil,
+            steamAppID: source.steamAppID,
             isOwnApp: isOwnApp,
-            isSourceInferred: (source == .homebrew && homebrewMatch == .nameOnly)
-                || (source.isAppStore && !hasReceipt),
-            isSteamShortcut: source == .steam ? steamShortcutID != nil : nil
+            isSourceInferred: source.isInferred,
+            isSteamShortcut: source.isSteamShortcut
         )
+    }
+
+    private struct SourceMatch {
+        let source: AppSource
+        var isInferred = false
+        var steamAppID: String? = nil
+        var isSteamShortcut: Bool? = nil
+    }
+
+    private static func classifySource(
+        appURL: URL, resolvedURL: URL, resolvedPath: String, bundle: AppBundleInfo,
+        brewIndex: HomebrewIndex, steamIndex: SteamLibraryIndex, toolboxIndex: JetBrainsToolboxIndex
+    ) -> SourceMatch {
+        if bundle.isIOS && hasAppStoreReceipt(appURL: appURL, resolvedURL: resolvedURL, bundle: bundle) {
+            return SourceMatch(source: .appStoreIOS)
+        }
+        if let appID = SteamDetector.shortcutAppID(for: appURL, info: bundle.info) {
+            return SourceMatch(source: .steam, steamAppID: appID, isSteamShortcut: true)
+        }
+        let gameID = steamIndex.gameDirectory(for: resolvedPath).flatMap { steamIndex.gameIDsByDirectory[$0] }
+        if gameID != nil || steamIndex.isInsideLibrary(resolvedPath: resolvedPath) {
+            return SourceMatch(source: .steam, steamAppID: gameID, isSteamShortcut: false)
+        }
+        if toolboxIndex.contains(path: appURL.path, resolvedPath: resolvedPath) {
+            return SourceMatch(source: .jetbrainsToolbox)
+        }
+        if !bundle.isIOS && hasAppStoreReceipt(appURL: appURL, resolvedURL: resolvedURL, bundle: bundle) {
+            return SourceMatch(source: .appStore)
+        }
+        let homebrewMatch = brewIndex.match(appURL: appURL, resolvedPath: resolvedPath)
+        if homebrewMatch == .installedPath {
+            return SourceMatch(source: .homebrew)
+        }
+        // Spotlight 和同名 Cask 都只是兜底，不能覆盖明确的路径或包内证据。
+        if hasSpotlightAppStoreID(at: resolvedURL) {
+            return SourceMatch(source: bundle.isIOS ? .appStoreIOS : .appStore, isInferred: true)
+        }
+        if homebrewMatch == .nameOnly {
+            return SourceMatch(source: .homebrew, isInferred: true)
+        }
+        return SourceMatch(source: .manual)
     }
 
     private static func loadBundleInfo(appURL: URL) -> AppBundleInfo {
@@ -457,19 +471,12 @@ struct AppScanner: Sendable {
         bundle: AppBundleInfo
     ) -> Bool {
         let fileManager = FileManager.default
-        var candidates: [URL] = [
-            appURL.appendingPathComponent("Contents/_MASReceipt/receipt"),
-            appURL.appendingPathComponent("_MASReceipt/receipt"),
-            resolvedURL.appendingPathComponent("Contents/_MASReceipt/receipt"),
-            resolvedURL.appendingPathComponent("_MASReceipt/receipt")
-        ]
-
-        if let wrapped = bundle.wrappedAppURL {
-            candidates.append(wrapped.appendingPathComponent("_MASReceipt/receipt"))
-            candidates.append(wrapped.appendingPathComponent("Contents/_MASReceipt/receipt"))
-        }
-
-        if candidates.contains(where: { fileManager.fileExists(atPath: $0.path) }) { return true }
+        // The resolved path has the same contents as the original symlink.
+        let receiptLocations = ["Contents/_MASReceipt/receipt", "_MASReceipt/receipt"]
+        if receiptLocations.contains(where: { location in
+            fileManager.fileExists(atPath: resolvedURL.appendingPathComponent(location).path)
+                || bundle.wrappedAppURL.map { fileManager.fileExists(atPath: $0.appendingPathComponent(location).path) } == true
+        }) { return true }
         guard bundle.isIOS else { return false }
         return ["Wrapper", "Contents/Wrapper"].contains { directory in
             let url = appURL.appendingPathComponent(directory).appendingPathComponent("iTunesMetadata.plist")
