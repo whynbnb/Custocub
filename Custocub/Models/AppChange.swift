@@ -78,7 +78,9 @@ struct AppChange: Identifiable, Hashable, Sendable {
         append(.bundleIdentifier, before.bundleIdentifier, after.bundleIdentifier)
         append(.path, before.path, after.path)
         append(.resolvedPath, before.resolvedPath, after.resolvedPath)
-        append(.source, before.source.title, after.source.title)
+        if after.hasSourceChange(from: before) {
+            append(.source, before.source.title, after.source.title)
+        }
         append(.steamAppID, before.steamAppID, after.steamAppID)
         append(.ownApp, before.isOwn ? L.t("是") : L.t("否"), after.isOwn ? L.t("是") : L.t("否"))
         append(.systemType, before.typeTitle, after.typeTitle)
@@ -154,6 +156,10 @@ struct AppChange: Identifiable, Hashable, Sendable {
         new.iconFingerprint = nil
         old.iconSnapshotID = nil
         new.iconSnapshotID = nil
+        if !after.hasSourceChange(from: before) {
+            old.source = new.source
+        }
+        old.isSourceInferred = new.hasInferredSource
 
         if old.sizeInBytes == nil || new.sizeInBytes == nil {
             old.sizeInBytes = nil

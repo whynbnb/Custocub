@@ -358,7 +358,7 @@ final class CustocubStore: ObservableObject {
                 snapshot: nil,
                 previousVersion: old.flatMap { normalized($0.version) != normalized(app.version) ? $0.displayVersion : nil },
                 previousBuild: old.flatMap { normalized($0.build) != normalized(app.build) ? ($0.build ?? L.t("未知")) : nil },
-                previousSource: old.flatMap { Self.sourceChanged(from: $0, to: app) ? $0.source : nil }
+                previousSource: old.flatMap { app.hasSourceChange(from: $0) ? $0.source : nil }
             )
 
         case .uninstalled:
@@ -798,7 +798,7 @@ final class CustocubStore: ObservableObject {
             guard let old = previous[app.path] else { return false }
             return normalized(old.version) != normalized(app.version)
                 || normalized(old.build) != normalized(app.build)
-                || Self.sourceChanged(from: old, to: app)
+                || app.hasSourceChange(from: old)
         }
     }
 
@@ -904,7 +904,7 @@ final class CustocubStore: ObservableObject {
 
         var count = 0
         var lastFingerprint: String?
-        for (snapshot, item) in historicalAppearances(for: app) {
+        for (_, item) in historicalAppearances(for: app) {
             let fingerprint = item.iconFingerprint
                 ?? item.iconData.map { SnapshotIconStore.fingerprint(for: $0) }
             guard let fingerprint, !fingerprint.isEmpty else { continue }
@@ -951,7 +951,7 @@ final class CustocubStore: ObservableObject {
                 lastBuild = build
             }
 
-            if sourceChanges.isEmpty || item.source != lastSource {
+            if !item.hasInferredSource, item.source != lastSource {
                 sourceChanges.append(
                     AppStory.SourceEntry(
                         snapshotID: snapshot.id,
@@ -997,11 +997,6 @@ final class CustocubStore: ObservableObject {
     private static func iconSignature(for app: AppRecord) -> String {
         let updated = app.updatedAt?.timeIntervalSince1970 ?? 0
         return "\(app.version ?? "")|\(app.build ?? "")|\(updated)"
-    }
-
-    /// 安装来源（App Store、Homebrew、Steam 等）是否发生变化。
-    private static func sourceChanged(from old: AppRecord, to new: AppRecord) -> Bool {
-        old.source != new.source
     }
 
     // MARK: - Filtering

@@ -77,23 +77,29 @@ struct HomebrewIndex: Sendable {
         )
     }
 
-    func contains(appURL: URL, resolvedPath: String) -> Bool {
+    enum Match {
+        case installedPath, nameOnly, none
+    }
+
+    func match(appURL: URL, resolvedPath: String) -> Match {
         let resolved = resolvedPath.lowercased()
-        if resolved.contains("/caskroom/") { return true }
-        if appURL.path.lowercased().contains("/caskroom/") { return true }
+        if Self.isCaskroomPath(resolvedPath) || Self.isCaskroomPath(appURL.path) { return .installedPath }
 
         let original = appURL.standardizedFileURL.path.lowercased()
-        if installedAppPaths.contains(original) { return true }
-        if installedAppPaths.contains(resolved) { return true }
+        if installedAppPaths.contains(original) || installedAppPaths.contains(resolved) { return .installedPath }
 
         let bundleName = appURL.lastPathComponent.lowercased()
-        if appNames.contains(bundleName) { return true }
+        if appNames.contains(bundleName) { return .nameOnly }
 
         // 某些 cask 的 app 文件名和 token 不同，但通常包含 token。
         let normalizedName = bundleName
             .replacingOccurrences(of: ".app", with: "")
             .replacingOccurrences(of: " ", with: "-")
-        return caskNames.contains(normalizedName)
+        return caskNames.contains(normalizedName) ? .nameOnly : .none
+    }
+
+    static func isCaskroomPath(_ path: String) -> Bool {
+        caskroomRoots.contains { path.hasPrefix($0 + "/") }
     }
 
     /// 解析 Homebrew 安装收据里的 pkgutil 收据 ID，再查询这些 pkg 安装了哪些 .app。

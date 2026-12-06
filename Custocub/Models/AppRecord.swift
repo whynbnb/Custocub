@@ -29,6 +29,16 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
     var lastSeenAt: Date
     var steamAppID: String? = nil
     var isOwnApp: Bool? = nil
+    var isSourceInferred: Bool? = nil
+
+    var hasInferredSource: Bool {
+        isSourceInferred ?? (source == .homebrew
+            && !HomebrewIndex.isCaskroomPath(resolvedPath) && !HomebrewIndex.isCaskroomPath(path))
+    }
+
+    func hasSourceChange(from previous: AppRecord) -> Bool {
+        source != previous.source && !hasInferredSource && !previous.hasInferredSource
+    }
 
     var id: String { path }
 
@@ -203,6 +213,7 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
             && lhs.minimumSystemVersion == rhs.minimumSystemVersion
             && lhs.steamAppID == rhs.steamAppID
             && lhs.isOwnApp == rhs.isOwnApp
+            && lhs.hasInferredSource == rhs.hasInferredSource
     }
 
     func hash(into hasher: inout Hasher) {

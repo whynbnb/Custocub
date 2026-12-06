@@ -147,7 +147,7 @@ struct AppScanner: Sendable {
 
         let isSystem = isSystemPath(originalPath) || isSystemPath(resolvedPath)
         let isIOS = bundle.isIOS
-        let isHomebrew = brewIndex.contains(appURL: appURL, resolvedPath: resolvedPath)
+        let homebrewMatch = brewIndex.match(appURL: appURL, resolvedPath: resolvedPath)
         let steamAppID = SteamDetector.shortcutAppID(for: appURL, info: info)
         let isSteam = steamAppID != nil || steamIndex.contains(resolvedPath: resolvedPath)
         let isToolboxApp = toolboxIndex.contains(path: originalPath, resolvedPath: resolvedPath)
@@ -175,10 +175,12 @@ struct AppScanner: Sendable {
         } else if isToolboxApp {
             // 只认 Toolbox state.json 中记录的真实安装路径。
             source = .jetbrainsToolbox
-        } else if isHomebrew {
+        } else if homebrewMatch == .installedPath {
             source = .homebrew
         } else if hasReceipt {
             source = .appStore
+        } else if homebrewMatch == .nameOnly {
+            source = .homebrew
         } else {
             source = .manual
         }
@@ -244,7 +246,8 @@ struct AppScanner: Sendable {
             iconData: nil,
             lastSeenAt: now,
             steamAppID: steamAppID,
-            isOwnApp: isOwnApp
+            isOwnApp: isOwnApp,
+            isSourceInferred: source == .homebrew && homebrewMatch == .nameOnly
         )
     }
 
