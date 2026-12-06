@@ -187,6 +187,8 @@
 "扫描不完整，部分目录无法读取。" = "The scan is incomplete because some directories could not be read.";
 "部分目录未完成扫描，新增或移除结果可能不完整。" = "Some directories were not scanned; additions or removals may be incomplete.";
 "%@（按名称推测）" = "%@ (inferred from name)";
+"%@（推测）" = "%@ (inferred)";
+"手动安装或来源未识别" = "Manual or Unidentified";
 "版本、构建号或安装来源与最近本机快照不同的应用" = "Apps whose version, build, or install source differs from the latest local snapshot";
 "没有版本、构建号或来源变化的应用" = "No apps with a version, build, or install source change";
 "架构" = "Architecture";

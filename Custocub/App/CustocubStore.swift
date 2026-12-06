@@ -977,7 +977,7 @@ final class CustocubStore: ObservableObject {
                 lastBuild = build
             }
 
-            if !item.hasInferredSource, item.source != lastSource {
+            if item.hasSourceEvidence, item.source != lastSource {
                 sourceChanges.append(
                     AppStory.SourceEntry(
                         snapshotID: snapshot.id,

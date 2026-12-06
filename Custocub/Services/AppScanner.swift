@@ -194,7 +194,11 @@ struct AppScanner: Sendable {
             source = .jetbrainsToolbox
         } else if hasReceipt {
             source = .appStore
-        } else if homebrewMatch != .none {
+        } else if homebrewMatch == .installedPath {
+            source = .homebrew
+        } else if hasSpotlightAppStoreID(at: resolvedURL) {
+            source = .appStore
+        } else if homebrewMatch == .nameOnly {
             source = .homebrew
         } else {
             source = .manual
@@ -262,7 +266,8 @@ struct AppScanner: Sendable {
             lastSeenAt: now,
             steamAppID: steamAppID,
             isOwnApp: isOwnApp,
-            isSourceInferred: source == .homebrew && homebrewMatch == .nameOnly
+            isSourceInferred: (source == .homebrew && homebrewMatch == .nameOnly)
+                || (source == .appStore && !hasReceipt)
         )
     }
 
@@ -430,17 +435,15 @@ struct AppScanner: Sendable {
             candidates.append(wrapped.appendingPathComponent("Contents/_MASReceipt/receipt"))
         }
 
-        if candidates.contains(where: { fileManager.fileExists(atPath: $0.path) }) {
-            return true
-        }
+        return candidates.contains { fileManager.fileExists(atPath: $0.path) }
+    }
 
-        // Spotlight 元数据兜底。即使收据被清理，也能识别 App Store 应用。
-        if let item = MDItemCreate(nil, resolvedURL.path as CFString),
-           MDItemCopyAttribute(item, "kMDItemAppStoreAdamID" as CFString) != nil {
-            return true
-        }
-
-        return false
+    // Spotlight 可补齐缺失的包内收据，但不应覆盖当前管理器的明确路径。
+    private static func hasSpotlightAppStoreID(at url: URL) -> Bool {
+        guard let item = MDItemCreate(nil, url.path as CFString),
+              let value = MDItemCopyAttribute(item, "kMDItemAppStoreAdamID" as CFString) else { return false }
+        let id = (value as? NSNumber)?.int64Value ?? (value as? String).flatMap(Int64.init)
+        return (id ?? 0) > 0
     }
 
     private static func isSystemPath(_ path: String) -> Bool {

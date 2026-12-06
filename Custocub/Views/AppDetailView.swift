@@ -164,7 +164,7 @@ struct AppDetailView: View {
                         TypeBadge(isSystem: app.isSystemApp)
                         Spacer()
                     }
-                    DetailRow(label: "来源", value: app.hasInferredSource ? L.t("%@（按名称推测）", app.source.title) : app.source.title)
+                    DetailRow(label: "来源", value: app.sourceDisplayTitle)
                     if let previousSource = context.previousSource {
                         DetailRow(
                             label: "安装来源变化",

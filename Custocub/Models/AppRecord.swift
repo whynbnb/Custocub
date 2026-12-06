@@ -37,7 +37,17 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
     }
 
     func hasSourceChange(from previous: AppRecord) -> Bool {
-        source != previous.source && !hasInferredSource && !previous.hasInferredSource
+        source != previous.source && hasSourceEvidence && previous.hasSourceEvidence
+    }
+
+    var hasSourceEvidence: Bool { source != .manual && !hasInferredSource }
+
+    var sourceDisplayTitle: String {
+        if source == .manual { return L.t("手动安装或来源未识别") }
+        if hasInferredSource {
+            return L.t(source == .homebrew ? "%@（按名称推测）" : "%@（推测）", source.title)
+        }
+        return source.title
     }
 
     var id: String { path }

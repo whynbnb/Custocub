@@ -125,6 +125,12 @@ struct RegressionChecks {
         precondition(!inferred.hasSourceChange(from: app))
         inferred.isSourceInferred = false
         precondition(inferred.hasSourceChange(from: app))
+        var unknown = app
+        unknown.source = .manual
+        precondition(!unknown.hasSourceChange(from: inferred) && !inferred.hasSourceChange(from: unknown))
+        var spotlight = app
+        spotlight.isSourceInferred = true
+        precondition(!spotlight.hasSourceChange(from: inferred))
         let receipt = ["uninstall_artifacts": [["app": ["Example.app"]]]]
         let config = Data(#"{"default":{"appdir":"/Applications"},"explicit":{"appdir":"/Custom"}}"#.utf8)
         precondition(HomebrewIndex.appArtifactPaths(in: receipt, configData: config) == ["/custom/example.app"])
