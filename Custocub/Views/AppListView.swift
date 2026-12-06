@@ -341,7 +341,7 @@ private struct InstalledHeader: View {
                     Image(systemName: "info.circle")
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                        .help(Text(L.t("仅扫描以下应用目录：%@", AppScanner.roots.joined(separator: "\n"))))
+                        .help(Text(L.t("扫描位置：%@", store.scanRoots.joined(separator: "\n"))))
                         .accessibilityLabel("扫描说明")
                 }
                 .layoutPriority(1)

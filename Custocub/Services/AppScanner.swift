@@ -5,6 +5,7 @@ struct AppScanner: Sendable {
     struct Result: Sendable {
         let apps: [AppRecord]
         let unreadablePaths: [String]
+        let roots: [String]
     }
 
     static var roots: [String] {
@@ -15,23 +16,23 @@ struct AppScanner: Sendable {
 
     static func covers(path: String, roots: [String] = roots) -> Bool {
         let path = URL(fileURLWithPath: path).standardizedFileURL.path
-        return roots.contains { path.hasPrefix($0 + "/") }
+        return roots.contains { path == $0 || path.hasPrefix($0 + "/") }
     }
 
     /// 快速扫描：只解析元数据，不计算体积和图标。返回速度通常在 1 秒以内。
-    func scan(roots: [String] = Self.roots) async -> Result {
+    func scan(roots: [String] = Self.roots, toolboxIndex: JetBrainsToolboxIndex? = nil) async -> Result {
         await Task.detached(priority: .userInitiated) {
-            Self.scanSynchronously(roots: roots)
+            Self.scanSynchronously(roots: roots, toolboxIndex: toolboxIndex ?? .build())
         }.value
     }
 
-    private static func scanSynchronously(roots: [String]) -> Result {
+    private static func scanSynchronously(roots: [String], toolboxIndex: JetBrainsToolboxIndex) -> Result {
         let started = Date()
         let brewIndex = HomebrewIndex.build()
         let steamIndex = SteamLibraryIndex.build()
-        let toolboxIndex = JetBrainsToolboxIndex.build()
         let ownBundlePrefix: String? = AppConstants.developerBundlePrefix
-        let (discovered, unreadablePaths) = discoverApplications(roots: roots)
+        let scanRoots = roots + toolboxIndex.installLocations.sorted()
+        let (discovered, unreadablePaths) = discoverApplications(roots: scanRoots)
         let now = Date()
 
         var records: [AppRecord] = []
@@ -59,7 +60,7 @@ struct AppScanner: Sendable {
         #if DEBUG
         print("[Custocub] 扫描 \(records.count) 个应用，用时 \(String(format: "%.2f", Date().timeIntervalSince(started))) 秒")
         #endif
-        return Result(apps: records, unreadablePaths: unreadablePaths)
+        return Result(apps: records, unreadablePaths: unreadablePaths, roots: scanRoots)
     }
 
     private struct DiscoveredApp {
@@ -73,8 +74,21 @@ struct AppScanner: Sendable {
         var seenResolvedPaths = Set<String>()
         var unreadablePaths = Set<String>()
 
+        func recordApplication(at url: URL) {
+            let resolved = url.resolvingSymlinksInPath()
+            var isDirectory: ObjCBool = false
+            guard fileManager.fileExists(atPath: resolved.path, isDirectory: &isDirectory), isDirectory.boolValue else { return }
+            let key = resolved.standardizedFileURL.path
+            guard seenResolvedPaths.insert(key).inserted else { return }
+            results.append(DiscoveredApp(url: url, resolvedURL: resolved))
+        }
+
         for root in roots {
             let rootURL = URL(fileURLWithPath: root, isDirectory: true)
+            if rootURL.pathExtension.lowercased() == "app" {
+                recordApplication(at: rootURL)
+                continue
+            }
 
             guard let enumerator = fileManager.enumerator(
                 at: rootURL,
@@ -99,13 +113,7 @@ struct AppScanner: Sendable {
                 if url.pathExtension.lowercased() != "app" { continue }
 
                 enumerator.skipDescendants()
-
-                let resolved = url.resolvingSymlinksInPath()
-                var isDirectory: ObjCBool = false
-                guard fileManager.fileExists(atPath: resolved.path, isDirectory: &isDirectory), isDirectory.boolValue else { continue }
-                let key = resolved.standardizedFileURL.path
-                guard seenResolvedPaths.insert(key).inserted else { continue }
-                results.append(DiscoveredApp(url: url, resolvedURL: resolved))
+                recordApplication(at: url)
             }
         }
 

@@ -133,6 +133,7 @@ final class CustocubStore: ObservableObject {
     @Published private(set) var lastScanAt: Date?
     @Published private(set) var hasScanned = false
     @Published private(set) var unreadableScanPaths: [String] = []
+    @Published private(set) var scanRoots = AppScanner.roots
 
     @Published var errorMessage: String?
     @Published var statusMessage = ""
@@ -319,7 +320,7 @@ final class CustocubStore: ObservableObject {
             apps: apps
         )
         snapshot.unreadableScanPaths = unreadableScanPaths
-        snapshot.scanRoots = AppScanner.roots
+        snapshot.scanRoots = scanRoots
         return snapshot
     }
 
@@ -482,7 +483,7 @@ final class CustocubStore: ObservableObject {
     }
 
     private func missingAppStatus(_ app: AppRecord) -> GalleryItem.Status {
-        if !hasScanned || !unreadableScanPaths.isEmpty || !AppScanner.covers(path: app.path)
+        if !hasScanned || !unreadableScanPaths.isEmpty || !AppScanner.covers(path: app.path, roots: scanRoots)
             || app.isInstalled || FileManager.default.fileExists(atPath: app.resolvedPath) {
             return .unverified
         }
@@ -1237,6 +1238,7 @@ final class CustocubStore: ObservableObject {
 
         apps = scannedApps
         unreadableScanPaths = scan.unreadablePaths
+        scanRoots = scan.roots
         historicalMatches.removeAll()
         hasScanned = true
         lastScanAt = Date()
@@ -1448,7 +1450,7 @@ final class CustocubStore: ObservableObject {
         )
         snapshot.captureDeviceID = Self.captureDeviceID
         snapshot.unreadableScanPaths = unreadableScanPaths
-        snapshot.scanRoots = AppScanner.roots
+        snapshot.scanRoots = scanRoots
         snapshot.casksCaptured = inventory?.caskListComplete ?? false
 
         do {

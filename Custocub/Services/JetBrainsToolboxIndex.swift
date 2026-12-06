@@ -14,16 +14,15 @@ struct JetBrainsToolboxIndex: Sendable {
             isDirectory: true
         )
 
-        var paths = stateInstallLocations(toolboxRoot: toolboxRoot)
+        var paths = installedBundles(from: stateInstallLocations(toolboxRoot: toolboxRoot))
         if paths.isEmpty {
-            paths = channelInstallLocations(toolboxRoot: toolboxRoot)
+            paths = installedBundles(from: channelInstallLocations(toolboxRoot: toolboxRoot))
         }
 
         var installLocations = Set<String>()
         var resolvedLocations = Set<String>()
 
-        for path in paths where !path.isEmpty {
-            guard fileManager.fileExists(atPath: path) else { continue }
+        for path in paths {
             let url = URL(fileURLWithPath: path)
             installLocations.insert(url.standardizedFileURL.path)
             resolvedLocations.insert(url.resolvingSymlinksInPath().standardizedFileURL.path)
@@ -33,6 +32,14 @@ struct JetBrainsToolboxIndex: Sendable {
             installLocations: installLocations,
             resolvedLocations: resolvedLocations
         )
+    }
+
+    private static func installedBundles(from paths: Set<String>) -> Set<String> {
+        paths.filter { path in
+            var isDirectory: ObjCBool = false
+            return (path as NSString).pathExtension.lowercased() == "app"
+                && FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+        }
     }
 
     func contains(path: String, resolvedPath: String) -> Bool {

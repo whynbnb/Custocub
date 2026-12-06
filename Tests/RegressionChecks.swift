@@ -183,13 +183,22 @@ struct RegressionChecks {
         try Data().write(to: executable)
         let nonBundle = root.appendingPathComponent("CustocubRegularFileFixture.app")
         try Data().write(to: nonBundle)
-        let first = await AppScanner().scan(roots: [root.path])
+        let external = directory.appendingPathComponent("External Tools/CustocubToolboxFixture.app")
+        try FileManager.default.createDirectory(at: external, withIntermediateDirectories: true)
+        let toolbox = JetBrainsToolboxIndex(
+            installLocations: [external.standardizedFileURL.path],
+            resolvedLocations: [external.resolvingSymlinksInPath().standardizedFileURL.path]
+        )
+        let first = await AppScanner().scan(roots: [root.path], toolboxIndex: toolbox)
+        let externalApp = first.apps.first { $0.path.hasSuffix("/CustocubToolboxFixture.app") }
+        precondition(externalApp?.source == .jetbrainsToolbox)
+        precondition(AppScanner.covers(path: external.path, roots: first.roots))
         precondition(!first.apps.contains { $0.path == nonBundle.path })
         precondition(first.apps.first { $0.path.contains("Simulator") }?.source == .manual)
         let wrapped = first.apps.first { $0.path.contains("Wrapper") }
         precondition(wrapped?.source == .manual && wrapped?.isIOSApp == true && wrapped?.executablePath == executable.path)
         try writePlist(["itemId": 123], to: wrapper.appendingPathComponent("iTunesMetadata.plist"))
-        let second = await AppScanner().scan(roots: [root.path])
+        let second = await AppScanner().scan(roots: [root.path], toolboxIndex: toolbox)
         precondition(second.apps.first { $0.path.contains("Wrapper") }?.source == .appStoreIOS)
     }
 
