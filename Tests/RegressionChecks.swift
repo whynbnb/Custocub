@@ -241,15 +241,24 @@ struct RegressionChecks {
         let offlineLibrary = directory.appendingPathComponent("Offline Steam Library/steamapps/common").path
         let withoutManifest = SteamLibraryIndex(commonDirectories: steam.commonDirectories + [offlineLibrary])
         let sameName = await AppScanner().scan(roots: [shortcuts.path], toolboxIndex: toolbox, steamIndex: withoutManifest)
-        precondition(!sameName.apps.contains { !$0.isSteamShortcutApp && $0.fileName == "Game" })
+        precondition(!sameName.steamLibraryApps.contains { $0.fileName == "Game" })
         precondition(!sameName.roots.contains(offlineLibrary))
         precondition(SteamLibraryIndex.installDirectory(in: #""installdir" "Game Folder""#) == "Game Folder")
         precondition(withShortcut.apps.count == 1 && withShortcut.apps.first?.isSteamShortcutApp == true,
                      withShortcut.apps.map { "\($0.path) [\($0.steamAppID ?? "–")]" }.joined(separator: ", "))
-        precondition(withoutShortcut.apps.count == 1 && withoutShortcut.apps.first?.source == .steam)
-        precondition(withoutShortcut.apps.first?.steamAppID == "42" && withoutShortcut.apps.first?.isSteamShortcutApp == false)
-        let matches = AppChange.match(withShortcut.apps, withoutShortcut.apps)
+        precondition(withShortcut.steamLibraryApps.isEmpty)
+        precondition(withoutShortcut.apps.isEmpty && withoutShortcut.roots.isEmpty)
+        precondition(withoutShortcut.steamLibraryApps.count == 1 && withoutShortcut.steamLibraryApps.first?.source == .steam)
+        precondition(withoutShortcut.steamLibraryApps.first?.steamAppID == "42" && withoutShortcut.steamLibraryApps.first?.isSteamShortcutApp == false)
+        let matches = AppChange.match(withShortcut.apps, withoutShortcut.steamLibraryApps)
         precondition(matches.added.isEmpty && matches.removed.isEmpty && matches.previousByPath.count == 1)
+
+        let linkedApps = directory.appendingPathComponent("Linked Apps")
+        try FileManager.default.createDirectory(at: linkedApps, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: linkedApps.appendingPathComponent("Game.app"), withDestinationURL: game)
+        let withLink = await AppScanner().scan(roots: [linkedApps.path], toolboxIndex: toolbox, steamIndex: steam)
+        precondition(withLink.apps.count == 1 && withLink.apps.first?.source == .steam)
+        precondition(withLink.steamLibraryApps.isEmpty)
     }
 
     private static func record(name: String) -> AppRecord {

@@ -5,6 +5,7 @@ struct InstalledAppsView: View {
     @EnvironmentObject private var store: CustocubStore
 
     private var isOwnMode: Bool { store.activeSelection == .own }
+    private var isSteamMode: Bool { store.activeSelection == .source(.steam) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -14,17 +15,17 @@ struct InstalledAppsView: View {
                 InstalledHeader()
             }
             Divider()
-            ScanCoverageNotice()
+            ScanCoverageNotice(paths: store.unreadableScanPaths + (isSteamMode ? store.unreadableSteamLibraryPaths : []))
             FilterBar()
             Divider()
             AppTable(
-                apps: store.apps,
+                apps: store.installedListApps,
                 emptyMessage: isOwnMode
                     ? L.t("没有匹配个人应用前缀的应用")
                     : (store.hasScanned ? L.t("没有发现应用") : L.t("尚未扫描。点击工具栏的「扫描应用」开始。"))
             )
         }
-        .navigationTitle(isOwnMode ? L.t("开发者的应用") : L.t("已安装应用"))
+        .navigationTitle(isOwnMode ? L.t("开发者的应用") : (isSteamMode ? "Steam" : L.t("已安装应用")))
     }
 }
 
@@ -103,7 +104,7 @@ struct UninstalledAppsView: View {
                     snapshot: snapshot
                 )
                 Divider()
-                ScanCoverageNotice()
+                ScanCoverageNotice(paths: store.unreadableScanPaths)
                 FilterBar()
                 Divider()
                 AppTable(apps: store.uninstalledSinceLastSnapshot, emptyMessage: store.unreadableScanPaths.isEmpty
@@ -117,17 +118,17 @@ struct UninstalledAppsView: View {
 }
 
 private struct ScanCoverageNotice: View {
-    @EnvironmentObject private var store: CustocubStore
+    let paths: [String]
 
     var body: some View {
-        if !store.unreadableScanPaths.isEmpty {
+        if !paths.isEmpty {
             Label("扫描不完整，部分目录无法读取。", systemImage: "exclamationmark.circle")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 6)
-                .help(store.unreadableScanPaths.joined(separator: "\n"))
+                .help(paths.joined(separator: "\n"))
         }
     }
 }
@@ -336,7 +337,7 @@ private struct InstalledHeader: View {
             // 下面的指标行是分来源明细，继续用彩色胶囊。两种样式区分层级。
             HStack(alignment: .center, spacing: 12) {
                 HStack(spacing: 7) {
-                    Text("已安装应用")
+                    Text(store.activeSelection == .source(.steam) ? "Steam" : L.t("已安装应用"))
                         .font(.title2.weight(.semibold))
                     Image(systemName: "info.circle")
                         .font(.callout)
@@ -361,13 +362,19 @@ private struct InstalledHeader: View {
             MetricChipRow {
                 MetricChip(title: "App Store", value: "\(store.sourceCounts[.appStore, default: 0] + store.sourceCounts[.appStoreIOS, default: 0])", symbol: "bag", color: .blue)
                 MetricChip(title: "Homebrew", value: "\(store.sourceCounts[.homebrew, default: 0])", symbol: "mug", color: .orange)
-                if store.sourceCounts[.steam, default: 0] > 0 {
-                    MetricChip(title: "Steam", value: "\(store.sourceCounts[.steam, default: 0])", symbol: "gamecontroller", color: AppSource.steam.color)
+                let steamCount = store.activeSelection == .source(.steam) ? store.steamCategoryCount : store.sourceCounts[.steam, default: 0]
+                if steamCount > 0 {
+                    MetricChip(title: "Steam", value: "\(steamCount)", symbol: "gamecontroller", color: AppSource.steam.color)
                 }
                 if store.sourceCounts[.jetbrainsToolbox, default: 0] > 0 {
                     MetricChip(title: "Toolbox", value: "\(store.sourceCounts[.jetbrainsToolbox, default: 0])", symbol: "wrench.and.screwdriver", color: AppSource.jetbrainsToolbox.color)
                 }
                 MetricChip(title: "占用", value: store.totalSizeText, symbol: "internaldrive", color: .purple)
+            }
+            if store.activeSelection == .source(.steam) && !store.steamLibraryApps.isEmpty {
+                Text(L.t("仅在 Steam 库中的游戏不计入应用总数和总占用。"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(16)

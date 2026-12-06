@@ -61,6 +61,7 @@ private struct SidebarCache: Codable {
     var galleryCount: Int
     var uninstalledCount: Int
     var sourceCounts: [String: Int]
+    var steamLibraryCount: Int?
     var lastScanAt: Date
     var systemCount: Int?
     var thirdPartyCount: Int?
@@ -83,6 +84,7 @@ final class CustocubStore: ObservableObject {
             latestMatchesCache = nil
         }
     }
+    @Published private(set) var steamLibraryApps: [AppRecord] = []
     @Published private(set) var snapshots: [AppSnapshot] = [] {
         didSet {
             historicalMatches.removeAll()
@@ -133,6 +135,7 @@ final class CustocubStore: ObservableObject {
     @Published private(set) var lastScanAt: Date?
     @Published private(set) var hasScanned = false
     @Published private(set) var unreadableScanPaths: [String] = []
+    @Published private(set) var unreadableSteamLibraryPaths: [String] = []
     @Published private(set) var scanRoots = AppScanner.roots
 
     @Published var errorMessage: String?
@@ -168,7 +171,7 @@ final class CustocubStore: ObservableObject {
     private let liveSnapshotID = UUID()
     private var cachedSidebar: SidebarCache?
 
-    private static let sidebarCacheKey = "sidebarCache.v2"
+    private static let sidebarCacheKey = "sidebarCache.v3"
 
     init(
         repository: SnapshotRepository = SnapshotRepository(),
@@ -220,6 +223,20 @@ final class CustocubStore: ObservableObject {
     var installedCount: Int {
         if usesCachedSidebar, let cachedSidebar { return cachedSidebar.installedCount }
         return apps.count
+    }
+
+    var installedListApps: [AppRecord] {
+        guard activeSelection == .source(.steam) else { return apps }
+        return apps.filter { $0.source == .steam || $0.managerSource == .steam } + steamLibraryApps
+    }
+
+    var steamCategoryCount: Int {
+        let libraryCount = usesCachedSidebar ? (cachedSidebar?.steamLibraryCount ?? 0) : steamLibraryApps.count
+        return sourceCounts[.steam, default: 0] + libraryCount
+    }
+
+    func isSteamLibraryOnly(_ app: AppRecord) -> Bool {
+        steamLibraryApps.contains { $0.id == app.id }
     }
     var systemCount: Int {
         if usesCachedSidebar, let cachedSidebar, let cached = cachedSidebar.systemCount {
@@ -353,7 +370,7 @@ final class CustocubStore: ObservableObject {
 
         switch activeSelection {
         case .own, .source:
-            guard let app = apps.first(where: { $0.id == selectedAppID }) else { return nil }
+            guard let app = installedListApps.first(where: { $0.id == selectedAppID }) else { return nil }
             return SelectedAppContext(app: app, galleryItem: nil, snapshot: nil)
 
         case .newlyInstalled:
@@ -384,7 +401,7 @@ final class CustocubStore: ObservableObject {
             return nil
 
         case .gallery, .favorites, .collection:
-            if let item = galleryDisplayItems.first(where: { $0.app.id == selectedAppID }) {
+            if let item = galleryScopedItems.first(where: { $0.app.id == selectedAppID }) {
                 return SelectedAppContext(app: item.app, galleryItem: item, snapshot: nil)
             }
             guard gallerySnapshot == nil,
@@ -422,7 +439,7 @@ final class CustocubStore: ObservableObject {
         }
 
         var seenHistoricalKeys = Set<String>()
-        var seenPaths = Set(apps.map(\.path))
+        var seenPaths = Set(apps.map(\.path) + steamLibraryApps.map(\.path))
 
         for snapshot in snapshots {
             let installedPaths = Set(previousAppsForLiveHistory(in: snapshot).values.map(\.path))
@@ -484,6 +501,7 @@ final class CustocubStore: ObservableObject {
 
     private func missingAppStatus(_ app: AppRecord) -> GalleryItem.Status {
         if !hasScanned || !unreadableScanPaths.isEmpty || !AppScanner.covers(path: app.path, roots: scanRoots)
+            || isSteamLibraryOnly(app)
             || app.isInstalled || FileManager.default.fileExists(atPath: app.resolvedPath) {
             return .unverified
         }
@@ -492,16 +510,27 @@ final class CustocubStore: ObservableObject {
 
     /// 展示框当前作用域内的应用：展示框、收藏或某个合集。
     var galleryScopedItems: [GalleryItem] {
+        let items = galleryDisplayItems
         switch activeSelection {
         case .favorites:
-            return galleryDisplayItems.filter { isFavorite($0.app) }
+            return (items + currentSteamLibraryCollectionItems).filter { isFavorite($0.app) }
         case .collection(let id):
             guard let collection = collection(id) else { return [] }
-            return galleryDisplayItems.filter {
+            return (items + currentSteamLibraryCollectionItems).filter {
                 collectionContains(collection.appKeys, app: $0.app)
             }
         default:
-            return galleryDisplayItems
+            return items
+        }
+    }
+
+    private var currentSteamLibraryCollectionItems: [GalleryItem] {
+        gallerySnapshotID == nil ? steamLibraryCollectionItems : []
+    }
+
+    private var steamLibraryCollectionItems: [GalleryItem] {
+        steamLibraryApps.map {
+            GalleryItem(id: $0.id, app: $0, status: .installed, lastSeenAt: lastScanAt, snapshotName: nil)
         }
     }
 
@@ -564,7 +593,7 @@ final class CustocubStore: ObservableObject {
         saveCollections()
     }
 
-    var favoriteCount: Int { galleryItems.count { isFavorite($0.app) } }
+    var favoriteCount: Int { (galleryItems + steamLibraryCollectionItems).count { isFavorite($0.app) } }
 
     @discardableResult
     func createCollection(named name: String, containing app: AppRecord? = nil) -> UUID {
@@ -633,7 +662,7 @@ final class CustocubStore: ObservableObject {
 
     /// 侧边栏合集徽章：按实际能展示的应用计数。
     func collectionItemCount(_ collection: AppCollection) -> Int {
-        galleryItems.count { collectionContains(collection.appKeys, app: $0.app) }
+        (galleryItems + steamLibraryCollectionItems).count { collectionContains(collection.appKeys, app: $0.app) }
     }
 
     private static var collectionsFileURL: URL {
@@ -994,7 +1023,8 @@ final class CustocubStore: ObservableObject {
 
         let referenceApps = snapshots.first { $0.id == app.iconSnapshotID }?.apps
             ?? snapshots.first { $0.apps.contains(app) }?.apps ?? [app]
-        let isCurrentlyInstalled = AppChange.match(referenceApps, apps).previousByPath.values.contains { $0.path == app.path }
+        let isCurrentlyInstalled = isSteamLibraryOnly(app)
+            || AppChange.match(referenceApps, apps).previousByPath.values.contains { $0.path == app.path }
 
         return AppStory(
             app: app,
@@ -1150,6 +1180,7 @@ final class CustocubStore: ObservableObject {
             uninstalledCount: gallery.count { $0.status == .uninstalled },
             sourceCounts: Dictionary(uniqueKeysWithValues: sourceCounts
                 .map { ($0.key.rawValue, $0.value) }),
+            steamLibraryCount: steamLibraryApps.count,
             lastScanAt: lastScanAt,
             systemCount: apps.count { $0.isSystemApp },
             thirdPartyCount: apps.count { !$0.isSystemApp },
@@ -1195,14 +1226,14 @@ final class CustocubStore: ObservableObject {
         }
 
         let scan = await scanner.scan()
-        var scannedApps = scan.apps
+        var scannedApps = scan.apps + scan.steamLibraryApps
         var cacheHits = 0
 
         if !fullRefresh {
             for index in scannedApps.indices {
                 if let cachedSize = sizeCache.size(for: scannedApps[index]) {
                     scannedApps[index].sizeInBytes = cachedSize
-                    cacheHits += 1
+                    if index < scan.apps.count { cacheHits += 1 }
                 }
             }
         }
@@ -1211,7 +1242,7 @@ final class CustocubStore: ObservableObject {
         // 在把新列表交给界面之前先清掉这些应用的图标缓存，
         // 否则复用的表格行和内存缓存会继续显示旧图标。
         let previousByPath = Dictionary(
-            apps.map { ($0.path, $0) },
+            (apps + steamLibraryApps).map { ($0.path, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         let hadScanned = hasScanned
@@ -1237,8 +1268,10 @@ final class CustocubStore: ObservableObject {
         }
         let iconChangePaths = Set(iconChanges.map(\.path))
 
-        apps = scannedApps
+        apps = Array(scannedApps.prefix(scan.apps.count))
+        steamLibraryApps = Array(scannedApps.dropFirst(scan.apps.count))
         unreadableScanPaths = scan.unreadablePaths
+        unreadableSteamLibraryPaths = scan.unreadableSteamLibraryPaths
         scanRoots = scan.roots
         historicalMatches.removeAll()
         hasScanned = true
@@ -1246,8 +1279,8 @@ final class CustocubStore: ObservableObject {
         isScanning = false
         migrateCollectionsIfNeeded()
         statusMessage = cacheHits > 0
-            ? L.t("已找到 %d 个应用（缓存 %d）", scannedApps.count, cacheHits)
-            : L.t("已找到 %d 个应用", scannedApps.count)
+            ? L.t("已找到 %d 个应用（缓存 %d）", apps.count, cacheHits)
+            : L.t("已找到 %d 个应用", apps.count)
         saveSidebarCache()
 
         let iconApps = scannedApps
@@ -1260,7 +1293,7 @@ final class CustocubStore: ObservableObject {
         }
 
         // 当前筛选的来源如果已经不存在，自动回到全部来源。
-        if let sourceFilter, (sourceCounts[sourceFilter] ?? 0) == 0 {
+        if let sourceFilter, (sourceFilter == .steam ? steamCategoryCount : sourceCounts[sourceFilter, default: 0]) == 0 {
             self.sourceFilter = nil
             // 侧边栏还停在已消失的来源页时，回到已安装列表，
             // 避免出现“来源行仍选中、列表却显示全部应用”的状态。
@@ -1309,7 +1342,7 @@ final class CustocubStore: ObservableObject {
             return
         }
 
-        let pending = apps.filter { $0.sizeInBytes == nil }
+        let pending = (apps + steamLibraryApps).filter { $0.sizeInBytes == nil }
         guard !pending.isEmpty else {
             isEnriching = false
             persistSizeCache()
@@ -1352,7 +1385,7 @@ final class CustocubStore: ObservableObject {
             guard token == enrichmentToken, !Task.isCancelled else { break }
 
             // 每 8 个应用批量写回一次，避免逐个应用刷新整张表。
-            var updatedApps = apps
+            var updatedApps = apps + steamLibraryApps
             var changed = false
             for (path, size) in updates {
                 guard let index = updatedApps.firstIndex(where: { $0.path == path }) else { continue }
@@ -1363,7 +1396,9 @@ final class CustocubStore: ObservableObject {
                 changed = true
             }
             if changed {
-                apps = updatedApps
+                let inventoryCount = apps.count
+                apps = Array(updatedApps.prefix(inventoryCount))
+                steamLibraryApps = Array(updatedApps.dropFirst(inventoryCount))
             }
             enrichmentDone += updates.count
             start = end
@@ -1406,7 +1441,7 @@ final class CustocubStore: ObservableObject {
     }
 
     private func persistSizeCache() {
-        sizeCache.prune(validPaths: Set(apps.map(\.resolvedPath)))
+        sizeCache.prune(validPaths: Set((apps + steamLibraryApps).map(\.resolvedPath)))
         sizeCache.save()
     }
 

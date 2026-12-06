@@ -152,11 +152,12 @@ struct SidebarView: View {
                         .help(Text(L.t("开发者的应用筛选说明")))
                     }
 
-                    if store.sourceCounts[source, default: 0] > 0 {
+                    let count = source == .steam ? store.steamCategoryCount : store.sourceCounts[source, default: 0]
+                    if count > 0 {
                         SidebarRow(
                             title: source.title,
                             symbol: source.symbol,
-                            count: store.sourceCounts[source, default: 0],
+                            count: count,
                             tint: source.color,
                             isSelected: store.sidebarSelection == .source(source)
                         )

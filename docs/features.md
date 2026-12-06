@@ -14,7 +14,7 @@ Custocub scans the standard application locations on every scan:
 /Library/Apple/System/Applications
 ```
 
-- Custocub also scans available Steam library folders and application paths recorded by JetBrains Toolbox, including custom locations. Symlinks are de-duplicated.
+- Custocub includes application paths recorded by JetBrains Toolbox, including custom locations. Games found only in Steam libraries appear in the Steam category and are excluded from the main inventory, its totals, and new app snapshots. Steam shortcuts in application folders still count as apps. Symlinks are de-duplicated.
 - Metadata comes directly from each bundle's `Info.plist`.
 - Architecture is read from the Mach-O header; Custocub does not call `lipo`.
 - App sizes are measured in the background, so the list appears first and fills in sizes as they become available. Disable size calculation in **Settings → Apps** if you prefer the fastest possible scan; snapshots still fill in sizes when saved.

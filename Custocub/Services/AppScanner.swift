@@ -4,7 +4,9 @@ import Foundation
 struct AppScanner: Sendable {
     struct Result: Sendable {
         let apps: [AppRecord]
+        let steamLibraryApps: [AppRecord]
         let unreadablePaths: [String]
+        let unreadableSteamLibraryPaths: [String]
         let roots: [String]
     }
 
@@ -36,14 +38,18 @@ struct AppScanner: Sendable {
         let ownBundlePrefix: String? = AppConstants.developerBundlePrefix
         // An unmounted Steam library is outside the current scan, not an empty library.
         let steamRoots = steamIndex.commonDirectories.filter { FileManager.default.fileExists(atPath: $0) }
-        let scanRoots = roots + toolboxIndex.installLocations.sorted() + steamRoots
+        let scanRoots = roots + toolboxIndex.installLocations.sorted()
         let (discovered, unreadablePaths) = discoverApplications(roots: scanRoots)
+        let (libraryApps, unreadableSteamLibraryPaths) = discoverApplications(roots: steamRoots)
+        let discoveredPaths = Set(discovered.map { $0.resolvedURL.standardizedFileURL.path })
+        let libraryOnly = libraryApps.filter { !discoveredPaths.contains($0.resolvedURL.standardizedFileURL.path) }
+        let libraryOnlyPaths = Set(libraryOnly.map { $0.url.path })
         let now = Date()
 
         var records: [AppRecord] = []
-        records.reserveCapacity(discovered.count)
+        records.reserveCapacity(discovered.count + libraryOnly.count)
 
-        for item in discovered {
+        for item in discovered + libraryOnly {
             // 每个应用解析都会产生 Info.plist 字典、URL 和字符串等临时对象；
             // 整个扫描在同一个后台任务里，若不逐个释放，峰值会多出几十 MB。
             autoreleasepool {
@@ -64,14 +70,18 @@ struct AppScanner: Sendable {
         let shortcuts = records.filter(\.isSteamShortcutApp)
         let shortcutIDs = Set(shortcuts.compactMap(\.steamAppID))
         let shortcutsByName = Dictionary(grouping: shortcuts) { SteamDetector.shortcutNameKey($0.fileName ?? $0.displayName) }
-        records.removeAll { app in
-            guard app.source == .steam, !app.isSteamShortcutApp else { return false }
+        var steamLibraryApps = records.filter { libraryOnlyPaths.contains($0.path) && $0.source == .steam }
+        records.removeAll { libraryOnlyPaths.contains($0.path) }
+        steamLibraryApps.removeAll { app in
+            guard !app.isSteamShortcutApp else { return false }
             if let id = app.steamAppID { return shortcutIDs.contains(id) }
             // An older installation may no longer have a manifest. Only merge an exact normalized name.
             let name = SteamDetector.shortcutNameKey(app.fileName ?? app.displayName)
             return !name.isEmpty && shortcutsByName[name]?.count == 1
         }
-        let steamBundles = records.filter { $0.source == .steam && !$0.isSteamShortcutApp && $0.steamAppID != nil }
+        let steamBundles = (records + steamLibraryApps).filter {
+            $0.source == .steam && !$0.isSteamShortcutApp && $0.steamAppID != nil
+        }
         let bundlesByFolder = Dictionary(grouping: steamBundles) { steamIndex.gameDirectory(for: $0.resolvedPath) }
         var helperPaths = Set<String>()
         for (folder, bundles) in bundlesByFolder where bundles.count > 1 {
@@ -82,12 +92,16 @@ struct AppScanner: Sendable {
                 helperPaths.formUnion(bundles.filter { $0.path != mainBundles[0].path }.map(\.path))
             }
         }
-        records.removeAll { helperPaths.contains($0.path) }
+        steamLibraryApps.removeAll { helperPaths.contains($0.path) }
         records.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        steamLibraryApps.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
         #if DEBUG
         print("[Custocub] 扫描 \(records.count) 个应用，用时 \(String(format: "%.2f", Date().timeIntervalSince(started))) 秒")
         #endif
-        return Result(apps: records, unreadablePaths: unreadablePaths, roots: scanRoots)
+        return Result(
+            apps: records, steamLibraryApps: steamLibraryApps, unreadablePaths: unreadablePaths,
+            unreadableSteamLibraryPaths: unreadableSteamLibraryPaths, roots: scanRoots
+        )
     }
 
     private struct DiscoveredApp {
