@@ -165,8 +165,8 @@ private struct AppSizeTreemap: View {
             GeometryReader { geometry in
                 diagram(in: CGRect(origin: .zero, size: geometry.size))
             }
-            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .background(.quaternary.opacity(0.4))
+            .clipped()
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)], alignment: .leading, spacing: 5) {
                 ForEach(groups) { group in
