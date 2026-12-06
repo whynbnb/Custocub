@@ -59,9 +59,15 @@ struct AppScanner: Sendable {
             }
         }
 
-        let shortcuts = Set(records.filter(\.isSteamShortcutApp).compactMap(\.steamAppID))
+        let shortcuts = records.filter(\.isSteamShortcutApp)
+        let shortcutIDs = Set(shortcuts.compactMap(\.steamAppID))
+        let shortcutsByName = Dictionary(grouping: shortcuts) { SteamDetector.shortcutNameKey($0.fileName ?? $0.displayName) }
         records.removeAll { app in
-            app.source == .steam && !app.isSteamShortcutApp && app.steamAppID.map(shortcuts.contains) == true
+            guard app.source == .steam, !app.isSteamShortcutApp else { return false }
+            if let id = app.steamAppID { return shortcutIDs.contains(id) }
+            // An older installation may no longer have a manifest. Only merge an exact normalized name.
+            let name = SteamDetector.shortcutNameKey(app.fileName ?? app.displayName)
+            return !name.isEmpty && shortcutsByName[name]?.count == 1
         }
         records.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
         #if DEBUG

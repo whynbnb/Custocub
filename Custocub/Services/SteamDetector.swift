@@ -33,6 +33,10 @@ enum SteamDetector {
               let id = Range(match.range(at: 1), in: script) else { return nil }
         return String(script[id])
     }
+
+    static func shortcutNameKey(_ name: String) -> String {
+        name.lowercased().filter { $0.isLetter || $0.isNumber }
+    }
 }
 
 /// 解析 Steam 库目录，用于识别直接位于 `steamapps/common` 下的真实游戏包。

@@ -227,6 +227,9 @@ struct RegressionChecks {
         let toolbox = JetBrainsToolboxIndex(installLocations: [], resolvedLocations: [])
         let withShortcut = await AppScanner().scan(roots: [shortcuts.path], toolboxIndex: toolbox, steamIndex: steam)
         let withoutShortcut = await AppScanner().scan(roots: [], toolboxIndex: toolbox, steamIndex: steam)
+        let withoutManifest = SteamLibraryIndex(commonDirectories: steam.commonDirectories)
+        let sameName = await AppScanner().scan(roots: [shortcuts.path], toolboxIndex: toolbox, steamIndex: withoutManifest)
+        precondition(sameName.apps.count == 1 && sameName.apps.first?.isSteamShortcutApp == true)
         precondition(SteamLibraryIndex.installDirectory(in: #""installdir" "Game Folder""#) == "Game Folder")
         precondition(withShortcut.apps.count == 1 && withShortcut.apps.first?.isSteamShortcutApp == true,
                      withShortcut.apps.map { "\($0.path) [\($0.steamAppID ?? "–")]" }.joined(separator: ", "))
