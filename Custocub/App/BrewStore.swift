@@ -934,10 +934,8 @@ final class BrewStore: ObservableObject {
 
             let names = Set(result.taps.map(\.name))
             self.tapPackages = self.tapPackages.filter { names.contains($0.key) }
-            if let selected = self.selectedTapName, names.contains(selected) {
-                // 保留用户当前的选中项。
-            } else {
-                self.selectedTapName = result.taps.first?.name
+            if let selected = self.selectedTapName, !names.contains(selected) {
+                self.selectedTapName = nil
             }
 
             if let name = self.selectedTapName {
