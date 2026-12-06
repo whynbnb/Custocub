@@ -151,7 +151,8 @@ struct SnapshotRepository: Sendable {
         defer { try? fileManager.removeItem(at: staging) }
 
         let sources = try incoming.map { snapshot in
-            let source = Self.sourceSnapshot(snapshot)
+            var source = Self.sourceSnapshot(snapshot)
+            source.isImported = true
             let temporary = staging.appendingPathComponent(fileURL(for: source.id).lastPathComponent)
             try Self.encoder.encode(source).write(to: temporary, options: [.atomic])
             return (source, temporary)

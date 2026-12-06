@@ -11,6 +11,9 @@ struct AppSnapshot: Identifiable, Codable, Hashable, Sendable {
     /// 保存快照时本机的 Homebrew Cask 列表。旧快照没有该字段，解码为空数组。
     var casks: [BrewCaskRecord]
     var brewVersion: String?
+    /// 本地导入时标记，避免导入记录自动成为本机对比基准。
+    var isImported: Bool? = nil
+    var captureDeviceID: UUID? = nil
 
     init(
         id: UUID = UUID(),
@@ -44,6 +47,8 @@ struct AppSnapshot: Identifiable, Codable, Hashable, Sendable {
         case apps
         case casks
         case brewVersion
+        case isImported
+        case captureDeviceID
     }
 
     init(from decoder: Decoder) throws {
@@ -57,6 +62,8 @@ struct AppSnapshot: Identifiable, Codable, Hashable, Sendable {
         apps = try container.decode([AppRecord].self, forKey: .apps)
         casks = try container.decodeIfPresent([BrewCaskRecord].self, forKey: .casks) ?? []
         brewVersion = try container.decodeIfPresent(String.self, forKey: .brewVersion)
+        isImported = try container.decodeIfPresent(Bool.self, forKey: .isImported)
+        captureDeviceID = try container.decodeIfPresent(UUID.self, forKey: .captureDeviceID)
     }
 
     var caskCount: Int { casks.count }

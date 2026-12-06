@@ -703,10 +703,25 @@ final class CustocubStore: ObservableObject {
 
     // MARK: - 与最近快照对比
 
-    /// 最近一次保存的快照。「已更新」「已卸载」都以它为基准。
+    /// 最近一次本机快照。导入记录仍可在快照对比中手动选择。
     var latestSnapshot: AppSnapshot? {
-        snapshots.first
+        let hostName = Host.current().localizedName ?? "Mac"
+        return snapshots.first { snapshot in
+            guard snapshot.isImported != true else { return false }
+            return snapshot.captureDeviceID.map { $0 == Self.captureDeviceID } ?? (snapshot.hostName == hostName)
+        }
     }
+
+    private static let captureDeviceID: UUID = {
+        let key = "snapshotCaptureDeviceID"
+        let defaults = UserDefaults.standard
+        if let value = defaults.string(forKey: key), let id = UUID(uuidString: value) {
+            return id
+        }
+        let id = UUID()
+        defaults.set(id.uuidString, forKey: key)
+        return id
+    }()
 
     /// 跨快照匹配同一个应用。
     ///
@@ -1358,13 +1373,14 @@ final class CustocubStore: ObservableObject {
         formatter.locale = Locale.current
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
 
-        let snapshot = AppSnapshot(
+        var snapshot = AppSnapshot(
             name: formatter.string(from: now),
             createdAt: now,
             apps: preparedApps,
             casks: inventory?.casks.map(BrewCaskRecord.init(from:)) ?? [],
             brewVersion: inventory?.brewVersion
         )
+        snapshot.captureDeviceID = Self.captureDeviceID
 
         do {
             let light = try repository.save(snapshot)

@@ -150,9 +150,9 @@ private struct NoSnapshotPrompt: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("还没有快照", systemImage: "camera.badge.ellipsis")
+            Label("还没有本机快照", systemImage: "camera.badge.ellipsis")
         } description: {
-            Text("保存一个快照后，才能对比出已更新和已卸载的应用。")
+            Text("保存本机快照后即可查看应用变化。导入的快照可在快照比较中手动选择。")
         } actions: {
             Button("保存快照") {
                 Task { await store.saveSnapshot() }
