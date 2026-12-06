@@ -59,6 +59,7 @@
 "否" = "No";
 "启动时自动扫描" = "Scan automatically on launch";
 "回到应用时自动刷新" = "Refresh when returning to the app";
+"回到应用时最多每五分钟自动扫描一次，避免频繁重扫。" = "Returning to the app triggers a scan at most once every five minutes to avoid repeated rescans.";
 "在展示框中查看" = "Show in Gallery";
 "在展示框中查看历史快照里记录过、当前已卸载的应用" = "View uninstalled apps recorded in past snapshots in the Gallery";
 "在访达中显示" = "Show in Finder";

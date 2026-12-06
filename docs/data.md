@@ -72,7 +72,7 @@ The 192 px snapshot icon resolution is intentional and should not be reduced.
 - **Background size enrichment** — the list appears before sizes finish; size updates are batched.
 - **Search debounce** — typing waits 160 ms before applying the query.
 - **Table regeneration for large changes** — when a search or filter change would insert or remove many rows, the table is rebuilt with animations disabled instead of diffing hundreds of rows. This keeps clearing a search fast.
-- **No-op scan guard** — a scan requested within a short window of the previous one is skipped. **Hold ⌥ while clicking Rescan** to force a full refresh; the button turns orange and every icon and size is re-measured.
+- **No-op scan guard** — returning to the app scans at most once every five minutes; launch and explicit refresh actions are not throttled. **Hold ⌥ while clicking Rescan** to force a full refresh; the button turns orange and every icon is re-measured, along with sizes when size calculation is on.
 - **Shared window memory** — the main window width and left sidebar width are global, so switching between the app inventory and Homebrew does not resize the window. The right detail-pane width is still remembered separately for apps and Homebrew.
 
 ## Quitting

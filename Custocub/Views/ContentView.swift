@@ -46,7 +46,7 @@ struct ContentView: View {
         }
         .task {
             guard autoScanOnLaunch, !store.hasScanned else { return }
-            await store.refresh(ignoreRecentScan: true)
+            await store.refresh(trigger: .launch)
         }
         .task {
             // 侧边栏需要 Homebrew 包数量，启动后后台读取一次。
@@ -137,7 +137,7 @@ struct ContentView: View {
             Button {
                 // 按住 ⌥ 点击时做全量刷新。
                 let fullRefresh = optionHeld || NSEvent.modifierFlags.contains(.option)
-                Task { await store.refresh(ignoreRecentScan: true, fullRefresh: fullRefresh) }
+                Task { await store.refresh(trigger: .user, fullRefresh: fullRefresh) }
             } label: {
                 Label(
                     L.t(optionHeld ? "全量刷新" : "扫描应用"),

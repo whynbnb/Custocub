@@ -343,7 +343,7 @@ struct CommandPaletteView: View {
         case .action(let action):
             switch action {
             case .scan:
-                Task { await store.refresh(ignoreRecentScan: true) }
+                Task { await store.refresh(trigger: .user) }
             case .saveSnapshot:
                 Task { await store.saveSnapshot() }
             case .openHomebrew:

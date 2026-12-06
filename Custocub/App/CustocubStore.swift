@@ -1,6 +1,13 @@
 import AppKit
 import Foundation
 
+/// 触发应用扫描的来源。回到应用时只做低频自动刷新，显式操作立即执行。
+enum AppScanTrigger {
+    case launch
+    case user
+    case activation
+}
+
 enum SidebarSelection: Hashable {
     case newlyInstalled
     case updated
@@ -1214,18 +1221,23 @@ final class CustocubStore: ObservableObject {
 
     // MARK: - Scanning
 
+    /// 回到应用时的自动刷新间隔。频繁切换应用不应反复重扫整份清单。
+    private static let activationScanInterval: TimeInterval = 5 * 60
+
+    static func shouldScanOnActivation(lastScanAt: Date?, now: Date = Date()) -> Bool {
+        guard let lastScanAt else { return true }
+        return now.timeIntervalSince(lastScanAt) >= activationScanInterval
+    }
+
     /// 扫描应用。
     ///
-    /// - Parameter fullRefresh: 按住 ⌥ 点击刷新时使用。重建应用图标，
-    ///   如果启用了体积计算，也会清除体积缓存并重新测量。
-    func refresh(ignoreRecentScan: Bool = false, fullRefresh: Bool = false) async {
+    /// - Parameters:
+    ///   - trigger: 启动和显式操作立即扫描；回到应用时最多每五分钟一次。
+    ///   - fullRefresh: 按住 ⌥ 点击刷新时使用。重建应用图标，
+    ///     如果启用了体积计算，也会清除体积缓存并重新测量。
+    func refresh(trigger: AppScanTrigger = .user, fullRefresh: Bool = false) async {
         guard !isScanning, !isSavingSnapshot else { return }
-
-        if !ignoreRecentScan,
-           let lastScanAt,
-           Date().timeIntervalSince(lastScanAt) < 20 {
-            return
-        }
+        if trigger == .activation, !Self.shouldScanOnActivation(lastScanAt: lastScanAt) { return }
 
         isScanning = true
         errorMessage = nil
@@ -1333,16 +1345,16 @@ final class CustocubStore: ObservableObject {
     }
 
     func refreshIfStale() async {
-        guard !isScanning else { return }
-        if let lastScanAt, Date().timeIntervalSince(lastScanAt) < 30 { return }
-        await refresh(ignoreRecentScan: true)
+        // 首次扫描由「启动时自动扫描」控制；这里只刷新已经加载过的清单。
+        guard hasScanned, !isScanning else { return }
+        await refresh(trigger: .activation)
     }
 
     func clearSizeCacheAndRefresh() async {
         guard computesAppSizes, !isScanning, !isSavingSnapshot else { return }
         sizeCache.removeFile()
         sizeCache = SizeCache(fileURL: SizeCache.defaultFileURL)
-        await refresh(ignoreRecentScan: true)
+        await refresh(trigger: .user)
     }
 
     func setComputesAppSizes(_ enabled: Bool) {
@@ -1469,7 +1481,10 @@ final class CustocubStore: ObservableObject {
     }
 
     private func persistSizeCache() {
-        sizeCache.prune(validPaths: Set((apps + steamLibraryApps).lazy.filter { !$0.isSteamShortcutApp }.map(\.resolvedPath)))
+        // 不完整的扫描不能证明应用已卸载，保留未出现条目的缓存，等完整扫描再清理。
+        if hasScanned && unreadableScanPaths.isEmpty && unreadableSteamLibraryPaths.isEmpty {
+            sizeCache.prune(validPaths: Set((apps + steamLibraryApps).lazy.filter { !$0.isSteamShortcutApp }.map(\.resolvedPath)))
+        }
         sizeCache.save()
     }
 

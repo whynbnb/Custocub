@@ -9,6 +9,7 @@ struct RegressionChecks {
         try await checkSnapshots(in: directory)
         try checkBrewSnapshotMetadata(in: directory)
         checkInventoryReportCoverage()
+        checkScanPolicy()
         checkTreemapLayout()
         try checkDirectorySize(in: directory)
         try checkLinkedAppSize(in: directory)
@@ -64,6 +65,15 @@ struct RegressionChecks {
         try fm.moveItem(at: target, to: localTarget)
         try fm.createSymbolicLink(atPath: entry.path, withDestinationPath: "Real Contents")
         precondition(DirectorySize.appBytes(at: wrapper) == localBytes + targetBytes)
+    }
+
+    @MainActor
+    private static func checkScanPolicy() {
+        let now = Date()
+        precondition(CustocubStore.shouldScanOnActivation(lastScanAt: nil, now: now))
+        precondition(!CustocubStore.shouldScanOnActivation(lastScanAt: now, now: now))
+        precondition(!CustocubStore.shouldScanOnActivation(lastScanAt: now.addingTimeInterval(-299), now: now))
+        precondition(CustocubStore.shouldScanOnActivation(lastScanAt: now.addingTimeInterval(-301), now: now))
     }
 
     private static func checkTreemapLayout() {

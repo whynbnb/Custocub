@@ -53,7 +53,7 @@ struct CustocubCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("扫描应用") {
-                Task { await store.refresh(ignoreRecentScan: true) }
+                Task { await store.refresh(trigger: .user) }
             }
             .keyboardShortcut("r", modifiers: [.command])
             .disabled(store.isScanning)

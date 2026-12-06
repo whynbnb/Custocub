@@ -98,6 +98,11 @@ private struct AppsSettingsTab: View {
             Section("扫描") {
                 Toggle("启动时自动扫描", isOn: $autoScanOnLaunch)
                 Toggle("回到应用时自动刷新", isOn: $refreshOnActivate)
+
+                Text("回到应用时最多每五分钟自动扫描一次，避免频繁重扫。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
                 Toggle("计算应用体积", isOn: Binding(
                     get: { store.computesAppSizes },
                     set: { store.setComputesAppSizes($0) }
@@ -143,7 +148,7 @@ private struct AppsSettingsTab: View {
             Section {
                 HStack {
                     Button("立即重新扫描") {
-                        Task { await store.refresh(ignoreRecentScan: true) }
+                        Task { await store.refresh(trigger: .user) }
                     }
                     .disabled(store.isScanning)
 

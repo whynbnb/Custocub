@@ -18,7 +18,7 @@ Custocub scans the standard application locations on every scan:
 - Metadata comes directly from each bundle's `Info.plist`.
 - Architecture is read from the Mach-O header; Custocub does not call `lipo`.
 - App sizes are measured in the background, so the list appears first and fills in sizes as they become available. Steam launch shortcuts remain listed but have no size and are excluded from size totals. Turn off **Settings → Apps → Calculate app sizes** to stop measurement and hide Size Map and the Size column. New snapshots then omit sizes; existing snapshots keep their recorded data.
-- Each scan is throttled for a short window to avoid repeated work, and refreshing when returning to the app is optional.
+- Returning to the app triggers a scan at most once every five minutes; launching the app and explicit refresh actions scan immediately. Refreshing when returning to the app can also be turned off.
 
 ### Table columns
 
