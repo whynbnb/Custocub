@@ -272,7 +272,7 @@ struct AppScanner: Sendable {
 
         let executableURL = executableURL(for: bundle, fallbackName: stringValue(info["CFBundleExecutable"]))
         let executablePath = executableURL?.path
-        let architectures = executableURL.map { MachOReader.architectures(of: $0) } ?? []
+        let architectures = resolvedArchitectures(for: bundle, executableURL: executableURL)
 
         let isSystem = isSystemPath(originalPath) || isSystemPath(resolvedPath)
         let source = isSystem ? SourceMatch(source: .system) : classifySource(
@@ -527,6 +527,46 @@ struct AppScanner: Sendable {
             : bundle.bundleRoot
         let url = base.appendingPathComponent(name)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    /// 有些游戏把 CFBundleExecutable 指向 shell 启动脚本（如 MonoKickstart），
+    /// 真正的 Mach-O 在旁边的 `*.bin.osx` 或脚本里的 `./Game.bin.osx`。
+    private static func resolvedArchitectures(for bundle: AppBundleInfo, executableURL: URL?) -> [String] {
+        guard let executableURL else { return [] }
+        let direct = MachOReader.architectures(of: executableURL)
+        if !direct.isEmpty { return direct }
+
+        let directory = bundle.usesContentsLayout
+            ? bundle.bundleRoot.appendingPathComponent("Contents/MacOS", isDirectory: true)
+            : bundle.bundleRoot
+        let name = executableURL.lastPathComponent
+        for companion in [name + ".bin.osx", name + ".bin", name + ".osx", name + "-bin"] {
+            let architectures = MachOReader.architectures(of: directory.appendingPathComponent(companion))
+            if !architectures.isEmpty { return architectures }
+        }
+
+        guard let data = try? Data(contentsOf: executableURL), data.count <= 64 * 1024,
+              let script = String(data: data, encoding: .utf8) else { return [] }
+        let regex = try? NSRegularExpression(
+            pattern: #"(?:^|[\s"'`=])(\./[A-Za-z0-9._%+\-/ ]+)"#,
+            options: [.anchorsMatchLines]
+        )
+        var candidates: [String] = []
+        regex?.enumerateMatches(in: script, range: NSRange(script.startIndex..., in: script)) { match, _, _ in
+            guard let match, match.numberOfRanges > 1,
+                  let range = Range(match.range(at: 1), in: script) else { return }
+            let candidate = String(script[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if candidate.count > 2, !candidates.contains(candidate) {
+                candidates.append(candidate)
+            }
+        }
+        for candidate in candidates {
+            let architectures = MachOReader.architectures(
+                of: directory.appendingPathComponent(String(candidate.dropFirst(2)))
+            )
+            if !architectures.isEmpty { return architectures }
+        }
+        return []
     }
 
     private static func hasAppStoreReceipt(

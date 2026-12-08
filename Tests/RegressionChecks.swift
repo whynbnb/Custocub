@@ -20,6 +20,7 @@ struct RegressionChecks {
         try await checkSourcePrecedence(in: directory)
         try await checkIOSScan(in: directory)
         try await checkSteamScan(in: directory)
+        try await checkScriptLauncherArchitectures(in: directory)
         await checkBrewOutput()
         print("Custocub regression checks passed")
     }
@@ -543,6 +544,31 @@ struct RegressionChecks {
         let withLink = await AppScanner().scan(roots: [linkedApps.path], toolboxIndex: toolbox, steamIndex: steam, brewIndex: brew)
         precondition(withLink.apps.count == 1 && withLink.apps.first?.source == .steam)
         precondition(withLink.steamLibraryApps.isEmpty)
+    }
+
+    private static func checkScriptLauncherArchitectures(in directory: URL) async throws {
+        let root = directory.appendingPathComponent("Script Launcher")
+        let app = root.appendingPathComponent("Launcher.app")
+        let contents = app.appendingPathComponent("Contents")
+        let macos = contents.appendingPathComponent("MacOS")
+        try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
+        try writePlist(
+            ["CFBundleExecutable": "Launcher", "CFBundleIdentifier": "test.launcher"],
+            to: contents.appendingPathComponent("Info.plist")
+        )
+        try Data("#!/bin/sh\n./Launcher.bin.osx\n".utf8).write(to: macos.appendingPathComponent("Launcher"))
+        try FileManager.default.copyItem(
+            at: URL(fileURLWithPath: "/usr/bin/true"),
+            to: macos.appendingPathComponent("Launcher.bin.osx")
+        )
+        let toolbox = JetBrainsToolboxIndex(installLocations: [], resolvedLocations: [])
+        let steam = SteamLibraryIndex(commonDirectories: [])
+        let brew = HomebrewIndex(appNames: [], caskNames: [], installedAppPaths: [])
+        let result = await AppScanner().scan(
+            roots: [root.path], toolboxIndex: toolbox, steamIndex: steam, brewIndex: brew
+        )
+        let launcher = result.apps.first { $0.path.hasSuffix("/Launcher.app") }
+        precondition(launcher?.architectures.isEmpty == false, "script launcher should resolve its companion Mach-O")
     }
 
     private static func record(name: String) -> AppRecord {
