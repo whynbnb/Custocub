@@ -186,6 +186,8 @@
 "仅扫描以下应用目录：%@" = "Only these application directories are scanned: %@";
 "扫描位置：%@" = "Scan locations: %@";
 "仅在 Steam 库中的游戏不计入应用总数和总占用。" = "Games found only in Steam libraries are excluded from app totals and disk usage totals.";
+"非应用目录" = "Library only";
+"位于 Steam 游戏库中，不在应用目录里，不计入应用总数和总占用。" = "Found in a Steam library rather than an application folder. It is not counted in app or disk usage totals.";
 "基准扫描不完整，暂不判断新安装。" = "The baseline scan is incomplete; new installations cannot be determined.";
 "没有确认卸载的应用" = "No confirmed uninstalls";
 "扫描不完整，暂不判断卸载。" = "The scan is incomplete; uninstalls cannot be determined.";

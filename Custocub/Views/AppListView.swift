@@ -773,9 +773,14 @@ private struct AppTable: View {
             .width(min: 60, ideal: 80, max: 110)
 
             TableColumn("来源") { app in
-                SourceBadge(app: app, compact: true)
+                HStack(spacing: 5) {
+                    SourceBadge(app: app, compact: true)
+                    if store.isSteamLibraryOnly(app) {
+                        SteamLibraryOnlyBadge()
+                    }
+                }
             }
-            .width(min: 90, ideal: 112, max: 150)
+            .width(min: 120, ideal: 145, max: 200)
 
             TableColumn("平台") { app in
                 PlatformBadge(platform: app.platform)

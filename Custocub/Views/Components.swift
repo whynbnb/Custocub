@@ -221,6 +221,25 @@ struct ManagerBadge: View {
     }
 }
 
+/// 标记只在 Steam 库中发现、不在应用目录里的项目。
+struct SteamLibraryOnlyBadge: View {
+    var body: some View {
+        Text(L.t("非应用目录"))
+            .font(.caption2.weight(.semibold))
+            .lineLimit(1)
+            .foregroundStyle(AppSource.steam.color)
+            .padding(.horizontal, 6)
+            .frame(height: 20)
+            .background(
+                AppSource.steam.color.opacity(0.12),
+                in: RoundedRectangle(cornerRadius: 5)
+            )
+            .fixedSize()
+            .help(Text(L.t("位于 Steam 游戏库中，不在应用目录里，不计入应用总数和总占用。")))
+            .accessibilityLabel(Text(L.t("非应用目录")))
+    }
+}
+
 struct OwnAppBadge: View {
     var body: some View {
         Label("开发者的应用", systemImage: "chevron.left.forwardslash.chevron.right")
