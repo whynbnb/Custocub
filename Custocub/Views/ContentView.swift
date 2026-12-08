@@ -318,7 +318,9 @@ struct ContentView: View {
             case .taps, .services, .cleanup, .health:
                 return false
             }
-        case .brewSnapshots:
+        case .brewSnapshots, .snapshots:
+            // 这两个快照页面内部已经自带「列表 + 详情」分栏，
+            // 再套一层详情列会把快照列表挤到零宽。
             return false
         case .newlyInstalled, .updated, .uninstalled:
             // 没有快照时整页显示提示，不保留空的详情列。
