@@ -64,9 +64,17 @@ struct SnapshotsView: View {
 
             Spacer(minLength: 0)
 
-            Text(L.t("快照按时间从新到旧排列"))
-                .font(.caption)
-                .foregroundStyle(.tertiary)
+            SnapshotSaveStatusLabel(
+                isSaving: store.isSavingSnapshot,
+                savingText: L.t("正在准备快照…"),
+                savedMessage: store.snapshotSavedMessage
+            )
+
+            if !store.isSavingSnapshot, store.snapshotSavedMessage == nil {
+                Text(L.t("快照按时间从新到旧排列"))
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
         }
         .padding(.horizontal, 16)
         .frame(height: 40)

@@ -118,6 +118,14 @@ struct HomebrewView: View {
                 exportMenu
             }
 
+            if brew.isSavingSnapshot || brew.snapshotSavedMessage != nil {
+                SnapshotSaveStatusLabel(
+                    isSaving: brew.isSavingSnapshot,
+                    savingText: L.t("正在保存 Homebrew 快照…"),
+                    savedMessage: brew.snapshotSavedMessage
+                )
+            }
+
             Spacer(minLength: 12)
 
             if brew.isLoading {

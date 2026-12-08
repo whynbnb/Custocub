@@ -161,6 +161,9 @@ final class CustocubStore: ObservableObject {
     }()
     @Published private(set) var isEnriching = false
     @Published private(set) var isSavingSnapshot = false
+    /// 快照保存成功后的短暂提示，页面内直接展示，避免只看侧边栏状态。
+    @Published private(set) var snapshotSavedMessage: String?
+    private var snapshotSavedMessageTask: Task<Void, Never>?
     @Published private(set) var enrichmentDone = 0
     @Published private(set) var enrichmentTotal = 0
     @Published private(set) var lastScanAt: Date?
@@ -1519,6 +1522,8 @@ final class CustocubStore: ObservableObject {
         }
 
         isSavingSnapshot = true
+        snapshotSavedMessageTask?.cancel()
+        snapshotSavedMessage = nil
         TerminationCoordinator.shared.beginSave()
         statusMessage = L.t("正在准备快照…")
         defer {
@@ -1563,9 +1568,22 @@ final class CustocubStore: ObservableObject {
             browserSnapshotID = snapshot.id
             sidebarSelection = .snapshots
             selectedAppID = nil
-            statusMessage = L.t("已保存快照 · %@ · %d 个应用", snapshot.name, snapshot.appCount)
+            let message = L.t("已保存快照 · %@ · %d 个应用", snapshot.name, snapshot.appCount)
+            statusMessage = message
+            announceSnapshotSaved(message)
         } catch {
             errorMessage = L.t("无法保存快照：%@", error.localizedDescription)
+        }
+    }
+
+    /// 在页面内显示几秒钟的保存成功提示，随后自动消失。
+    private func announceSnapshotSaved(_ message: String) {
+        snapshotSavedMessageTask?.cancel()
+        snapshotSavedMessage = message
+        snapshotSavedMessageTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
+            self?.snapshotSavedMessage = nil
         }
     }
 

@@ -94,6 +94,9 @@ final class BrewStore: ObservableObject {
     @Published private(set) var unreadableSnapshotFiles: [String] = []
     private var snapshotLoadTask: Task<Void, Never>?
     @Published private(set) var isSavingSnapshot = false
+    /// 保存完成后的短暂提示，供 Homebrew 页面就地展示。
+    @Published private(set) var snapshotSavedMessage: String?
+    private var snapshotSavedMessageTask: Task<Void, Never>?
 
     @Published private(set) var isRunningCommand = false
     @Published var logEntries: [BrewLogEntry] = []
@@ -1472,6 +1475,8 @@ final class BrewStore: ObservableObject {
         }
         guard !isSavingSnapshot, !isRunningCommand else { return }
         isSavingSnapshot = true
+        snapshotSavedMessageTask?.cancel()
+        snapshotSavedMessage = nil
         TerminationCoordinator.shared.beginSave()
         defer {
             TerminationCoordinator.shared.endSave()
@@ -1504,8 +1509,27 @@ final class BrewStore: ObservableObject {
                 try snapshotRepository.save(captured)
             }.value
             snapshots.insert(snapshot, at: 0)
+            announceSnapshotSaved(
+                L.t(
+                    "已保存 Homebrew 快照 · %@ · F %d · C %d",
+                    snapshot.name,
+                    snapshot.formulaCount,
+                    snapshot.caskCount
+                )
+            )
         } catch {
             errorMessage = L.t("无法保存 Homebrew 快照：%@", error.localizedDescription)
+        }
+    }
+
+    /// 在页面内显示几秒钟的保存成功提示，随后自动消失。
+    private func announceSnapshotSaved(_ message: String) {
+        snapshotSavedMessageTask?.cancel()
+        snapshotSavedMessage = message
+        snapshotSavedMessageTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
+            self?.snapshotSavedMessage = nil
         }
     }
 

@@ -99,6 +99,12 @@ struct BrewSnapshotListView: View {
 
             Spacer(minLength: 0)
 
+            SnapshotSaveStatusLabel(
+                isSaving: brew.isSavingSnapshot,
+                savingText: L.t("正在保存 Homebrew 快照…"),
+                savedMessage: brew.snapshotSavedMessage
+            )
+
             Button {
                 Task { await brew.saveSnapshot() }
             } label: {

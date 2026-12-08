@@ -97,6 +97,7 @@
 "展示框记录" = "Gallery Record";
 "展示框说明" = "About the Gallery";
 "展示框还是空的" = "The Gallery is empty";
+"已保存 Homebrew 快照 · %@ · F %d · C %d" = "Homebrew snapshot saved · %@ · F %d · C %d";
 "已保存快照 · %@ · %d 个应用" = "Snapshot saved · %@ · %d apps";
 "已删除快照" = "Snapshot deleted";
 "已卸载" = "Uninstalled";
@@ -210,6 +211,7 @@
 "没有版本、构建号或来源变化的应用" = "No apps with a version, build, or install source change";
 "架构" = "Architecture";
 "检查两个时间点之间应用、来源、架构及元数据的变化。" = "Inspect changes to apps, sources, architectures, and metadata between two points in time.";
+"正在保存 Homebrew 快照…" = "Saving Homebrew snapshot…";
 "正在保存快照…" = "Saving snapshot…";
 "正在准备展示框" = "Preparing Gallery";
 "正在准备快照…" = "Preparing snapshot…";

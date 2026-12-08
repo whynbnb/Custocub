@@ -500,6 +500,39 @@ struct DebouncedSearchField: View {
     }
 }
 
+/// 快照保存过程的统一反馈：保存中显示进度，完成后短暂显示成功。
+///
+/// 快照保存可能包含图标生成或 Homebrew 清单读取，耗时并不固定；
+/// 只在侧边栏底部提示容易被忽略，因此快照页面和 Homebrew 标题栏共用这一行。
+struct SnapshotSaveStatusLabel: View {
+    let isSaving: Bool
+    let savingText: String
+    let savedMessage: String?
+
+    var body: some View {
+        if isSaving {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(savingText)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        } else if let savedMessage {
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                Text(savedMessage)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .font(.caption)
+            .help(Text(savedMessage))
+            .transition(.opacity)
+        }
+    }
+}
+
 struct ScanStatusView: View {
     @EnvironmentObject private var store: CustocubStore
 
