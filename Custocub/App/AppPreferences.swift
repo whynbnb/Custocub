@@ -21,6 +21,7 @@ enum AppPreferenceKey {
     static let showDeveloperApps = "showDeveloperApps"
     static let appNameStyle = "appNameStyle"
     static let computeSizes = "computeSizes"
+    static let detectSteamGames = "detectSteamGames"
 }
 
 /// 应用语言。`.system` 跟随 macOS 的语言设置。

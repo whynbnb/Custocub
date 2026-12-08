@@ -491,38 +491,51 @@ struct RegressionChecks {
         let offlineLibrary = directory.appendingPathComponent("Offline Steam Library/steamapps/common").path
         let withoutManifest = SteamLibraryIndex(commonDirectories: steam.commonDirectories + [offlineLibrary])
         let sameName = await AppScanner().scan(roots: [shortcuts.path], toolboxIndex: toolbox, steamIndex: withoutManifest, brewIndex: brew)
-        precondition(!sameName.steamLibraryApps.contains { $0.fileName == "Game" })
+        precondition(sameName.apps.count == 1 && sameName.apps.first?.isSteamShortcutApp == true)
         precondition(!sameName.roots.contains(offlineLibrary))
         precondition(SteamLibraryIndex.installDirectory(in: #""installdir" "Game Folder""#) == "Game Folder")
+        let resolvedGameDirectory = gameDirectory.resolvingSymlinksInPath().standardizedFileURL.path
         precondition(withShortcut.apps.count == 1 && withShortcut.apps.first?.isSteamShortcutApp == true,
                      withShortcut.apps.map { "\($0.path) [\($0.steamAppID ?? "–")]" }.joined(separator: ", "))
+        precondition(withShortcut.apps.first?.steamInstallPath == resolvedGameDirectory)
         precondition(withShortcut.steamLibraryApps.isEmpty)
-        precondition(withoutShortcut.apps.isEmpty && withoutShortcut.roots.isEmpty)
-        precondition(withoutShortcut.steamLibraryApps.count == 1 && withoutShortcut.steamLibraryApps.first?.source == .steam)
-        precondition(withoutShortcut.steamLibraryApps.first?.steamAppID == "42" && withoutShortcut.steamLibraryApps.first?.isSteamShortcutApp == false)
-        let matches = AppChange.match(withShortcut.apps, withoutShortcut.steamLibraryApps)
+        precondition(withoutShortcut.apps.count == 1 && withoutShortcut.apps.first?.source == .steam)
+        precondition(withoutShortcut.apps.first?.steamAppID == "42" && withoutShortcut.apps.first?.isSteamShortcutApp == false)
+        precondition(withoutShortcut.apps.first?.isSteamLibrary == true)
+        precondition(withoutShortcut.apps.first?.steamInstallPath == resolvedGameDirectory)
+        precondition(withoutShortcut.steamLibraryApps.isEmpty)
+        precondition(withoutShortcut.roots.contains(common.resolvingSymlinksInPath().standardizedFileURL.path))
+        let matches = AppChange.match(withShortcut.apps, withoutShortcut.apps)
         precondition(matches.added.isEmpty && matches.removed.isEmpty && matches.previousByPath.count == 1)
 
         var shortcut = withShortcut.apps[0]
-        precondition(shortcut.sizeInBytes == nil && !shortcut.needsSizeMeasurement)
+        precondition(shortcut.sizeInBytes == nil && shortcut.needsSizeMeasurement)
         shortcut.isSteamShortcut = nil // Older snapshots inferred this from the Steam App ID.
         shortcut.sizeInBytes = 102_400
-        precondition(shortcut.displaySize == "—" && shortcut.inventorySizeInBytes == nil && shortcut.sizeSortValue == -1)
+        precondition(shortcut.inventorySizeInBytes == 102_400 && shortcut.sizeSortValue == 102_400)
         var cache = SizeCache(fileURL: nil)
         cache.update(app: shortcut, size: 102_400)
-        precondition(cache.size(for: shortcut) == nil)
+        precondition(cache.size(for: shortcut) == 102_400)
 
-        var gameApp = withoutShortcut.steamLibraryApps[0]
+        var gameApp = withoutShortcut.apps[0]
         precondition(gameApp.needsSizeMeasurement)
         gameApp.sizeInBytes = 5_000_000
         let legacy = AppSnapshot(name: "Legacy Steam sizes", apps: [shortcut, gameApp])
-        precondition(legacy.totalSize == 5_000_000 && legacy.totalSizeText == gameApp.displaySize)
+        precondition(legacy.totalSize == 5_102_400)
+        precondition(legacy.totalSizeText == AppRecord.totalSizeText(for: [shortcut, gameApp]))
         let report = InventoryReportSource.snapshot(legacy)
-        precondition(!InventoryReport.csv(report).contains(",102400,"))
+        precondition(InventoryReport.csv(report).contains(",102400,"))
         precondition(InventoryReport.csv(report).contains(",5000000,"))
         precondition(!InventoryReport.html(report).contains(L.t("%d 个应用的体积未知，未计入总占用。", 1)))
         shortcut.sizeInBytes = nil
         precondition(AppChange.compare(legacy, AppSnapshot(name: "Current Steam sizes", apps: [shortcut, gameApp])).changes.isEmpty)
+
+        let disabled = await AppScanner().scan(
+            roots: [shortcuts.path], toolboxIndex: toolbox, steamIndex: steam, brewIndex: brew,
+            detectSteamGames: false
+        )
+        precondition(disabled.apps.isEmpty && disabled.steamLibraryApps.isEmpty)
+        precondition(!disabled.roots.contains(common.resolvingSymlinksInPath().standardizedFileURL.path))
 
         let linkedApps = directory.appendingPathComponent("Linked Apps")
         try FileManager.default.createDirectory(at: linkedApps, withIntermediateDirectories: true)

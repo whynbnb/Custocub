@@ -112,6 +112,16 @@ private struct AppsSettingsTab: View {
                 Text("关闭后隐藏体积地图和列表中的大小列，新快照也不记录体积。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
+                Toggle("检测 Steam 游戏", isOn: Binding(
+                    get: { store.detectsSteamGames },
+                    set: { store.setDetectsSteamGames($0) }
+                ))
+                .disabled(store.isScanning || store.isSavingSnapshot)
+
+                Text("关闭后不扫描 Steam 库，也不显示 Steam 游戏的启动快捷方式；开启后按游戏安装目录计算体积，并计入体积地图。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("名称显示") {

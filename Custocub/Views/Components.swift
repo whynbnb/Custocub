@@ -235,7 +235,7 @@ struct SteamLibraryOnlyBadge: View {
                 in: RoundedRectangle(cornerRadius: 5)
             )
             .fixedSize()
-            .help(Text(L.t("位于 Steam 游戏库中，不在应用目录里，不计入应用总数和总占用。")))
+            .help(Text(L.t("位于 Steam 游戏库中，不在应用目录里，体积按游戏安装目录计算。")))
             .accessibilityLabel(Text(L.t("非应用目录")))
     }
 }

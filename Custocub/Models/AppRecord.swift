@@ -28,6 +28,10 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
     var iconSnapshotID: UUID? = nil
     var lastSeenAt: Date
     var steamAppID: String? = nil
+    /// Steam 游戏实际安装目录；Steam 启动快捷方式用它测量游戏体积。
+    var steamInstallPath: String? = nil
+    /// 只在 Steam 库中发现、不在标准应用目录里的记录。
+    var isSteamLibrary: Bool? = nil
     var isOwnApp: Bool? = nil
     var isSourceInferred: Bool? = nil
     var isSteamShortcut: Bool? = nil
@@ -129,8 +133,11 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
         return bundleIdentifier
     }
 
-    /// 列表/详情标题下方的副标题：没有 Bundle ID 的 Steam 快捷方式显示 App ID。
+    /// 列表/详情标题下方的副标题：Steam 项目同时显示包名和 App ID。
     var listSubtitle: String {
+        if let bundleIdentifier, !bundleIdentifier.isEmpty, let steamAppID {
+            return "\(bundleIdentifier) · Steam App ID \(steamAppID)"
+        }
         if let bundleIdentifier, !bundleIdentifier.isEmpty {
             return bundleIdentifier
         }
@@ -158,14 +165,23 @@ struct AppRecord: Identifiable, Codable, Hashable, Sendable {
         return architectures.joined(separator: " + ")
     }
 
-    /// Historical snapshots may contain the size of the launcher itself.
-    var inventorySizeInBytes: Int64? { isSteamShortcutApp ? nil : sizeInBytes }
+    /// 需要测量体积的路径。Steam 启动快捷方式指向游戏安装目录，
+    /// 其他应用直接测量自身路径。
+    var sizeMeasurementPath: String { steamInstallPath ?? resolvedPath }
 
-    var needsSizeMeasurement: Bool { !isSteamShortcutApp && sizeInBytes == nil }
+    var inventorySizeInBytes: Int64? {
+        // 没有找到安装目录的 Steam 快捷方式只是一个启动脚本，不能把脚本本身当成游戏体积。
+        if isSteamShortcutApp && steamInstallPath == nil { return nil }
+        return sizeInBytes
+    }
+
+    var needsSizeMeasurement: Bool {
+        if isSteamShortcutApp && steamInstallPath == nil { return false }
+        return sizeInBytes == nil
+    }
 
     var displaySize: String {
-        if isSteamShortcutApp { return "—" }
-        return sizeInBytes?.formatted(.byteCount(style: .file)) ?? L.t("未知")
+        inventorySizeInBytes?.formatted(.byteCount(style: .file)) ?? L.t("未知")
     }
 
     static func totalSizeText(for apps: [AppRecord]) -> String {

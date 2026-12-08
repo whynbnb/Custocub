@@ -379,8 +379,8 @@ private struct InstalledHeader: View {
                     MetricChip(title: "占用", value: store.totalSizeText, symbol: "internaldrive", color: .purple)
                 }
             }
-            if store.activeSelection == .source(.steam) && !store.steamLibraryApps.isEmpty {
-                Text(L.t("仅在 Steam 库中的游戏不计入应用总数和总占用。"))
+            if store.activeSelection == .source(.steam), store.detectsSteamGames {
+                Text(L.t("Steam 游戏的体积按游戏安装目录计算。"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

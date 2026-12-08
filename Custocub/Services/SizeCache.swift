@@ -44,8 +44,9 @@ struct SizeCache: Sendable {
     }
 
     func size(for app: AppRecord, now: Date = Date()) -> Int64? {
-        guard !app.isSteamShortcutApp, let entry = entries[app.resolvedPath] else { return nil }
-        guard FileManager.default.fileExists(atPath: app.resolvedPath) else { return nil }
+        let path = app.sizeMeasurementPath
+        guard let entry = entries[path] else { return nil }
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
         guard now.timeIntervalSince1970 - entry.cachedAt <= Self.ttl else { return nil }
 
         if let updatedAt = app.updatedAt {
@@ -66,7 +67,7 @@ struct SizeCache: Sendable {
     }
 
     mutating func update(app: AppRecord, size: Int64, now: Date = Date()) {
-        entries[app.resolvedPath] = CachedAppSize(
+        entries[app.sizeMeasurementPath] = CachedAppSize(
             size: size,
             updatedAt: app.updatedAt?.timeIntervalSince1970,
             installedAt: app.installedAt?.timeIntervalSince1970,

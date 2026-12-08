@@ -154,6 +154,11 @@ final class CustocubStore: ObservableObject {
         let defaults = UserDefaults.standard
         return defaults.object(forKey: key) == nil || defaults.bool(forKey: key)
     }()
+    @Published private(set) var detectsSteamGames: Bool = {
+        let key = AppPreferenceKey.detectSteamGames
+        let defaults = UserDefaults.standard
+        return defaults.object(forKey: key) == nil || defaults.bool(forKey: key)
+    }()
     @Published private(set) var isEnriching = false
     @Published private(set) var isSavingSnapshot = false
     @Published private(set) var enrichmentDone = 0
@@ -197,7 +202,7 @@ final class CustocubStore: ObservableObject {
     private let liveSnapshotID = UUID()
     private var cachedSidebar: SidebarCache?
 
-    private static let sidebarCacheKey = "sidebarCache.v6"
+    private static let sidebarCacheKey = "sidebarCache.v7"
 
     init(
         repository: SnapshotRepository = SnapshotRepository(),
@@ -257,12 +262,11 @@ final class CustocubStore: ObservableObject {
     }
 
     var steamCategoryCount: Int {
-        let libraryCount = usesCachedSidebar ? (cachedSidebar?.steamLibraryCount ?? 0) : steamLibraryApps.count
-        return sourceCounts[.steam, default: 0] + libraryCount
+        sourceCounts[.steam, default: 0]
     }
 
     func isSteamLibraryOnly(_ app: AppRecord) -> Bool {
-        steamLibraryApps.contains { $0.id == app.id }
+        app.isSteamLibrary == true
     }
     var systemCount: Int {
         if usesCachedSidebar, let cachedSidebar, let cached = cachedSidebar.systemCount {
@@ -1207,7 +1211,7 @@ final class CustocubStore: ObservableObject {
             uninstalledCount: gallery.count { $0.status == .uninstalled },
             sourceCounts: Dictionary(uniqueKeysWithValues: sourceCounts
                 .map { ($0.key.rawValue, $0.value) }),
-            steamLibraryCount: steamLibraryApps.count,
+            steamLibraryCount: 0,
             lastScanAt: lastScanAt,
             systemCount: apps.count { $0.isSystemApp },
             thirdPartyCount: apps.count { !$0.isSystemApp },
@@ -1254,7 +1258,7 @@ final class CustocubStore: ObservableObject {
             IconProvider.shared.clearMemoryCache()
         }
 
-        let scan = await scanner.scan()
+        let scan = await scanner.scan(detectSteamGames: detectsSteamGames)
         var scannedApps = scan.apps + scan.steamLibraryApps
         var cacheHits = 0
 
@@ -1330,6 +1334,14 @@ final class CustocubStore: ObservableObject {
             }
         }
 
+        // 关闭 Steam 检测后，侧边栏可能还停在已经消失的 Steam 分类。
+        if case .source(let selectedSource) = activeSelection,
+           let selectedSource,
+           (selectedSource == .steam ? steamCategoryCount : sourceCounts[selectedSource, default: 0]) == 0 {
+            sidebarSelection = .source(nil)
+            selectedAppID = nil
+        }
+
         // 「开发者的应用」分类只在 3 个及以上匹配应用时显示。
         if activeSelection == .own && ownAppCount <= 2 {
             sidebarSelection = .source(nil)
@@ -1355,6 +1367,15 @@ final class CustocubStore: ObservableObject {
         sizeCache.removeFile()
         sizeCache = SizeCache(fileURL: SizeCache.defaultFileURL)
         await refresh(trigger: .user)
+    }
+
+    func setDetectsSteamGames(_ enabled: Bool) {
+        guard enabled != detectsSteamGames, !isSavingSnapshot else { return }
+        UserDefaults.standard.set(enabled, forKey: AppPreferenceKey.detectSteamGames)
+        detectsSteamGames = enabled
+        if hasScanned && !isScanning {
+            Task { await refresh(trigger: .user) }
+        }
     }
 
     func setComputesAppSizes(_ enabled: Bool) {
@@ -1401,7 +1422,7 @@ final class CustocubStore: ObservableObject {
         isEnriching = true
 
         let token = enrichmentToken
-        let paths = pending.map { records[$0].resolvedPath }
+        let paths = pending.map { records[$0].sizeMeasurementPath }
         enrichmentTask = Task(priority: .utility) { [weak self] in
             await self?.computeSizes(paths: paths, indices: pending, token: token)
         }
@@ -1483,7 +1504,7 @@ final class CustocubStore: ObservableObject {
     private func persistSizeCache() {
         // 不完整的扫描不能证明应用已卸载，保留未出现条目的缓存，等完整扫描再清理。
         if hasScanned && unreadableScanPaths.isEmpty && unreadableSteamLibraryPaths.isEmpty {
-            sizeCache.prune(validPaths: Set((apps + steamLibraryApps).lazy.filter { !$0.isSteamShortcutApp }.map(\.resolvedPath)))
+            sizeCache.prune(validPaths: Set((apps + steamLibraryApps).lazy.map(\.sizeMeasurementPath)))
         }
         sizeCache.save()
     }

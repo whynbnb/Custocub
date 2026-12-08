@@ -26,27 +26,34 @@ struct AppScanner: Sendable {
         roots: [String] = Self.roots,
         toolboxIndex: JetBrainsToolboxIndex? = nil,
         steamIndex: SteamLibraryIndex? = nil,
-        brewIndex: HomebrewIndex? = nil
+        brewIndex: HomebrewIndex? = nil,
+        detectSteamGames: Bool = true
     ) async -> Result {
-        await Task.detached(priority: .userInitiated) {
+        let task = Task.detached(priority: .userInitiated) {
             let started = Date()
+            let index = detectSteamGames ? (steamIndex ?? .build()) : SteamLibraryIndex()
             return Self.scanSynchronously(
-                roots: roots, toolboxIndex: toolboxIndex ?? .build(), steamIndex: steamIndex ?? .build(),
-                brewIndex: brewIndex ?? .build(), started: started
+                roots: roots, toolboxIndex: toolboxIndex ?? .build(), steamIndex: index,
+                brewIndex: brewIndex ?? .build(), detectSteamGames: detectSteamGames, started: started
             )
-        }.value
+        }
+        return await task.value
     }
 
     private static func scanSynchronously(
         roots: [String], toolboxIndex: JetBrainsToolboxIndex, steamIndex: SteamLibraryIndex,
-        brewIndex: HomebrewIndex, started: Date
+        brewIndex: HomebrewIndex, detectSteamGames: Bool, started: Date
     ) -> Result {
         let ownBundlePrefix: String? = AppConstants.developerBundlePrefix
         // An unmounted Steam library is outside the current scan, not an empty library.
-        let steamRoots = steamIndex.commonDirectories.filter { FileManager.default.fileExists(atPath: $0) }
+        let steamRoots = detectSteamGames
+            ? steamIndex.commonDirectories.filter { FileManager.default.fileExists(atPath: $0) }
+            : []
         let scanRoots = roots + toolboxIndex.installLocations.sorted()
         let (discovered, unreadablePaths) = discoverApplications(roots: scanRoots)
-        let (libraryApps, unreadableSteamLibraryPaths) = discoverApplications(roots: steamRoots)
+        let (libraryApps, unreadableSteamLibraryPaths) = detectSteamGames
+            ? discoverApplications(roots: steamRoots)
+            : ([], [])
         let discoveredPaths = Set(discovered.map { $0.resolvedURL.standardizedFileURL.path })
         let libraryOnly = libraryApps.filter { !discoveredPaths.contains($0.resolvedURL.standardizedFileURL.path) }
         let libraryOnlyPaths = Set(libraryOnly.map { $0.url.path })
@@ -73,40 +80,91 @@ struct AppScanner: Sendable {
             }
         }
 
+        guard detectSteamGames else {
+            // 关闭检测后，Steam 生成的启动快捷方式也不再作为普通应用显示。
+            records.removeAll { $0.isSteamShortcutApp }
+            records.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+            #if DEBUG
+            print("[Custocub] 扫描 \(records.count) 个应用，用时 \(String(format: "%.2f", Date().timeIntervalSince(started))) 秒")
+            #endif
+            return Result(
+                apps: records, steamLibraryApps: [], unreadablePaths: unreadablePaths,
+                unreadableSteamLibraryPaths: [], roots: scanRoots
+            )
+        }
+
         let shortcuts = records.filter(\.isSteamShortcutApp)
-        let shortcutIDs = Set(shortcuts.compactMap(\.steamAppID))
-        let shortcutsByName = Dictionary(grouping: shortcuts) { SteamDetector.shortcutNameKey($0.fileName ?? $0.displayName) }
-        var steamLibraryApps = records.filter { libraryOnlyPaths.contains($0.path) && $0.source == .steam }
+        let shortcutsByName = Dictionary(grouping: shortcuts) {
+            SteamDetector.shortcutNameKey($0.fileName ?? $0.displayName)
+        }
+        var libraryAppsToMerge = records.filter { libraryOnlyPaths.contains($0.path) && $0.source == .steam }
         records.removeAll { libraryOnlyPaths.contains($0.path) }
-        steamLibraryApps.removeAll { app in
-            guard !app.isSteamShortcutApp else { return false }
-            if let id = app.steamAppID { return shortcutIDs.contains(id) }
-            // An older installation may no longer have a manifest. Only merge an exact normalized name.
-            let name = SteamDetector.shortcutNameKey(app.fileName ?? app.displayName)
-            return !name.isEmpty && shortcutsByName[name]?.count == 1
+
+        // 同一个游戏目录里可能还有辅助 .app，只保留与目录同名的游戏本体。
+        // 同时考虑快捷方式目录里通过符号链接指向的游戏本体，避免把辅助 .app 留下。
+        let steamBundles = (records + libraryAppsToMerge).filter {
+            $0.source == .steam && !$0.isSteamShortcutApp
         }
-        let steamBundles = (records + steamLibraryApps).filter {
-            $0.source == .steam && !$0.isSteamShortcutApp && $0.steamAppID != nil
+        let bundlesByFolder = Dictionary(grouping: steamBundles) { app -> String in
+            // 没有 manifest 时退回应用包的父目录，仍能识别同一游戏目录里的辅助 .app。
+            steamIndex.gameDirectory(for: app.resolvedPath)
+                ?? (app.resolvedPath as NSString).deletingLastPathComponent
         }
-        let bundlesByFolder = Dictionary(grouping: steamBundles) { steamIndex.gameDirectory(for: $0.resolvedPath) }
         var helperPaths = Set<String>()
         for (folder, bundles) in bundlesByFolder where bundles.count > 1 {
-            guard let folder else { continue }
             let gameName = SteamDetector.shortcutNameKey((folder as NSString).lastPathComponent)
             let mainBundles = bundles.filter { SteamDetector.shortcutNameKey($0.fileName ?? "") == gameName }
             if mainBundles.count == 1 {
                 helperPaths.formUnion(bundles.filter { $0.path != mainBundles[0].path }.map(\.path))
             }
         }
-        steamLibraryApps.removeAll { helperPaths.contains($0.path) }
+        records.removeAll { helperPaths.contains($0.path) }
+        libraryAppsToMerge.removeAll { helperPaths.contains($0.path) }
+
+        // 优先使用库里的真实游戏包：把包信息合并到对应的 Steam 快捷方式，
+        // 没有快捷方式时则作为普通应用加入清单。这样列表里不会同时出现
+        // 启动快捷方式和游戏本体，体积也按游戏安装目录测量。
+        for game in libraryAppsToMerge {
+            let nameKey = SteamDetector.shortcutNameKey(game.fileName ?? game.displayName)
+            let match = records.firstIndex { record in
+                guard record.isSteamShortcutApp else { return false }
+                if let gameID = game.steamAppID, record.steamAppID == gameID { return true }
+                return !nameKey.isEmpty
+                    && shortcutsByName[nameKey]?.count == 1
+                    && SteamDetector.shortcutNameKey(record.fileName ?? record.displayName) == nameKey
+            }
+            if let match {
+                records[match].bundleIdentifier = game.bundleIdentifier ?? records[match].bundleIdentifier
+                records[match].version = game.version ?? records[match].version
+                records[match].build = game.build ?? records[match].build
+                records[match].architectures = game.architectures.isEmpty
+                    ? records[match].architectures : game.architectures
+                records[match].executablePath = game.executablePath ?? records[match].executablePath
+                records[match].minimumSystemVersion = game.minimumSystemVersion ?? records[match].minimumSystemVersion
+                records[match].installedAt = game.installedAt ?? records[match].installedAt
+                records[match].updatedAt = game.updatedAt ?? records[match].updatedAt
+                records[match].steamInstallPath = game.steamInstallPath ?? records[match].steamInstallPath
+            } else {
+                var game = game
+                game.isSteamLibrary = true
+                records.append(game)
+            }
+        }
+
+        // 没有本地游戏包的旧快捷方式，如果 manifest 仍指向已安装目录，也按目录测体积。
+        for index in records.indices where records[index].isSteamShortcutApp {
+            if records[index].steamInstallPath == nil, let id = records[index].steamAppID {
+                records[index].steamInstallPath = steamIndex.gameDirectory(forAppID: id)
+            }
+        }
+
         records.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
-        steamLibraryApps.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
         #if DEBUG
         print("[Custocub] 扫描 \(records.count) 个应用，用时 \(String(format: "%.2f", Date().timeIntervalSince(started))) 秒")
         #endif
         return Result(
-            apps: records, steamLibraryApps: steamLibraryApps, unreadablePaths: unreadablePaths,
-            unreadableSteamLibraryPaths: unreadableSteamLibraryPaths, roots: scanRoots
+            apps: records, steamLibraryApps: [], unreadablePaths: unreadablePaths,
+            unreadableSteamLibraryPaths: unreadableSteamLibraryPaths, roots: scanRoots + steamRoots
         )
     }
 
@@ -221,6 +279,11 @@ struct AppScanner: Sendable {
             appURL: appURL, resolvedURL: resolvedURL, resolvedPath: resolvedPath, bundle: bundle,
             brewIndex: brewIndex, steamIndex: steamIndex, toolboxIndex: toolboxIndex
         )
+        // Steam 快捷方式本身只是一段 run.sh，体积要按 App ID 指向的游戏目录测量。
+        let steamInstallPath: String? = source.source == .steam
+            ? (source.steamAppID.flatMap { steamIndex.gameDirectory(forAppID: $0) }
+                ?? steamIndex.gameDirectory(for: resolvedPath))
+            : nil
         let isOwnApp: Bool? = {
             guard let ownBundlePrefix,
                   let bundleIdentifier,
@@ -288,6 +351,7 @@ struct AppScanner: Sendable {
             iconData: nil,
             lastSeenAt: now,
             steamAppID: source.steamAppID,
+            steamInstallPath: steamInstallPath,
             isOwnApp: isOwnApp,
             isSourceInferred: source.isInferred,
             isSteamShortcut: source.isSteamShortcut

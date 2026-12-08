@@ -176,10 +176,13 @@ struct AppDetailView: View {
                     if let steamAppID = app.steamAppID {
                         DetailRow(label: "Steam App ID", value: steamAppID, monospaced: true)
                     }
+                    if let steamInstallPath = app.steamInstallPath {
+                        DetailRow(label: "游戏目录", value: steamInstallPath, monospaced: true)
+                    }
                     if app.source == .steam {
                         Text(!app.isSteamShortcutApp
-                            ? L.t("该应用位于 Steam 库中，由 Steam 管理。")
-                            : L.t("这是 Steam 创建的启动快捷方式；游戏本体由 Steam 管理。"))
+                            ? L.t("该应用位于 Steam 库中，由 Steam 管理，体积按游戏安装目录计算。")
+                            : L.t("这是 Steam 创建的启动快捷方式；游戏本体由 Steam 管理，体积按游戏安装目录计算。"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)

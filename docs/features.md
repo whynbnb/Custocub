@@ -14,10 +14,10 @@ Custocub scans the standard application locations on every scan:
 /Library/Apple/System/Applications
 ```
 
-- Custocub includes application paths recorded by JetBrains Toolbox, including custom locations. Games found only in Steam libraries appear in the Steam category and are excluded from the main inventory, its totals, and new app snapshots. Steam shortcuts in application folders still count as apps. Symlinks are de-duplicated.
+- Custocub includes application paths recorded by JetBrains Toolbox, including custom locations. When **Settings → Apps → Detect Steam games** is on, games in Steam libraries are matched with their launch shortcuts and treated like normal apps: they show their bundle ID and Steam App ID, count in the inventory and totals, and use the game install folder for size. Turn the option off to skip Steam libraries and hide Steam game shortcuts. Symlinks are de-duplicated.
 - Metadata comes directly from each bundle's `Info.plist`.
 - Architecture is read from the Mach-O header; Custocub does not call `lipo`.
-- App sizes are measured in the background, so the list appears first and fills in sizes as they become available. Steam launch shortcuts remain listed but have no size and are excluded from size totals. Turn off **Settings → Apps → Calculate app sizes** to stop measurement and hide Size Map and the Size column. New snapshots then omit sizes; existing snapshots keep their recorded data.
+- App sizes are measured in the background, so the list appears first and fills in sizes as they become available. Steam game sizes are measured from the game install folder, including games represented by a launch shortcut. Turn off **Settings → Apps → Calculate app sizes** to stop measurement and hide Size Map and the Size column. New snapshots then omit sizes; existing snapshots keep their recorded data.
 - Returning to the app triggers a scan at most once every five minutes; launching the app and explicit refresh actions scan immediately. Refreshing when returning to the app can also be turned off.
 
 ### Table columns
@@ -71,7 +71,7 @@ Open **Apps → Size Map** to see disk usage across the current app inventory. R
 | App Store | A receipt inside the app bundle, with Spotlight metadata as a fallback |
 | App Store · iOS | An iPhone or iPad app with store evidence, such as the wrapper's `iTunesMetadata.plist` |
 | Homebrew | Links into a known Caskroom or paths recorded in local Cask and package installer receipts. Name-only matches are marked as inferred. |
-| Steam | A launch script pointing to a Steam app ID, or an app in a Steam library. A shortcut and a game bundle are matched by app ID, or by a unique exact normalized name when the game lacks a manifest. The shortcut is kept. |
+| Steam | A launch script pointing to a Steam app ID, or an app in a Steam library. A shortcut and a game bundle are matched by app ID, or by a unique exact normalized name when the game lacks a manifest. The game bundle is preferred; the shortcut is used only when there is no bundle. |
 | JetBrains Toolbox | App paths recorded in Toolbox's `state.json`, with channel files as a fallback |
 | Manual | Apps whose installation source could not be identified, including manually installed apps |
 
@@ -239,7 +239,7 @@ Settings is a standard separate window, opened with **⌘,**, with five tabs:
 | Tab | Contents |
 | --- | --- |
 | General | Language, appearance, rounded icon clipping |
-| Apps | Auto-scan, refresh on activation, size calculation, name display, Developer Apps, scan directories |
+| Apps | Auto-scan, refresh on activation, size calculation, Steam game detection, name display, Developer Apps, scan directories |
 | Homebrew | Enable Homebrew, Latest Additions (off by default, requires Git), status, upgrade policy, proxy, Git proxy inspection |
 | Data | Clear icon/size caches, clear Explore catalog, snapshot folders |
 | About | Version, links, acknowledgements |

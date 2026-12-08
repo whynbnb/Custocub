@@ -43,7 +43,19 @@ enum SteamDetector {
 /// 这个索引不参与游戏分类的必需条件，只作为额外兼容。
 struct SteamLibraryIndex: Sendable {
     let commonDirectories: [String]
-    var gameIDsByDirectory: [String: String] = [:]
+    var gameIDsByDirectory: [String: String]
+    /// AppID → 游戏安装目录。Steam 启动快捷方式用它定位真正的游戏目录。
+    var directoriesByAppID: [String: String]
+
+    init(
+        commonDirectories: [String] = [],
+        gameIDsByDirectory: [String: String] = [:],
+        directoriesByAppID: [String: String] = [:]
+    ) {
+        self.commonDirectories = commonDirectories
+        self.gameIDsByDirectory = gameIDsByDirectory
+        self.directoriesByAppID = directoriesByAppID
+    }
 
     static func build() -> SteamLibraryIndex {
         let fileManager = FileManager.default
@@ -83,6 +95,7 @@ struct SteamLibraryIndex: Sendable {
             .sorted()
 
         var games: [String: String] = [:]
+        var directories: [String: String] = [:]
         for directory in commonDirectories {
             let common = URL(fileURLWithPath: directory, isDirectory: true)
             let manifests = (try? fileManager.contentsOfDirectory(
@@ -95,9 +108,18 @@ struct SteamLibraryIndex: Sendable {
                 guard UInt64(appID) != nil else { continue }
                 let game = common.appendingPathComponent(folder, isDirectory: true).resolvingSymlinksInPath().path
                 games[game] = appID
+                directories[appID] = game
             }
         }
-        return SteamLibraryIndex(commonDirectories: commonDirectories, gameIDsByDirectory: games)
+        return SteamLibraryIndex(
+            commonDirectories: commonDirectories,
+            gameIDsByDirectory: games,
+            directoriesByAppID: directories
+        )
+    }
+
+    func gameDirectory(forAppID id: String) -> String? {
+        directoriesByAppID[id] ?? gameIDsByDirectory.first { $0.value == id }?.key
     }
 
     func isInsideLibrary(resolvedPath: String) -> Bool {
