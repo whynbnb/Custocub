@@ -60,6 +60,12 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .custocubShowCommandPalette)) { _ in
             showingCommandPalette = true
         }
+        .onChange(of: brew.lastSavedSnapshotID) { _, newID in
+            // 保存成功后统一跳到 Homebrew 快照页，并让新快照保持选中。
+            guard newID != nil else { return }
+            store.sidebarSelection = .brewSnapshots
+            store.selectedAppID = nil
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active {
                 optionHeld = false

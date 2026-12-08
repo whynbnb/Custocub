@@ -97,6 +97,10 @@ final class BrewStore: ObservableObject {
     /// 保存完成后的短暂提示，供 Homebrew 页面就地展示。
     @Published private(set) var snapshotSavedMessage: String?
     private var snapshotSavedMessageTask: Task<Void, Never>?
+    /// 最近一次保存成功的快照 ID，界面据此跳到快照页并选中新快照。
+    @Published private(set) var lastSavedSnapshotID: UUID?
+    /// Homebrew 快照页当前选中的快照。
+    @Published var selectedSnapshotID: UUID?
 
     @Published private(set) var isRunningCommand = false
     @Published var logEntries: [BrewLogEntry] = []
@@ -1509,6 +1513,8 @@ final class BrewStore: ObservableObject {
                 try snapshotRepository.save(captured)
             }.value
             snapshots.insert(snapshot, at: 0)
+            selectedSnapshotID = snapshot.id
+            lastSavedSnapshotID = snapshot.id
             announceSnapshotSaved(
                 L.t(
                     "已保存 Homebrew 快照 · %@ · F %d · C %d",
@@ -1537,6 +1543,9 @@ final class BrewStore: ObservableObject {
         do {
             try snapshotRepository.delete(id: id)
             snapshots.removeAll { $0.id == id }
+            if selectedSnapshotID == id {
+                selectedSnapshotID = nil
+            }
         } catch {
             errorMessage = L.t("无法删除 Homebrew 快照：%@", error.localizedDescription)
         }

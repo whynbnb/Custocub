@@ -535,6 +535,7 @@ struct SnapshotSaveStatusLabel: View {
 
 struct ScanStatusView: View {
     @EnvironmentObject private var store: CustocubStore
+    @EnvironmentObject private var brew: BrewStore
 
     var body: some View {
         HStack(spacing: 8) {
@@ -552,11 +553,21 @@ struct ScanStatusView: View {
             } else if store.isSavingSnapshot {
                 ProgressView().controlSize(.small)
                 Text("正在保存快照…")
+            } else if brew.isSavingSnapshot {
+                ProgressView().controlSize(.small)
+                Text(L.t("正在保存 Homebrew 快照…"))
+            } else if let message = brew.snapshotSavedMessage {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                Text(message)
+                    .lineLimit(1)
+                    .help(Text(message))
             } else if !store.statusMessage.isEmpty {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.green)
                 Text(store.statusMessage)
                     .lineLimit(1)
+                    .help(Text(store.statusMessage))
             } else {
                 Image(systemName: "clock")
                 Text(store.lastScanAt.map {

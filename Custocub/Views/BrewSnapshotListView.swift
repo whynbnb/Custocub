@@ -33,12 +33,11 @@ struct IncompleteCaskNotice: View {
 struct BrewSnapshotListView: View {
     @EnvironmentObject private var brew: BrewStore
     var showingComparison: Binding<Bool>
-    @State private var selectedID: UUID?
     @State private var kindFilter: BrewPackageKind?
     @State private var snapshotToDelete: BrewSnapshot?
 
     private var selected: BrewSnapshot? {
-        brew.snapshots.first { $0.id == selectedID }
+        brew.snapshots.first { $0.id == brew.selectedSnapshotID }
     }
 
     var body: some View {
@@ -77,8 +76,9 @@ struct BrewSnapshotListView: View {
         }
         .onChange(of: brew.snapshots) { _, snapshots in
             // 进入页面时不自动选中第一个快照，让高亮留在侧边栏。
-            if let selectedID, !snapshots.contains(where: { $0.id == selectedID }) {
-                self.selectedID = nil
+            if let selectedID = brew.selectedSnapshotID,
+               !snapshots.contains(where: { $0.id == selectedID }) {
+                brew.selectedSnapshotID = nil
             }
         }
         .confirmSnapshotDeletion($snapshotToDelete, name: \.name) { snapshot in
@@ -140,7 +140,7 @@ struct BrewSnapshotListView: View {
                     description: Text(L.t("点击「保存 Homebrew 快照」，记录当前的 Formula 与 Cask。"))
                 )
             } else {
-                List(selection: $selectedID) {
+                List(selection: $brew.selectedSnapshotID) {
                     ForEach(brew.snapshots) { snapshot in
                         BrewSnapshotRow(snapshot: snapshot)
                             .tag(snapshot.id)
