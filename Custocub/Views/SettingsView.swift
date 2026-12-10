@@ -607,11 +607,11 @@ private struct DataSettingsTab: View {
 
 private struct AboutSettingsTab: View {
     private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.7"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.8"
     }
 
     private var build: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "8"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "9"
     }
 
     var body: some View {

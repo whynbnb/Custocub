@@ -25,7 +25,7 @@
 
 Custocub gives you a clear view of every app on your Mac: where it came from, which architecture it runs on, how large it is, and what changed over time. It combines a fast native inventory, historical snapshots, a visual gallery, and optional Homebrew management.
 
-- **Version:** 1.7 (Build 8)
+- **Version:** 1.8 (Build 9)
 - **Bundle ID:** `me.whynbnb.Custocub`
 - **Platform:** macOS 15+
 - **UI language:** English / Simplified Chinese (instant switch, follows the system by default)

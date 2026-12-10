@@ -42,8 +42,8 @@ Run `bash Tests/run.sh` on macOS with Xcode. The checks use temporary snapshots 
 Version numbers live in `project.yml`:
 
 ```yaml
-MARKETING_VERSION: "1.7"
-CURRENT_PROJECT_VERSION: "8"
+MARKETING_VERSION: "1.8"
+CURRENT_PROJECT_VERSION: "9"
 ```
 
 - `MARKETING_VERSION` is the user-facing version.

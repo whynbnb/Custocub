@@ -136,7 +136,7 @@ enum AboutPanel {
 
     static func show() {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            ?? "1.7"
+            ?? "1.8"
 
         NSApplication.shared.orderFrontStandardAboutPanel(options: [
             .applicationName: "Custocub",
