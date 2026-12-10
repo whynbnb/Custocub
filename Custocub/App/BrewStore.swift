@@ -531,7 +531,8 @@ final class BrewStore: ObservableObject {
     /// 从本地 Homebrew Git 历史读取最近一段时间新增的包并并入本地索引。
     ///
     /// 优先使用已有的 tap 仓库；没有 tap 时由服务创建 blobless 浅克隆。
-    func readGitHistory(days: Int = BrewGitHistoryService.historyDays) async {
+    /// `force` 用于用户手动刷新，跳过 fetch 冷却。
+    func readGitHistory(days: Int = BrewGitHistoryService.historyDays, force: Bool = false) async {
         guard isLatestAdditionsEnabled, !isReadingGitHistory else { return }
         isReadingGitHistory = true
         gitHistoryError = nil
@@ -546,7 +547,7 @@ final class BrewStore: ObservableObject {
         }
 
         let additions = await Task.detached(priority: .userInitiated) {
-            await BrewGitHistoryService.recentAdditions(days: days)
+            await BrewGitHistoryService.recentAdditions(days: days, force: force)
         }.value
 
         guard let additions else {

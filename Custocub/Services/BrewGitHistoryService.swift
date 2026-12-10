@@ -62,7 +62,9 @@ enum BrewGitHistoryService {
     }
 
     /// 读取最近 `days` 天新增的包。返回 nil 表示完全读取失败。
-    static func recentAdditions(days: Int = historyDays) async -> [BrewCatalogAddition]? {
+    ///
+    /// `force` 为 true 时跳过 fetch 冷却，用于用户手动刷新。
+    static func recentAdditions(days: Int = historyDays, force: Bool = false) async -> [BrewCatalogAddition]? {
         guard let git = locateGit() else { return nil }
 
         let now = Date()
@@ -83,7 +85,7 @@ enum BrewGitHistoryService {
             if let local = localRepositoryURL(repository),
                await hasCommit(before: startISO, in: local, git: git) {
                 workTree = local
-            } else if let cloned = await ensureClone(repository, git: git, since: cloneDate) {
+            } else if let cloned = await ensureClone(repository, git: git, since: cloneDate, force: force) {
                 workTree = cloned
             } else {
                 failures += 1
@@ -125,7 +127,12 @@ enum BrewGitHistoryService {
         return url
     }
 
-    private static func ensureClone(_ repository: Repository, git: URL, since: String) async -> URL? {
+    private static func ensureClone(
+        _ repository: Repository,
+        git: URL,
+        since: String,
+        force: Bool
+    ) async -> URL? {
         let fileManager = FileManager.default
         let directory = cacheDirectory.appendingPathComponent(repository.directoryName, isDirectory: true)
 
@@ -135,22 +142,20 @@ enum BrewGitHistoryService {
                 ["-C", directory.path, "rev-parse", "--verify", "HEAD"]
             )
             if head.status == 0 {
-                // 更新失败时继续使用已有克隆，至少还能查询旧历史。
-                let fetch = await run(
-                    git,
-                    [
-                        "-C", directory.path,
-                        "fetch", "-q", "--filter=blob:none",
-                        "--shallow-since=\(since)",
-                        "origin", "main"
-                    ],
-                    mergeError: true
-                )
-                if fetch.status == 0 {
-                    _ = await run(
+                // 已有克隆只做增量 fetch，不再用更早的 --shallow-since 加深仓库：
+                // homebrew-core 补 30 天历史需要下载几十 MB，会让读取卡住数分钟。
+                if force || !wasFetchedRecently(directory) {
+                    let fetch = await run(
                         git,
-                        ["-C", directory.path, "update-ref", "refs/heads/main", "FETCH_HEAD"]
+                        ["-C", directory.path, "fetch", "-q", "--filter=blob:none", "origin", "main"],
+                        mergeError: true
                     )
+                    if fetch.status == 0 {
+                        _ = await run(
+                            git,
+                            ["-C", directory.path, "update-ref", "refs/heads/main", "FETCH_HEAD"]
+                        )
+                    }
                 }
                 return directory
             }
@@ -184,6 +189,19 @@ enum BrewGitHistoryService {
         return directory
     }
 
+    /// 两次自动 fetch 之间的最小间隔，避免每次打开页面都联网。
+    private static let fetchCooldown: TimeInterval = 15 * 60
+
+    /// 克隆目录在冷却时间内刚 fetch 过时跳过网络请求。
+    private static func wasFetchedRecently(_ directory: URL) -> Bool {
+        let url = directory.appendingPathComponent(".git/FETCH_HEAD")
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let date = attributes[.modificationDate] as? Date else {
+            return false
+        }
+        return Date().timeIntervalSince(date) < fetchCooldown
+    }
+
     private static func hasCommit(before date: String, in directory: URL, git: URL) async -> Bool {
         let result = await run(
             git,
@@ -195,18 +213,47 @@ enum BrewGitHistoryService {
 
     // MARK: - 查询
 
+    /// 浅克隆里最老的提交，用于边界晚于查询起点时仍能计算差集。
+    private static func earliestBoundary(in directory: URL, git: URL) async -> String? {
+        guard let output = await gitOutput(
+            ["rev-list", "--max-parents=0", "--timestamp", "HEAD"],
+            in: directory,
+            git: git
+        ) else {
+            return nil
+        }
+
+        var oldest: (timestamp: Int, revision: String)?
+        for line in output.split(separator: "\n") {
+            let parts = line.split(separator: " ", maxSplits: 1)
+            guard parts.count == 2, let timestamp = Int(parts[0]) else { continue }
+            let revision = String(parts[1]).trimmingCharacters(in: .whitespaces)
+            if oldest == nil || timestamp < oldest!.timestamp {
+                oldest = (timestamp, revision)
+            }
+        }
+        return oldest?.revision
+    }
+
     private static func query(
         _ repository: Repository,
         in directory: URL,
         git: URL,
         startISO: String
     ) async -> [BrewCatalogAddition]? {
-        guard let startRevision = await gitOutput(
+        let startDate = parseGitDate(startISO) ?? Date()
+        let startRevision: String
+        if let found = await gitOutput(
             ["rev-list", "-1", "--before=\(startISO)", "HEAD"],
             in: directory,
             git: git
-        )?.trimmingCharacters(in: .whitespacesAndNewlines),
-        !startRevision.isEmpty else {
+        )?.trimmingCharacters(in: .whitespacesAndNewlines), !found.isEmpty {
+            startRevision = found
+        } else if let boundary = await earliestBoundary(in: directory, git: git) {
+            // 浅克隆边界晚于查询起点时，用最老的可用提交作为基准，
+            // 不再为了几天缓冲区强行加深仓库。
+            startRevision = boundary
+        } else {
             return nil
         }
 
@@ -228,7 +275,6 @@ enum BrewGitHistoryService {
         let newTokens = Set(after.keys).subtracting(before.keys)
         guard !newTokens.isEmpty else { return [] }
 
-        let startDate = parseGitDate(startISO) ?? Date()
         var dates: [String: Date] = [:]
 
         // 一次日志就能覆盖大多数直接提交的新包。

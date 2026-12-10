@@ -53,7 +53,7 @@ struct BrewLatestView: View {
             // 目录缓存未过期时也检查一次 brew 自己的更新记录。
             brew.refreshLocalUpdateIndex()
 
-            // 已有本地 tap 或浅克隆时直接更新，不需要用户再次确认下载。
+            // 已有本地 tap 或浅克隆时直接读取；fetch 有冷却，避免每次打开都联网。
             if !BrewGitHistoryService.needsDownload {
                 await brew.readGitHistory()
             }
@@ -83,7 +83,7 @@ struct BrewLatestView: View {
         ) {
             Button(L.t("下载并读取")) {
                 confirmGitDownload = false
-                Task { await brew.readGitHistory() }
+                Task { await brew.readGitHistory(force: true) }
             }
             Button(L.t("取消"), role: .cancel) { confirmGitDownload = false }
         } message: {
@@ -146,7 +146,7 @@ struct BrewLatestView: View {
                     if BrewGitHistoryService.needsDownload {
                         confirmGitDownload = true
                     } else {
-                        Task { await brew.readGitHistory() }
+                        Task { await brew.readGitHistory(force: true) }
                     }
                 } label: {
                     Label(L.t("读取 Git 历史"), systemImage: "clock.arrow.circlepath")
