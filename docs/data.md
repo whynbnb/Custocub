@@ -59,9 +59,9 @@ The 192 px snapshot icon resolution is intentional and should not be reduced.
 
 **Homebrew Git history** (`~/Library/Caches/Custocub/BrewHistory`)
 
-- Created on demand when reading the 7-day or 30-day latest-additions range.
+- Created on demand when reading the 7-day, 30-day, or 60-day latest-additions range.
 - Uses existing Homebrew tap checkouts when present; otherwise keeps blob-less shallow clones.
-- About 80 MB on the first read; later reads only fetch updates.
+- About 130 MB on the first read; later reads only fetch updates.
 - Safe to delete. Removing it only makes the next Git read download the history again.
 
 ## Performance notes

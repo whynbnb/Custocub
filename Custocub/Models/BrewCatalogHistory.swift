@@ -90,6 +90,16 @@ struct BrewCatalogHistory: Codable, Equatable, Sendable {
 
         return changed
     }
+
+    /// 只保留 `cutoff` 之后的新增记录，避免超出可选时间范围后继续累积。
+    ///
+    /// `known` 会保留所有见过的包 ID，因此裁剪 `additions` 不会让旧包被重新判定为新增。
+    @discardableResult
+    mutating func pruneAdditions(olderThan cutoff: Date) -> Bool {
+        let before = additions.count
+        additions.removeAll { $0.firstSeen < cutoff }
+        return additions.count != before
+    }
 }
 
 /// 读写目录历史文件。

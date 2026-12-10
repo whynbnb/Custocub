@@ -5,8 +5,8 @@ import Foundation
 /// 优先使用本机已经存在的 tap 仓库；没有 tap 时在缓存目录里维护一个
 /// blobless 浅克隆。只查询文件新增记录，不需要下载完整仓库内容。
 enum BrewGitHistoryService {
-    /// 默认回看多少天。
-    static let historyDays = 30
+    /// 默认回看多少天，也是「最新上架」可选的最大范围与记录保留上限。
+    static let historyDays = 60
 
     /// 查询使用的浅克隆至少要比回看范围多保留一段缓冲区，
     /// 否则浅克隆边界提交会把已有文件误判成新增。

@@ -212,7 +212,7 @@ private struct HomebrewSettingsTab: View {
                 Toggle("启用最新上架", isOn: $brew.isLatestAdditionsEnabled)
                     .disabled(!brew.isAvailable || !BrewGitHistoryService.isAvailable)
 
-                Text("显示 Homebrew 中最近上架的包。需要本地 Git；首次读取最近 30 天时可能需要下载约 80 MB 的仓库历史。")
+                Text("显示 Homebrew 中最近上架的包。需要本地 Git；首次读取最近 60 天时可能需要下载约 130 MB 的仓库历史。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 

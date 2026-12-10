@@ -9,7 +9,7 @@ struct BrewLatestView: View {
     @EnvironmentObject private var brew: BrewStore
 
     @State private var kindFilter: BrewPackageKind?
-    @State private var range: BrewLatestRange = .all
+    @State private var range: BrewLatestRange = .month
     @State private var confirmInstall: BrewCatalogEntry?
     @State private var confirmGitDownload = false
 
@@ -36,9 +36,7 @@ struct BrewLatestView: View {
                 ContentUnavailableView(
                     L.t("没有符合条件的包"),
                     systemImage: "sparkles",
-                    description: Text(
-                        range == .all ? L.t("请调整筛选条件。") : L.t("这段时间没有新上架的包。")
-                    )
+                    description: Text(L.t("这段时间没有新上架的包。"))
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -89,20 +87,17 @@ struct BrewLatestView: View {
             }
             Button(L.t("取消"), role: .cancel) { confirmGitDownload = false }
         } message: {
-            Text(L.t("没有找到本地 Homebrew tap。首次需要下载约 80 MB 的仓库历史，之后只做增量更新。"))
+            Text(L.t("没有找到本地 Homebrew tap。首次需要下载约 130 MB 的仓库历史，之后只做增量更新。"))
         }
     }
 
     private var filteredEntries: [BrewCatalogEntry] {
-        let cutoff = range.days.flatMap {
-            Calendar.current.date(byAdding: .day, value: -$0, to: Date())
-        }
+        let cutoff = Calendar.current.date(byAdding: .day, value: -range.days, to: Date()) ?? Date()
 
         return brew.newCatalogEntries.filter { entry in
             if let kindFilter, entry.kind != kindFilter {
                 return false
             }
-            guard let cutoff else { return true }
             guard let firstSeen = brew.firstSeenDate(for: entry) else { return false }
             return firstSeen >= cutoff
         }
@@ -158,7 +153,7 @@ struct BrewLatestView: View {
                 }
                 .buttonStyle(.borderless)
                 .controlSize(.small)
-                .help(Text(L.t("从本地 Homebrew Git 仓库读取最近 30 天的上架记录。没有本地 tap 时首次需要下载约 80 MB。")))
+                .help(Text(L.t("从本地 Homebrew Git 仓库读取最近 60 天的上架记录。没有本地 tap 时首次需要下载约 130 MB。")))
             }
 
             if brew.gitHistoryError != nil {
@@ -371,25 +366,25 @@ struct BrewLatestView: View {
 }
 
 private enum BrewLatestRange: String, CaseIterable, Identifiable {
-    case all
     case week
     case month
+    case twoMonths
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .all: L.t("全部")
         case .week: L.t("最近 7 天")
         case .month: L.t("最近 30 天")
+        case .twoMonths: L.t("最近 60 天")
         }
     }
 
-    var days: Int? {
+    var days: Int {
         switch self {
-        case .all: nil
         case .week: 7
         case .month: 30
+        case .twoMonths: 60
         }
     }
 }

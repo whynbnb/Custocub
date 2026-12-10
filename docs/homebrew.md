@@ -70,9 +70,9 @@ The Homebrew screen has eight sections: **Packages**, **Explore**, **Latest Addi
 - Lists packages that were not present the last time Custocub read the Homebrew catalog.
 - Homebrew does not publish a creation date. Custocub compares each catalog update with a local index instead of querying GitHub search or another service, so the local index adds no extra network request.
 - Custocub also reads Homebrew's own local `formula_names.before.txt` / `cask_names.before.txt` diff. Packages from the most recent `brew update` are included even when Custocub first ran afterwards. These files are read directly and do not run `brew`.
-- For **Last 7 days** and **Last 30 days**, Custocub can read local Homebrew tap Git history. If the taps are missing, it creates a blob-less shallow clone under `~/Library/Caches/Custocub/BrewHistory` (about 80 MB on the first read) and queries added files with `git log`. The first read asks for confirmation; later reads update incrementally.
-- The first catalog load establishes a baseline; later additions are recorded whenever the catalog updates. Git dates are commit or merge dates; other entries use the Homebrew update time or the first time Custocub saw the package. None of these are official upstream dates.
-- Filter by **All**, **Last 7 days**, or **Last 30 days**. The ranges use the recorded dates, so a fresh install starts with the most recent Homebrew update and fills in as the app keeps running.
+- For **Last 7 days**, **Last 30 days**, and **Last 60 days**, Custocub can read local Homebrew tap Git history. If the taps are missing, it creates a blob-less shallow clone under `~/Library/Caches/Custocub/BrewHistory` (about 130 MB on the first read) and queries added files with `git log`. The first read asks for confirmation; later reads update incrementally.
+- The first catalog load establishes a baseline; later additions are recorded whenever the catalog updates. Git dates are commit or merge dates; other entries use the Homebrew update time or the first time Custocub saw the package. None of these are official upstream dates. Records older than 60 days are discarded.
+- Filter by **Last 7 days**, **Last 30 days** (default), or **Last 60 days**. Only packages whose recorded date falls inside the selected range are shown; entries older than 60 days are discarded.
 - The catalog cache refreshes at most once a day. Use **Refresh Catalog** to check immediately.
 - The index lives next to the catalog cache and does not touch installed packages or saved snapshots.
 

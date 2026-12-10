@@ -59,9 +59,9 @@ Custocub 把自己的数据放在 `~/Library/Application Support/Custocub`。应
 
 **Homebrew Git 历史**（`~/Library/Caches/Custocub/BrewHistory`）
 
-- 在读取 7 天或 30 天最新上架范围时按需创建。
+- 在读取 7 天、30 天或 60 天最新上架范围时按需创建。
 - 有本地 Homebrew tap 时直接使用；否则维护 blobless 浅克隆。
-- 首次读取约 80 MB；之后只做增量更新。
+- 首次读取约 130 MB；之后只做增量更新。
 - 可以随时删除。删除后下次读取 Git 历史时会重新下载。
 
 ## 性能说明

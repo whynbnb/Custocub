@@ -554,7 +554,9 @@ final class BrewStore: ObservableObject {
             return
         }
 
-        if history.merge(additions: additions) {
+        var changed = history.merge(additions: additions)
+        changed = pruneCatalogHistory(&history) || changed
+        if changed {
             catalogHistory = history
             BrewCatalogHistoryStore.save(history)
             newCatalogStartedAt = history.startedAt
@@ -570,7 +572,9 @@ final class BrewStore: ObservableObject {
         guard isLatestAdditionsEnabled,
               var history = catalogHistory else { return }
 
-        guard history.merge(additions: BrewLocalUpdateIndex.latestAdditions()) else { return }
+        var changed = history.merge(additions: BrewLocalUpdateIndex.latestAdditions())
+        changed = pruneCatalogHistory(&history) || changed
+        guard changed else { return }
         catalogHistory = history
         BrewCatalogHistoryStore.save(history)
         rebuildNewCatalogEntries()
@@ -593,12 +597,26 @@ final class BrewStore: ObservableObject {
             changed = true
         }
 
+        if pruneCatalogHistory(&history) {
+            changed = true
+        }
+
         if catalogHistory == nil || changed {
             catalogHistory = history
             newCatalogStartedAt = history.startedAt
             BrewCatalogHistoryStore.save(history)
         }
         rebuildNewCatalogEntries()
+    }
+
+    /// 只保留可选时间范围内的新增记录，避免历史超出范围后继续累积。
+    private func pruneCatalogHistory(_ history: inout BrewCatalogHistory) -> Bool {
+        let cutoff = Calendar.current.date(
+            byAdding: .day,
+            value: -BrewGitHistoryService.historyDays,
+            to: Date()
+        ) ?? Date()
+        return history.pruneAdditions(olderThan: cutoff)
     }
 
     /// 把历史里的新增包映射回当前目录。
