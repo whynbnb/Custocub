@@ -68,6 +68,7 @@ The Homebrew screen has eight sections: **Packages**, **Explore**, **Latest Addi
 - **Off by default.** Enable it in **Settings → Homebrew → Latest Additions**. It requires a local Git executable; if Git is not found, the switch stays disabled and cannot be turned on.
 - When off, the section is hidden and Custocub does not maintain the local history or read Git.
 - Lists packages that were not present the last time Custocub read the Homebrew catalog.
+- Packages that were renamed are marked with a **Renamed** badge, using the mappings in Homebrew's `formula_renames.json` / `cask_renames.json`. Enable **Only renames** to filter the list to them.
 - Homebrew does not publish a creation date. Custocub compares each catalog update with a local index instead of querying GitHub search or another service, so the local index adds no extra network request.
 - Custocub also reads Homebrew's own local `formula_names.before.txt` / `cask_names.before.txt` diff. Packages from the most recent `brew update` are included even when Custocub first ran afterwards. These files are read directly and do not run `brew`.
 - For **Last 7 days**, **Last 30 days**, and **Last 60 days**, Custocub can read local Homebrew tap Git history. If the taps are missing, it creates a blob-less shallow clone under `~/Library/Caches/Custocub/BrewHistory` (about 130 MB on the first read) and queries added files with `git log`. The first read asks for confirmation; later reads update incrementally.

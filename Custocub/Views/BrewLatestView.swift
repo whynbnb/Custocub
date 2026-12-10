@@ -10,6 +10,7 @@ struct BrewLatestView: View {
 
     @State private var kindFilter: BrewPackageKind?
     @State private var range: BrewLatestRange = .month
+    @State private var onlyRenamed = false
     @State private var confirmInstall: BrewCatalogEntry?
     @State private var confirmGitDownload = false
 
@@ -36,7 +37,11 @@ struct BrewLatestView: View {
                 ContentUnavailableView(
                     L.t("没有符合条件的包"),
                     systemImage: "sparkles",
-                    description: Text(L.t("这段时间没有新上架的包。"))
+                    description: Text(
+                        onlyRenamed
+                            ? L.t("这段时间没有重命名的包。")
+                            : L.t("这段时间没有新上架的包。")
+                    )
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -98,6 +103,9 @@ struct BrewLatestView: View {
             if let kindFilter, entry.kind != kindFilter {
                 return false
             }
+            if onlyRenamed, brew.renamedFrom(for: entry) == nil {
+                return false
+            }
             guard let firstSeen = brew.firstSeenDate(for: entry) else { return false }
             return firstSeen >= cutoff
         }
@@ -134,6 +142,12 @@ struct BrewLatestView: View {
                 .frame(width: 100)
                 .help(Text(L.t("按首次收录时间筛选")))
             }
+
+            Toggle(L.t("只看重命名"), isOn: $onlyRenamed)
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .help(Text(L.t("只显示由旧名称重命名而来的包。")))
+                .fixedSize()
 
             if brew.isReadingGitHistory {
                 ProgressView().controlSize(.small)
@@ -247,6 +261,10 @@ struct BrewLatestView: View {
                                 .lineLimit(1)
                             if brew.isInstalled(entry) {
                                 BrewCatalogBadge(text: L.t("已安装"), color: .green)
+                            }
+                            if let oldName = brew.renamedFrom(for: entry) {
+                                BrewCatalogBadge(text: L.t("重命名"), color: .purple)
+                                    .help(Text(L.t("重命名自 %@", oldName)))
                             }
                             ForEach(entry.classificationTags) { tag in
                                 BrewCapsuleTag(tag: tag)

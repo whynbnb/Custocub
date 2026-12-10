@@ -68,6 +68,7 @@ Homebrew 界面分为八个分区：**包**、**探索**、**最新上架**、**
 - **默认关闭。** 在 **设置 → Homebrew → 最新上架** 中启用。需要本机存在 Git；没有检测到 Git 时开关保持禁用，无法开启。
 - 关闭后不显示该分区，也不会维护本地新增记录或读取 Git。
 - 列出上次读取 Homebrew 目录时还不存在的包。
+- 重命名的包会显示 **重命名** 标签，信息来自 Homebrew 的 `formula_renames.json` / `cask_renames.json`。勾选 **只看重命名** 可以只查看这些包。
 - Homebrew 不提供创建时间。Custocub 用本地索引对比每次目录更新，不查询 GitHub 搜索或其他服务，因此本地索引不会产生额外网络请求。
 - 同时读取 Homebrew 本地缓存里的 `formula_names.before.txt` / `cask_names.before.txt` 差异。即使 Custocub 是在最近一次 `brew update` 之后才第一次运行，也能补上那次更新新增的包。这些文件直接读取，不会执行 `brew`。
 - 选择 **最近 7 天**、**最近 30 天** 或 **最近 60 天** 时，Custocub 还可以读取本地 Homebrew tap 的 Git 历史。没有本地 tap 时，会在 `~/Library/Caches/Custocub/BrewHistory` 创建一个 blobless 浅克隆（首次约 130 MB），并用 `git log` 查询新增文件。首次读取会先征求确认，之后只做增量更新。

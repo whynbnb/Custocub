@@ -5,6 +5,8 @@ struct BrewCatalogAddition: Codable, Identifiable, Hashable, Sendable {
     var kind: BrewPackageKind
     var name: String
     var firstSeen: Date
+    /// 该包是从哪个旧名称重命名而来；旧记录没有这个字段时为 nil。
+    var renamedFrom: String? = nil
 
     var id: String { "\(kind.rawValue):\(name)" }
 }
@@ -69,18 +71,23 @@ struct BrewCatalogHistory: Codable, Equatable, Sendable {
         for addition in incoming {
             known.insert(addition.id)
             if let existing = index[addition.id] {
-                if addition.firstSeen < existing.firstSeen {
-                    let updated = BrewCatalogAddition(
-                        kind: existing.kind,
-                        name: existing.name,
-                        firstSeen: addition.firstSeen
-                    )
-                    index[addition.id] = updated
-                    if let position = additions.firstIndex(where: { $0.id == addition.id }) {
-                        additions[position] = updated
-                    }
-                    changed = true
+                let firstSeen = min(existing.firstSeen, addition.firstSeen)
+                // 旧记录可能没有重命名信息，合并时保留已有的或补上新的。
+                let renamedFrom = addition.renamedFrom ?? existing.renamedFrom
+                guard firstSeen != existing.firstSeen || renamedFrom != existing.renamedFrom else {
+                    continue
                 }
+                let updated = BrewCatalogAddition(
+                    kind: existing.kind,
+                    name: existing.name,
+                    firstSeen: firstSeen,
+                    renamedFrom: renamedFrom
+                )
+                index[addition.id] = updated
+                if let position = additions.firstIndex(where: { $0.id == addition.id }) {
+                    additions[position] = updated
+                }
+                changed = true
             } else {
                 additions.append(addition)
                 index[addition.id] = addition

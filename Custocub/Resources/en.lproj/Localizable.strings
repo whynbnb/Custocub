@@ -683,6 +683,11 @@
 "最近 7 天" = "Last 7 days";
 "最近 30 天" = "Last 30 days";
 "最近 60 天" = "Last 60 days";
+"只看重命名" = "Only renames";
+"只显示由旧名称重命名而来的包。" = "Show only packages that were renamed from an older name.";
+"重命名" = "Renamed";
+"重命名自 %@" = "Renamed from %@";
+"这段时间没有重命名的包。" = "No renamed packages in this period.";
 "按首次收录时间筛选" = "Filter by first-seen date";
 "读取 Git 历史" = "Load Git history";
 "正在读取 Git 历史…" = "Reading Git history…";

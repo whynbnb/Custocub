@@ -17,6 +17,8 @@ enum BrewGitHistoryService {
         let root: String
         let kind: BrewPackageKind
         let remote: String
+        /// Homebrew 维护的“旧名称 -> 新名称”映射文件。
+        let renameFileName: String
     }
 
     private static let repositories: [Repository] = [
@@ -24,13 +26,15 @@ enum BrewGitHistoryService {
             directoryName: "homebrew-core",
             root: "Formula",
             kind: .formula,
-            remote: "https://github.com/Homebrew/homebrew-core.git"
+            remote: "https://github.com/Homebrew/homebrew-core.git",
+            renameFileName: "formula_renames.json"
         ),
         Repository(
             directoryName: "homebrew-cask",
             root: "Casks",
             kind: .cask,
-            remote: "https://github.com/Homebrew/homebrew-cask.git"
+            remote: "https://github.com/Homebrew/homebrew-cask.git",
+            renameFileName: "cask_renames.json"
         )
     ]
 
@@ -102,7 +106,66 @@ enum BrewGitHistoryService {
         if additions.isEmpty, failures == repositories.count {
             return nil
         }
-        return additions
+
+        let renames = await renameMap()
+        return additions.map { addition in
+            var addition = addition
+            addition.renamedFrom = renames[addition.id]
+            return addition
+        }
+    }
+
+    /// 新包 ID -> 旧包名。来自 Homebrew 仓库维护的 renames JSON。
+    ///
+    /// 只会读取已存在的本地 tap 或浅克隆；不会为了这个映射单独创建仓库。
+    static func renameMap() async -> [String: String] {
+        guard let git = locateGit() else { return [:] }
+
+        var map: [String: String] = [:]
+        for repository in repositories {
+            guard let workTree = existingWorkTree(repository),
+                  let text = await renameFileContents(
+                      repository.renameFileName,
+                      in: workTree,
+                      git: git
+                  ),
+                  let data = text.data(using: .utf8),
+                  let object = try? JSONDecoder().decode([String: String].self, from: data) else {
+                continue
+            }
+
+            for (oldName, newName) in object {
+                let key = "\(repository.kind.rawValue):\(newName)"
+                if let existing = map[key] {
+                    // 多个旧名映射到同一个新名时固定选排序最前的，避免随 JSON 顺序变化。
+                    if oldName < existing { map[key] = oldName }
+                } else {
+                    map[key] = oldName
+                }
+            }
+        }
+        return map
+    }
+
+    private static func existingWorkTree(_ repository: Repository) -> URL? {
+        if let local = localRepositoryURL(repository) {
+            return local
+        }
+        let cached = cacheDirectory.appendingPathComponent(repository.directoryName, isDirectory: true)
+        guard FileManager.default.fileExists(atPath: cached.appendingPathComponent(".git").path) else {
+            return nil
+        }
+        return cached
+    }
+
+    private static func renameFileContents(_ name: String, in workTree: URL, git: URL) async -> String? {
+        // 本地 tap 是完整检出，直接读文件即可。
+        let fileURL = workTree.appendingPathComponent(name)
+        if let text = try? String(contentsOf: fileURL, encoding: .utf8) {
+            return text
+        }
+        // blobless 浅克隆没有检出文件，按对象读取（这个小文件会在首次读取时按需获取）。
+        return await gitOutput(["show", "HEAD:\(name)"], in: workTree, git: git)
     }
 
     // MARK: - 本地 tap 与浅克隆

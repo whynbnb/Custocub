@@ -200,6 +200,8 @@ final class BrewStore: ObservableObject {
 
     /// 本地目录历史中记录的新上架包，按首次出现时间倒序。
     @Published private(set) var newCatalogEntries: [BrewCatalogEntry] = []
+    /// 新增包里属于重命名的包 ID -> 旧名称。
+    @Published private(set) var newCatalogRenamedFrom: [String: String] = [:]
     /// 开始记录新上架的时间。
     @Published private(set) var newCatalogStartedAt: Date?
     /// 是否正在读取 Git 历史。
@@ -528,6 +530,11 @@ final class BrewStore: ObservableObject {
         newCatalogFirstSeen[entry.id]
     }
 
+    /// 新上架包由哪个旧名称重命名而来；不是重命名时为 nil。
+    func renamedFrom(for entry: BrewCatalogEntry) -> String? {
+        newCatalogRenamedFrom[entry.id]
+    }
+
     /// 从本地 Homebrew Git 历史读取最近一段时间新增的包并并入本地索引。
     ///
     /// 优先使用已有的 tap 仓库；没有 tap 时由服务创建 blobless 浅克隆。
@@ -628,6 +635,7 @@ final class BrewStore: ObservableObject {
         guard let history = catalogHistory, !history.additions.isEmpty else {
             newCatalogEntries = []
             newCatalogFirstSeen = [:]
+            newCatalogRenamedFrom = [:]
             return
         }
 
@@ -643,6 +651,12 @@ final class BrewStore: ObservableObject {
         newCatalogEntries = sorted.compactMap { entriesByID[$0.id] }
         newCatalogFirstSeen = Dictionary(
             uniqueKeysWithValues: sorted.map { ($0.id, $0.firstSeen) }
+        )
+        newCatalogRenamedFrom = Dictionary(
+            sorted.compactMap { addition in
+                addition.renamedFrom.map { (addition.id, $0) }
+            },
+            uniquingKeysWith: { first, _ in first }
         )
     }
 
@@ -1362,6 +1376,7 @@ final class BrewStore: ObservableObject {
         selectedCatalogEntryID = nil
         newCatalogEntries = []
         newCatalogFirstSeen = [:]
+        newCatalogRenamedFrom = [:]
 
         taps = []
         hasLoadedTaps = false
