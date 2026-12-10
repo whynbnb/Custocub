@@ -10,7 +10,7 @@ struct BrewLatestView: View {
 
     @State private var kindFilter: BrewPackageKind?
     @State private var range: BrewLatestRange = .month
-    @State private var onlyRenamed = false
+    @State private var renameFilter: BrewLatestRenameFilter = .all
     @State private var confirmInstall: BrewCatalogEntry?
     @State private var confirmGitDownload = false
 
@@ -37,11 +37,7 @@ struct BrewLatestView: View {
                 ContentUnavailableView(
                     L.t("没有符合条件的包"),
                     systemImage: "sparkles",
-                    description: Text(
-                        onlyRenamed
-                            ? L.t("这段时间没有重命名的包。")
-                            : L.t("这段时间没有新上架的包。")
-                    )
+                    description: Text(noResultsDescription)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -103,12 +99,53 @@ struct BrewLatestView: View {
             if let kindFilter, entry.kind != kindFilter {
                 return false
             }
-            if onlyRenamed, brew.renamedFrom(for: entry) == nil {
-                return false
+            switch renameFilter {
+            case .all:
+                break
+            case .only:
+                if brew.renamedFrom(for: entry) == nil { return false }
+            case .hidden:
+                if brew.renamedFrom(for: entry) != nil { return false }
             }
             guard let firstSeen = brew.firstSeenDate(for: entry) else { return false }
             return firstSeen >= cutoff
         }
+    }
+
+    private var noResultsDescription: String {
+        switch renameFilter {
+        case .only:
+            L.t("这段时间没有重命名的包。")
+        case .all, .hidden:
+            L.t("这段时间没有新上架的包。")
+        }
+    }
+
+    /// 两个复选框互斥：勾选一个会自动取消另一个。
+    private var onlyRenamedBinding: Binding<Bool> {
+        Binding(
+            get: { renameFilter == .only },
+            set: { isOn in
+                if isOn {
+                    renameFilter = .only
+                } else if renameFilter == .only {
+                    renameFilter = .all
+                }
+            }
+        )
+    }
+
+    private var hidesRenamedBinding: Binding<Bool> {
+        Binding(
+            get: { renameFilter == .hidden },
+            set: { isOn in
+                if isOn {
+                    renameFilter = .hidden
+                } else if renameFilter == .hidden {
+                    renameFilter = .all
+                }
+            }
+        )
     }
 
     // MARK: - 顶部筛选
@@ -143,10 +180,16 @@ struct BrewLatestView: View {
                 .help(Text(L.t("按首次收录时间筛选")))
             }
 
-            Toggle(L.t("只看重命名"), isOn: $onlyRenamed)
+            Toggle(L.t("只看重命名"), isOn: onlyRenamedBinding)
                 .toggleStyle(.checkbox)
                 .controlSize(.small)
                 .help(Text(L.t("只显示由旧名称重命名而来的包。")))
+                .fixedSize()
+
+            Toggle(L.t("隐藏重命名"), isOn: hidesRenamedBinding)
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .help(Text(L.t("隐藏由旧名称重命名而来的包。")))
                 .fixedSize()
 
             if brew.isReadingGitHistory {
@@ -381,6 +424,12 @@ struct BrewLatestView: View {
             Text(L.t("未选择包"))
         }
     }
+}
+
+private enum BrewLatestRenameFilter {
+    case all
+    case only
+    case hidden
 }
 
 private enum BrewLatestRange: String, CaseIterable, Identifiable {
